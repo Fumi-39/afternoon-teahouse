@@ -27,6 +27,7 @@
 | sfizz 播放器插件 | 1.2.3 | 2026-12-04 | 在 REAPER 里播放 SFZ 音色（BSD-2 许可） | GitHub `sfztools/sfizz-ui` 官方发布页的安装程序 | 约 20MB | Windows「设置 → 应用」里卸载「sfizz」 |
 | sfizz 命令行渲染器 | 1.2.3 | 2026-12-04 | 不开 REAPER，直接试听音色映射 | GitHub `sfztools/sfizz` 官方发布页 | 约 4MB | 删掉 `F:\teahouse-tools\sfizz-cli` |
 | DSK Asian DreamZ | 2010 版 | 2026-12-04 | 琵琶等民乐（32 位老插件，备选） | DSK Music 官网，「个人和商用都免费」 | 约 15MB | 删掉 `F:\teahouse-tools\plugins\DSK` |
+| Antigravity CLI（`agy`） | 1.5.24 | 2026-12-05 | 让 Gemini 起草台词、扩写设定，以后帮小克「听」音乐 | Google 官方安装脚本（antigravity.google，下载后核对 SHA-512 指纹）；装在 `F:\teahouse-tools\agy\bin`，没有加进 PATH，也没改终端设置；会自己在后台更新 | 约 250MB | 先在 agy 里输入 `/logout` 退出登录，再删掉 `F:\teahouse-tools\agy`、`F:\teahouse-tools\gemini-work` 和 `%USERPROFILE%\.gemini\antigravity-cli` |
 | 民乐和弦乐音色（VCSL、VSCO 2 CE、MDM Dizi） | — | 2026-12-04 | 筝、竹笛、弦乐、竖琴、钢琴、打击乐的录音 | VCSL、VSCO 2 CE：GitHub 官方仓库（CC0，版本号记在 `samples\SOURCES.txt`）；MDM Dizi：Fumi 从 Pianobook 下载 | 约 600MB | 删掉 `F:\teahouse-tools\samples` |
 
 编曲用的工具和音色都放在 `F:\teahouse-tools\` 里。2026-12-04 从 `%LOCALAPPDATA%` 搬过来，因为 Claude 应用会把写进 AppData 的文件转存到它自己的专用文件夹，REAPER 和 Fumi 都看不到。除了 sfizz 插件，都没有写进系统设置；整个 `F:\teahouse-tools` 删掉就全没了。

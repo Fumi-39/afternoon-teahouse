@@ -38,5 +38,7 @@ art_processed/
 art_ref/
 art_src/a/svg/
 audio_inbox/
+# Gemini 交来的草稿：定稿后才进游戏
+gemini_out/
 music_src/out/
 __pycache__/
