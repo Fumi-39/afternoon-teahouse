@@ -1,0 +1,23 @@
+{
+  "name": "afternoon-teahouse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "《午后茶馆》：给妈妈的 iPhone 横屏茶馆经营小游戏",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}
