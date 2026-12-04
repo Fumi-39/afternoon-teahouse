@@ -8,8 +8,19 @@ export const params = new URLSearchParams(location.search);
 export const isIOS =
   /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+/** iPad（包括伪装成 Mac 的新 iPad） */
+export const isIPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 /** 微信内置浏览器 */
 export const isWeChat = /MicroMessenger/i.test(ua);
+
+/**
+ * iPhone / iPad 上真正的 Safari。
+ * Safari 的 UA 里同时有 "Version/" 和 "Safari/"；Chrome、Firefox、Edge 等会带自己的标记；
+ * QQ、微博、钉钉等 App 里的内置浏览器通常没有 "Safari/"。
+ */
+export const isIOSSafari =
+  isIOS && /Version\//.test(ua) && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(ua);
 
 /** 从手机桌面图标打开（不是在 Safari 里） */
 export const isStandalone = (() => {

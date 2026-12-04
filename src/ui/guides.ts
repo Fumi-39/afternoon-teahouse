@@ -1,7 +1,10 @@
-// 引导页：微信里提示「用 Safari 打开」，Safari 里提示「放到手机桌面」
+// 引导页：
+// - 微信里：提示「用 Safari 打开」（点右上角「···」）
+// - 其他 App 或非 Safari 浏览器里（iPhone / iPad）：也提示「用 Safari 打开」，但换一套通用的说法
+// - Safari 里、还没放到桌面：提示「放到手机桌面」（iPad 的分享按钮位置不一样）
 // 「请把手机横过来」只用 CSS 控制（index.html），这里只负责引导页打开时把它让开
 
-import { isDebug, isIOS, isStandalone, isWeChat, params } from '../env';
+import { isDebug, isIOS, isIOSSafari, isIPad, isStandalone, isWeChat, params } from '../env';
 
 const HOME_DISMISSED_KEY = 'teahouse-home-guide-dismissed';
 
@@ -43,13 +46,35 @@ function rememberHomeDismissed(): void {
   }
 }
 
+/** 不是微信、也不是 Safari：换成通用的「用 Safari 打开」说法，去掉指向右上角的箭头 */
+function useGenericOpenInSafari(): void {
+  el('ovWx').classList.add('generic');
+  el('wxWhy').textContent = '在这里不能放到桌面，也不能没网玩';
+  el('wxStep1').innerHTML = '点屏幕上的<b>「···」</b>或<b>分享</b>按钮';
+  el('wxStep2').innerHTML =
+    '选<b>在 Safari 中打开</b><span class="sub">找不到的话：复制这个网页的链接，打开 Safari，粘贴到最上面的地址栏</span>';
+  el('btnWxStay').textContent = '先在这里看看';
+}
+
+/** iPad 的 Safari：分享按钮在窗口右上方 */
+function useIPadShareHint(): void {
+  el('homeShareHint').textContent = '在 Safari 窗口的右上方';
+}
+
 export function setupGuides(): void {
-  // 调试用：?debug=1&guide=wx 或 ?debug=1&guide=home，在电脑上也能看到引导页
+  // 调试用：?debug=1&guide=wx / other / home / ipad，在电脑上也能看到各种引导页
   const forced = isDebug ? params.get('guide') : null;
+
+  const needSafari = isIOS && !isStandalone && !isWeChat && !isIOSSafari;
+  const needHome = isIOSSafari && !isStandalone && !homeDismissedThisVisit();
 
   if (forced === 'wx' || (!forced && isWeChat)) {
     open('ovWx');
-  } else if (forced === 'home' || (!forced && isIOS && !isStandalone && !homeDismissedThisVisit())) {
+  } else if (forced === 'other' || (!forced && needSafari)) {
+    useGenericOpenInSafari();
+    open('ovWx');
+  } else if (forced === 'home' || forced === 'ipad' || (!forced && needHome)) {
+    if (forced === 'ipad' || isIPad) useIPadShareHint();
     open('ovHome');
   }
 

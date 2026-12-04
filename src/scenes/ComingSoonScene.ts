@@ -2,7 +2,8 @@
 // 主要用来确认：横屏铺满、避开灵动岛和底部横条、动画流畅、字够大
 import Phaser from 'phaser';
 import { isDebug } from '../env';
-import { MIN_FONT, safeAreaInGame } from '../ui/layout';
+import { markBooted } from '../ui/boot';
+import { fontPx, safeAreaInGame } from '../ui/layout';
 
 const FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
@@ -29,23 +30,28 @@ export class ComingSoonScene extends Phaser.Scene {
     this.build();
     this.scale.on('resize', this.rebuild, this);
     this.events.once('shutdown', () => this.scale.off('resize', this.rebuild, this));
+    markBooted();
   }
 
   private rebuild(): void {
     this.tweens.killAll();
-    this.children.removeAll(true);
+    // 逐个 destroy，文字的纹理才会被释放（removeAll 不会，Astra 审查第 2 条）
+    for (const obj of [...this.children.list]) obj.destroy();
     this.build();
   }
 
   private build(): void {
     const w = this.scale.width;
     const h = this.scale.height;
-    const safe = safeAreaInGame();
+    const canvas = this.game.canvas;
+    const safe = safeAreaInGame(canvas);
     const cx = w / 2;
     const counterTop = h * 0.7;
 
     // 背景：午后暖光，从上到下由浅到深
     const bg = this.add.graphics();
+    // 先给纯色：极少数情况下退回 Canvas 绘制时不支持渐变，就用这个颜色（Astra 审查第 8 条）
+    bg.fillStyle(C.wall, 1);
     bg.fillGradientStyle(C.lightTop, C.lightTop, C.lightBottom, C.lightBottom, 1);
     bg.fillRect(0, 0, w, counterTop);
 
@@ -69,6 +75,7 @@ export class ComingSoonScene extends Phaser.Scene {
     const counter = this.add.graphics();
     counter.fillStyle(C.woodEdge, 1);
     counter.fillRect(0, counterTop - 14, w, 22);
+    counter.fillStyle(C.wood, 1);
     counter.fillGradientStyle(C.wood, C.wood, C.woodDark, C.woodDark, 1);
     counter.fillRect(0, counterTop + 8, w, h - counterTop - 8);
     counter.lineStyle(3, C.woodDark, 0.35);
@@ -92,7 +99,7 @@ export class ComingSoonScene extends Phaser.Scene {
     this.add
       .text(cx, h * 0.36, '小满正在收拾外婆的老茶馆，过些日子就开张', {
         fontFamily: FONT,
-        fontSize: `${MIN_FONT + 4}px`,
+        fontSize: `${fontPx(19, canvas)}px`,
         color: C.inkSoft,
       })
       .setOrigin(0.5);
@@ -101,7 +108,7 @@ export class ComingSoonScene extends Phaser.Scene {
     this.add
       .text(safe.left, h - safe.bottom, '准备中 · v0.1.0', {
         fontFamily: FONT,
-        fontSize: `${MIN_FONT}px`,
+        fontSize: `${fontPx(16, canvas)}px`,
         color: C.paperText,
       })
       .setOrigin(0, 1)
