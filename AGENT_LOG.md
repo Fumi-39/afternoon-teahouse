@@ -7,9 +7,23 @@
 
 ## 卡 A1：自动上线、离线外壳、体积检查
 
-- 日期：2026-12-04（写好卡，等 Codex 插件装好后委派）
-- 模型和思考强度：gpt-6.2-astra，最高档（正式写法在设置时确认）
-- 状态：待委派
+- 日期：2026-12-04
+- 模型和思考强度：gpt-6.2-astra，`ultra`（Codex 模型清单里的最高档：最大思考深度，并会自动分派子任务）。
+  委派方式：codex-plugin-cc 1.0.6 的 `codex-companion.mjs task --write --model gpt-6.2-astra`；插件的 `--effort` 参数最高只到 xhigh，所以不传，沿用 Codex 设置里的 `ultra`。
+- 用时：约 8 分钟
+- 状态：**已采用（小克改了一行）**
+
+### 结果
+- 新建：`.github/workflows/deploy.yml`、`tools/sw-template.js`、`tools/generate-sw.mjs`、`tools/check-size.mjs`；改动：`package.json`（三个脚本）、`src/systems/pwa/register.ts`。
+- 没有越界：只动了卡上允许的文件，没有新增依赖，没有 commit。
+- Astra 自测：两种构建都通过；预缓存 10 个文件、约 1.36MB；体积超限时会以 1 退出；关掉服务器后重新打开能离线显示。
+
+### 小克复核
+- 逐个文件看过。接口实现符合 `types.ts`：新版本只通知一次；点更新后只刷新一次；回到前台时检查更新，间隔 30 分钟。
+- **改了一处**（`tools/sw-template.js`）：带 hash 的文件原来只在 sw 自己的缓存里找，改成在所有缓存里找。
+  原因：旧版 sw 在后台把 index.html 换成新版后，新版要的文件只在「等待启用」的新版缓存里；这时如果断网，页面会打不开。
+- 自己重跑：构建、`node --check dist/sw.js`、`check:size` 都通过；在内置浏览器里关掉预览服务器后重新打开，画面正常（离线可用）。
+- 留给以后：预缓存现在只包括 JS/CSS/图标/首页。图片和声音加进来以后，分包和完整离线由卡 C2、D1 负责。
 
 ```
 【任务】加上“推送到 GitHub 后自动上线”的工作流、最简单的离线缓存（service worker），以及检查下载体积的脚本。

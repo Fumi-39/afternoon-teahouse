@@ -2,7 +2,7 @@
   "name": "afternoon-teahouse",
   "version": "0.1.0",
   "private": true,
-  "description": "《午后茶馆》：给妈妈的 iPhone 横屏茶馆经营小游戏",
+  "description": "《午后茶馆》：iPhone 横屏的国风茶馆经营小游戏",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/generate-sw.mjs",
+    "build:release": "tsc --noEmit && vite build --mode release && node tools/generate-sw.mjs",
+    "check:size": "node tools/check-size.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

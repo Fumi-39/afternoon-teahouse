@@ -24,3 +24,8 @@ desktop.ini
 
 # Claude Code 本机设置
 .claude/settings.local.json
+
+# 项目说明、团队分工、计划：里面有家里和账号的信息，Fumi 决定只留在电脑上（2026-12-04）
+/CLAUDE.md
+/TEAM.md
+/PLAN.md

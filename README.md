@@ -10,7 +10,10 @@
 ```
 npm install
 npm run dev      # 本地预览：http://localhost:5173/afternoon-teahouse/
-npm run build    # 打包到 dist/
+npm run build    # 打包到 dist/，并生成离线脚本 dist/sw.js
+npm run check:size   # 检查体积：首次能玩 ≤ 3MB，总共 ≤ 15MB
 ```
 
-项目说明见 `CLAUDE.md`、团队分工见 `TEAM.md`、计划见 `PLAN.md`。
+推送到 `main` 后，GitHub Actions 会自动构建并发布到 GitHub Pages。
+
+工具见 `TOOLS.md`，素材来源见 `CREDITS.md`，更新记录见 `CHANGELOG.md`。
