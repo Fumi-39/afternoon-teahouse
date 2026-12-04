@@ -28,7 +28,8 @@
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| 营业曲 30 秒试听（`music_src/demo_business.py`，样张页 `music_a_business.mp3`） | 小克作曲（用代码写乐谱），用下面的音色库演奏 | 项目自有 |
+| 营业曲 30 秒试听（`music_src/demo_business.py`，样张页 `music_a_business.mp3`） | 小克作曲（用代码写乐谱），用下面的 FluidR3Mono 演奏 | 项目自有 |
+| 营业曲 30 秒试听 · REAPER 新音色版（`music_src/reaper/build_business_reaper.py`，样张页 `music_b_business_reaper.mp3`） | 同一首曲子，小克通过 REAPER 桥接在 REAPER 里编曲、混音，用下面的民乐和管弦录音演奏 | 项目自有 |
 
 ### 演奏用的音色库：FluidR3Mono
 
@@ -43,9 +44,29 @@
 - 原作者说明：音色是他自己录的，另有一部分来自公有领域的采样，来源清楚。
 - 正式版游戏会在「设置 → 制作名单」里列出这些署名。
 
+### 演奏用的录音（REAPER 新音色版，2026-12-04 起）
+
+录音本身都不放进游戏和仓库，只留在 Fumi 的电脑上（`F:\teahouse-tools\samples`）；游戏里只有混好的 MP3。
+小克给每套录音写了音色映射（`music_src/sfz/build_sfz.py`，量过每条录音的音高并校正），每个映射文件开头也写着来源和许可。
+
+| 音色 | 录音来源 | 作者 | 许可 |
+|---|---|---|---|
+| 筝（越南筝 Dan Tranh：普通弹、摇指、揉弦、刮奏）、木鱼、碰铃、手鼓、锣、手铃 | VCSL（Versilian Community Sample Library），GitHub `sgossner/VCSL`，版本 `c1ea7bc` | Versilian Studios（Sam Gossner）等 | CC0 1.0（公有领域，不用署名） |
+| 大提琴组（长音、拨弦）、中提琴组（长音）、竖琴、立式钢琴 | VSCO 2 Community Edition，GitHub `sgossner/VSCO-2-CE`，版本 `4403009` | Versilian Studios | CC0 1.0（公有领域，不用署名） |
+| 竹笛 | Pianobook 上的「MDM Dizi v1.1」（Fumi 登录 Pianobook 下载） | Mića de Mijatović y Senić（自己做的笛子、自己录的音） | Pianobook 的使用协议：可以用在自己创作的曲子里（包括公开发布的作品），但不能把录音单独分发、也不能拿去单独当音效。所以竹笛只出现在混好的曲子里，不单独做成游戏音效 |
+
+- CC0 的两套不要求署名，正式版的制作名单里还是会写上，感谢作者。
+- 竹笛的作者正式版也会写进制作名单。
+- 还下载了 DSK Asian DreamZ（DSK Music，官网写「个人和商用都免费」，里面有琵琶等）当备选，这次没有用到。
+- 之前想用的 Nu Guzheng 没下载：没找到写清楚的许可，按规矩不用。
+
 ### 只在电脑上用的工具（不打包进游戏）
 
-- FluidSynth 2.6.3（LGPL-2.1）：把乐谱演奏成声音。
+- FluidSynth 2.6.3（LGPL-2.1）：把乐谱演奏成声音（旧版试听用）。
+- REAPER 7.86（Cockos，商业软件，试用 60 天，之后要买授权）：编曲和混音。
+- xdarkzx-reaper-mcp 0.8.3（Apache-2.0）：让小克通过 MCP 操作 REAPER 的桥接工具。
+- sfizz 1.2.3（BSD-2-Clause，sfztools）：在 REAPER 里播放 SFZ 音色的插件，以及试听用的命令行版。
+- REAPER 自带的 ReaVerbate：混响。
 - FFmpeg（GPL 版本的编译包）：调响度、转 MP3。
 - 用工具做出来的声音文件，不受这些工具许可的限制。
 

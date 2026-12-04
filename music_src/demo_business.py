@@ -19,7 +19,7 @@ from smf import Song  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
-TOOLS = Path(os.environ["LOCALAPPDATA"]) / "teahouse-tools"
+TOOLS = Path(r"F:\teahouse-tools")  # 2026-12-04 从 LOCALAPPDATA 搬到 F 盘（见 TOOLS.md）
 FLUIDSYNTH = TOOLS / "fluidsynth" / "fluidsynth-v2.6.3-win10-x64-cpp11" / "bin" / "fluidsynth.exe"
 SOUNDFONT = TOOLS / "soundfonts" / "FluidR3Mono_GM.sf3"
 

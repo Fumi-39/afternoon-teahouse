@@ -1,0 +1,466 @@
+{
+ "dantranh_normal": {
+  "B1_f_1.wav": {
+   "note": 35,
+   "cents": 0.8
+  },
+  "B1_ff_1.wav": {
+   "note": 35,
+   "cents": 5.4
+  },
+  "B1_mf_1.wav": {
+   "note": 35,
+   "cents": 2.3
+  },
+  "B2_f_1.wav": {
+   "note": 47,
+   "cents": 17.3
+  },
+  "B2_ff_1.wav": {
+   "note": 47,
+   "cents": 24.3
+  },
+  "b2_mf_1.wav": {
+   "note": 47,
+   "cents": -2.8
+  },
+  "B3_f_1.wav": {
+   "note": 59,
+   "cents": 0.4
+  },
+  "B3_ff_1.wav": {
+   "note": 59,
+   "cents": -21.7
+  },
+  "B3_mf_1.wav": {
+   "note": 59,
+   "cents": 4.7
+  },
+  "B4_f_1.wav": {
+   "note": 71,
+   "cents": -10.0
+  },
+  "B4_ff_1.wav": {
+   "note": 71,
+   "cents": -13.4
+  },
+  "B4_mf_1.wav": {
+   "note": 71,
+   "cents": null
+  },
+  "C#2_f_1.wav": {
+   "note": 37,
+   "cents": 25.5
+  },
+  "C#2_ff_1.wav": {
+   "note": 37,
+   "cents": 34.6
+  },
+  "C#2_mf_1.wav": {
+   "note": 37,
+   "cents": 16.6
+  },
+  "C#3_f_1.wav": {
+   "note": 49,
+   "cents": 57.1
+  },
+  "C#3_ff_1.wav": {
+   "note": 49,
+   "cents": 58.0
+  },
+  "C#3_mf_1.wav": {
+   "note": 49,
+   "cents": 39.5
+  },
+  "C#4_f_1.wav": {
+   "note": 61,
+   "cents": -0.1
+  },
+  "C#4_ff_1.wav": {
+   "note": 61,
+   "cents": -8.3
+  },
+  "C#4_mf_1.wav": {
+   "note": 61,
+   "cents": -5.7
+  },
+  "D#2_f_1.wav": {
+   "note": 39,
+   "cents": 28.0
+  },
+  "D#2_ff_1.wav": {
+   "note": 39,
+   "cents": 36.4
+  },
+  "D#2_mf_1.wav": {
+   "note": 39,
+   "cents": 9.7
+  },
+  "D#3_f_1.wav": {
+   "note": 51,
+   "cents": 9.1
+  },
+  "D#3_ff_1.wav": {
+   "note": 51,
+   "cents": 6.0
+  },
+  "D#3_mf_1.wav": {
+   "note": 51,
+   "cents": 6.3
+  },
+  "D#4_f_1.wav": {
+   "note": 63,
+   "cents": 2.5
+  },
+  "D#4_ff_1.wav": {
+   "note": 63,
+   "cents": -2.6
+  },
+  "D#4_mf_1.wav": {
+   "note": 63,
+   "cents": null
+  },
+  "F#2_f_1.wav": {
+   "note": 42,
+   "cents": 13.6
+  },
+  "F#2_ff_1.wav": {
+   "note": 42,
+   "cents": 30.2
+  },
+  "F#2_mf_1.wav": {
+   "note": 42,
+   "cents": -2.1
+  },
+  "F#3_f_1.wav": {
+   "note": 54,
+   "cents": -5.9
+  },
+  "F#3_ff_1.wav": {
+   "note": 54,
+   "cents": -9.5
+  },
+  "F#3_mf_1.wav": {
+   "note": 54,
+   "cents": -10.9
+  },
+  "F#4_f_1.wav": {
+   "note": 66,
+   "cents": -6.1
+  },
+  "F#4_ff_1.wav": {
+   "note": 66,
+   "cents": -10.4
+  },
+  "F#4_mf_1.wav": {
+   "note": 66,
+   "cents": null
+  },
+  "G#2_f_1.wav": {
+   "note": 44,
+   "cents": 24.5
+  },
+  "G#2_ff_1.wav": {
+   "note": 44,
+   "cents": 23.7
+  },
+  "G#2_mf_1.wav": {
+   "note": 44,
+   "cents": 7.8
+  },
+  "G#3_f_1.wav": {
+   "note": 56,
+   "cents": null
+  },
+  "G#3_ff_1.wav": {
+   "note": 56,
+   "cents": -7.5
+  },
+  "G#3_mf_1.wav": {
+   "note": 56,
+   "cents": -0.5
+  },
+  "G#4_f_1.wav": {
+   "note": 68,
+   "cents": null
+  },
+  "G#4_ff_1.wav": {
+   "note": 68,
+   "cents": -4.1
+  },
+  "G#4_mf_1.wav": {
+   "note": 68,
+   "cents": 3.6
+  }
+ },
+ "dantranh_trem": {
+  "B1_Trem_1.wav": {
+   "note": 35,
+   "cents": -1.1
+  },
+  "B2_Trem_1.wav": {
+   "note": 47,
+   "cents": -13.0
+  },
+  "B3_Trem_1.wav": {
+   "note": 59,
+   "cents": -6.1
+  },
+  "B4_Trem_1.wav": {
+   "note": 71,
+   "cents": -11.0
+  },
+  "C#2_Trem_1.wav": {
+   "note": 37,
+   "cents": -0.7
+  },
+  "C#3_Trem_1.wav": {
+   "note": 49,
+   "cents": -28.0
+  },
+  "C#4_Trem_1.wav": {
+   "note": 61,
+   "cents": 5.9
+  },
+  "D#2_Trem_1.wav": {
+   "note": 39,
+   "cents": -2.2
+  },
+  "D#3_Trem_1.wav": {
+   "note": 51,
+   "cents": 12.7
+  },
+  "D#4_Trem_1.wav": {
+   "note": 63,
+   "cents": 12.0
+  },
+  "F#2_Trem_1.wav": {
+   "note": 42,
+   "cents": -22.8
+  },
+  "F#3_Trem_1.wav": {
+   "note": 54,
+   "cents": 8.7
+  },
+  "F#4_Trem_1.wav": {
+   "note": 66,
+   "cents": -10.4
+  },
+  "G#2_Trem_1.wav": {
+   "note": 44,
+   "cents": 18.8
+  },
+  "G#3_Trem_1.wav": {
+   "note": 56,
+   "cents": -16.3
+  },
+  "G#4_Trem_1.wav": {
+   "note": 68,
+   "cents": 31.5
+  }
+ },
+ "dantranh_vib": {
+  "B1_vib_ff_1.wav": {
+   "note": 35,
+   "cents": 0.6
+  },
+  "B1_vib_mf_1.wav": {
+   "note": 35,
+   "cents": 16.4
+  },
+  "B2_vib_ff_1.wav": {
+   "note": 47,
+   "cents": 66.5
+  },
+  "B2_vib_mf_1.wav": {
+   "note": 47,
+   "cents": 58.8
+  },
+  "B3_vib_ff_1.wav": {
+   "note": 59,
+   "cents": 32.1
+  },
+  "B3_vib_mf_1.wav": {
+   "note": 59,
+   "cents": 5.9
+  },
+  "B4_vib_ff_1.wav": {
+   "note": 71,
+   "cents": 29.4
+  },
+  "B4_vib_mf_1.wav": {
+   "note": 71,
+   "cents": -22.9
+  },
+  "C#2_vib_ff_1.wav": {
+   "note": 37,
+   "cents": 57.4
+  },
+  "C#2_vib_mf_1.wav": {
+   "note": 37,
+   "cents": 57.0
+  },
+  "C#3_vib_ff_1.wav": {
+   "note": 49,
+   "cents": 38.2
+  },
+  "C#3_vib_mf_1.wav": {
+   "note": 49,
+   "cents": 3.1
+  },
+  "C#4_vib_ff_1.wav": {
+   "note": 61,
+   "cents": 24.1
+  },
+  "C#4_vib_mf_1.wav": {
+   "note": 61,
+   "cents": 12.4
+  },
+  "D#2_vib_ff_1.wav": {
+   "note": 39,
+   "cents": 63.7
+  },
+  "D#2_vib_mf_1.wav": {
+   "note": 39,
+   "cents": null
+  },
+  "D#3_vib_ff_1.wav": {
+   "note": 51,
+   "cents": null
+  },
+  "D#3_vib_mf_1.wav": {
+   "note": 51,
+   "cents": null
+  },
+  "D#4_vib_ff_1.wav": {
+   "note": 63,
+   "cents": 47.5
+  },
+  "D#4_vib_mf_1.wav": {
+   "note": 63,
+   "cents": 12.2
+  },
+  "F#2_vib_ff_1.wav": {
+   "note": 42,
+   "cents": 56.2
+  },
+  "F#2_vib_mf_1.wav": {
+   "note": 42,
+   "cents": 34.7
+  },
+  "F#3_vib_ff_1.wav": {
+   "note": 54,
+   "cents": 34.0
+  },
+  "F#3_vib_mf_1.wav": {
+   "note": 54,
+   "cents": 28.0
+  },
+  "F#4_vib_ff_1.wav": {
+   "note": 66,
+   "cents": 38.5
+  },
+  "F#4_vib_mf_1.wav": {
+   "note": 66,
+   "cents": 35.9
+  },
+  "G#2_vib_ff_1.wav": {
+   "note": 44,
+   "cents": null
+  },
+  "G#2_vib_mf_1.wav": {
+   "note": 44,
+   "cents": null
+  },
+  "G#3_vib_ff_1.wav": {
+   "note": 56,
+   "cents": 61.0
+  },
+  "G#3_vib_mf_1.wav": {
+   "note": 56,
+   "cents": 30.5
+  },
+  "G#4_vib_ff_1.wav": {
+   "note": 68,
+   "cents": null
+  },
+  "G#4_vib_mf_1.wav": {
+   "note": 68,
+   "cents": 66.5
+  }
+ },
+ "dizi": {
+  "[Pitch A#4] my dizi in A-major.wav": {
+   "note": 70,
+   "cents": 22.1
+  },
+  "[Pitch A4] my dizi in A-major.wav": {
+   "note": 69,
+   "cents": 24.5
+  },
+  "[Pitch A5] my dizi in A-major.wav": {
+   "note": 81,
+   "cents": 24.2
+  },
+  "[Pitch B4] my dizi in A-major.wav": {
+   "note": 71,
+   "cents": 22.4
+  },
+  "[Pitch C#5] my dizi in A-major.wav": {
+   "note": 73,
+   "cents": 24.8
+  },
+  "[Pitch C5] my dizi in A-major.wav": {
+   "note": 72,
+   "cents": 22.2
+  },
+  "[Pitch D#5] my dizi in A-major.wav": {
+   "note": 75,
+   "cents": 24.2
+  },
+  "[Pitch D5] my dizi in A-major.wav": {
+   "note": 74,
+   "cents": 23.4
+  },
+  "[Pitch E4] my dizi in A-major.wav": {
+   "note": 64,
+   "cents": 23.0
+  },
+  "[Pitch E5] my dizi in A-major.wav": {
+   "note": 76,
+   "cents": 24.2
+  },
+  "[Pitch F#4] my dizi in A-major.wav": {
+   "note": 66,
+   "cents": 22.5
+  },
+  "[Pitch F#5] my dizi in A-major.wav": {
+   "note": 78,
+   "cents": 24.7
+  },
+  "[Pitch F4] my dizi in A-major.wav": {
+   "note": 65,
+   "cents": 23.7
+  },
+  "[Pitch F5] my dizi in A-major.wav": {
+   "note": 77,
+   "cents": 22.7
+  },
+  "[Pitch G#4] my dizi in A-major.wav": {
+   "note": 68,
+   "cents": 22.6
+  },
+  "[Pitch G#5] my dizi in A-major.wav": {
+   "note": 80,
+   "cents": 23.7
+  },
+  "[Pitch G4] my dizi in A-major.wav": {
+   "note": 67,
+   "cents": 24.5
+  },
+  "[Pitch G5] my dizi in A-major.wav": {
+   "note": 79,
+   "cents": 23.9
+  }
+ }
+}

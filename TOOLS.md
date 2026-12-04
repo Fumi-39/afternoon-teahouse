@@ -20,10 +20,16 @@
 | GitHub CLI（gh） | 2.106.1 | 2026-12-04 | 建仓库、开 GitHub Pages | winget（`GitHub.cli`），GitHub 官方 | 约 40MB | `winget uninstall --id GitHub.cli` |
 | Codex CLI | 0.174.0 | 2026-12-04 | Astra（GPT）干活的环境 | npm 上 OpenAI 官方的 `@openai/codex` | 约 458MB（计划里估的 100MB 偏小了） | `npm uninstall -g @openai/codex` |
 | FFmpeg（essentials 版） | 9.0.2 | 2026-12-04 | 处理声音：统一响度、转成 MP3；以后剪辑 Suno 的歌、做循环点 | winget（`Gyan.FFmpeg.Essentials`），FFmpeg 官网推荐的 Windows 版 | 下载约 100MB，解开后约 315MB（装之前说的「约 100MB」只算了下载，偏小了） | `winget uninstall --id Gyan.FFmpeg.Essentials` |
-| FluidSynth | 2.6.3 | 2026-12-04 | 把小克写的乐谱（MIDI）用音色库演奏成声音 | GitHub 上 FluidSynth 官方的发布页（免安装版，解压即用） | 约 6MB（另有 2.7MB 的下载包） | 删掉 `%LOCALAPPDATA%\teahouse-tools\fluidsynth` 和 `dl` 文件夹 |
-| FluidR3Mono 音色库（`FluidR3Mono_GM.sf3`） | — | 2026-12-04 | FluidSynth 演奏时用的乐器声音 | MuseScore 官方 GitHub 仓库（`share/sound/`），MIT 许可 | 约 23MB | 删掉 `%LOCALAPPDATA%\teahouse-tools\soundfonts` 文件夹 |
+| FluidSynth | 2.6.3 | 2026-12-04 | 把小克写的乐谱（MIDI）用音色库演奏成声音 | GitHub 上 FluidSynth 官方的发布页（免安装版，解压即用） | 约 6MB（另有 2.7MB 的下载包） | 删掉 `F:\teahouse-tools\fluidsynth` 和 `dl` 文件夹 |
+| FluidR3Mono 音色库（`FluidR3Mono_GM.sf3`） | — | 2026-12-04 | FluidSynth 演奏时用的乐器声音 | MuseScore 官方 GitHub 仓库（`share/sound/`），MIT 许可 | 约 23MB | 删掉 `F:\teahouse-tools\soundfonts` 文件夹 |
+| REAPER（便携版） | 7.86 | 2026-12-04 | 编曲软件；试用 60 天（从 2026-12-04 算，到 2027-02-02 前决定买不买 60 美元的优惠授权） | winget（`Cockos.REAPER`），REAPER 官方；装好后复制成便携版，原来装在 C 盘的那份已卸载 | 约 160MB | 删掉 `F:\teahouse-tools\REAPER` 和桌面上的「REAPER 午后茶馆」快捷方式 |
+| REAPER 桥接工具 `xdarkzx-reaper-mcp` | 0.8.3 | 2026-12-04 | 让小克通过 MCP 操作 REAPER（Apache-2.0 许可） | PyPI 官方包，装在单独的 Python 环境里；REAPER 里的桥接脚本取自 GitHub 同版本 | 约 90MB | 删掉 `F:\teahouse-tools\reaper-mcp`，再删项目里的 `.mcp.json` |
+| sfizz 播放器插件 | 1.2.3 | 2026-12-04 | 在 REAPER 里播放 SFZ 音色（BSD-2 许可） | GitHub `sfztools/sfizz-ui` 官方发布页的安装程序 | 约 20MB | Windows「设置 → 应用」里卸载「sfizz」 |
+| sfizz 命令行渲染器 | 1.2.3 | 2026-12-04 | 不开 REAPER，直接试听音色映射 | GitHub `sfztools/sfizz` 官方发布页 | 约 4MB | 删掉 `F:\teahouse-tools\sfizz-cli` |
+| DSK Asian DreamZ | 2010 版 | 2026-12-04 | 琵琶等民乐（32 位老插件，备选） | DSK Music 官网，「个人和商用都免费」 | 约 15MB | 删掉 `F:\teahouse-tools\plugins\DSK` |
+| 民乐和弦乐音色（VCSL、VSCO 2 CE、MDM Dizi） | — | 2026-12-04 | 筝、竹笛、弦乐、竖琴、钢琴、打击乐的录音 | VCSL、VSCO 2 CE：GitHub 官方仓库（CC0，版本号记在 `samples\SOURCES.txt`）；MDM Dizi：Fumi 从 Pianobook 下载 | 约 600MB | 删掉 `F:\teahouse-tools\samples` |
 
-FluidSynth 和音色库都放在 `%LOCALAPPDATA%\teahouse-tools\` 里，没有写进系统设置；整个 `teahouse-tools` 文件夹删掉就全没了。
+编曲用的工具和音色都放在 `F:\teahouse-tools\` 里。2026-12-04 从 `%LOCALAPPDATA%` 搬过来，因为 Claude 应用会把写进 AppData 的文件转存到它自己的专用文件夹，REAPER 和 Fumi 都看不到。除了 sfizz 插件，都没有写进系统设置；整个 `F:\teahouse-tools` 删掉就全没了。
 
 ## 只装在项目文件夹里的开发包
 
