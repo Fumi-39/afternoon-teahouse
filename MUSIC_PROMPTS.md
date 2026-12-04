@@ -1,77 +1,113 @@
 # 音乐提示词（Suno）
 
-> 小克写，Fumi 在 Suno 网站上生成。生成好的 MP3 放进 `audio_inbox/`，剪辑、做循环、调响度、压缩都由小克来做。
+> 小克写提示词，Fumi 在 Suno 网站上生成。下载的文件放进 `audio_inbox/`，剪辑、做循环、调响度、压缩都由小克来做。
+> 2026-12-04：Fumi 听完 REAPER 版以后，决定先试 Suno。
 
 ---
 
-## 1. 先看条款：哪种套餐能用
+## 1. 套餐和条款
 
-小克在 2026-12-04 读了 Suno 官网的条款（https://suno.com/terms ，2026-08-10 修订，2026-09-03 生效）和价格页（https://suno.com/pricing ）。下面是要点，**不是法律意见**：
+小克在 2026-12-04 读了 Suno 的条款（https://suno.com/terms ，2026-08-10 修订，2026-09-03 生效）、价格页（https://suno.com/pricing ）和帮助页。下面是要点，**不是法律意见**：
 
-| 套餐 | 能不能用在我们的游戏里 | 原因 |
-|---|---|---|
-| 免费版 | **不能** | 条款写明免费版生成的歌只能用于「个人、非商业」用途；价格页写着免费版没有下载额度，也没有商用权。我们的游戏是公开放在网上的，超出了「个人」用途 |
-| Pro（每月 10 美元；按年付是 96 美元/年） | **能** | 付费版生成的歌，Suno 把权利转给你，可以商用；每月可以下载 20 首。**订阅期间正常下载的歌，退订以后也可以一直用** |
-| Premier（每月 30 美元；按年付 288 美元/年） | 能 | 同 Pro，每月 60 首下载 |
+| 套餐 | 用的模型 | 能不能用在我们的游戏里 | 别的 |
+|---|---|---|---|
+| 免费版 | v6-mini（免费的小模型） | **不能**：只能个人、非商业用途 | 每天 50 点，约 10 首（每点一次生成出 2 首），**只能在网站上听，不能下载** |
+| Pro（每月 10 美元；按年付 96 美元/年） | **v6 和 v6-wild（最好的模型）** | **能**：有商用权 | 每月 2,500 点（约 500 首），每月能下载 20 首，**电脑网页上能下 WAV**（无损，做循环更干净），能拆分音轨，能剪辑和淡出 |
+| Premier（每月 30 美元） | 同 Pro | 能 | 每月下载 60 首，多一个编曲工作室；我们用不上 |
+
+价格页会按地区显示当地货币，小克的浏览器显示的是日元（Pro 每月 1,500 日元），大约就是 10 美元。
 
 要注意的几件事：
 
-1. **只用 Suno 网站上的「下载」按钮**下载。条款不允许录屏、录音或其他方式拿到的文件。
-2. **免费版时生成的歌，升级以后也不算数**。要在 Pro 期间生成并下载。
-3. 不要用 Suno 的「Remix（翻改别人的歌）」功能做我们的音乐，条款说 Remix 不能商用。
-4. 提示词里不写真实的歌手名和歌名（下面的提示词都没有）。
-5. 开通、付费、登录都由 Fumi 自己在网站上做。
+1. **免费版时生成的歌，升级以后也不算数。** 免费试听时喜欢的那首，开了 Pro 以后要用同样的提示词**重新生成**，再从新生成的里面挑。重新生成的不会和原来一模一样，但风格会很接近。
+2. **订阅期间正常下载的歌，退订以后也可以一直用。** 所以开一个月 Pro，把要的几首都生成、下载好，就可以退订。Pro 会自动续费，不想续的话记得在到期前取消。
+3. **只用 Suno 网站上的「下载」按钮**下载。条款不允许录屏、录音或其他方式拿到的文件。
+4. 不要用 Suno 的「Remix」类功能（翻唱、延长别人的歌等）来做我们的音乐，免得卷进别人的版权。我们只用「Create」从提示词直接生成。
+5. 提示词里不写真实的歌手名和歌名（下面的提示词都没有）。
+6. 注册、登录、开通、付费都由 Fumi 自己在网站上做，不要把密码或验证码发给小克。
 
 ---
 
-## 2. 怎么生成（Fumi 做）
+## 2. 试 Suno 分两步
 
-1. 在 Suno 网站点「Create」，打开「Custom（自定义）」模式。
-2. 打开「Instrumental（纯音乐）」开关，歌词那一栏留空。
-3. 把下面的「Style」整段复制到「Style of Music」那一栏；有「Exclude styles（排除）」那一栏的话，也把「Exclude」复制进去。
-4. 「Title」填下面写的标题。
-5. 点生成。每次会出两首，都听一听；喜欢的点「Download → MP3」下载。
-6. 把下载的 MP3 放进项目文件夹里的 `audio_inbox/`，告诉小克是哪一首、哪里喜欢。
+### 第一步：免费试听（不花钱）
+
+先用免费版听听 Suno 做民乐是什么水平，再决定要不要花钱。
+
+- 免费版用的是小模型，**开了 Pro 以后用的大模型一般会更好听**。所以免费版听着「还行」，Pro 多半更好；免费版听着就很别扭，那 Pro 也不一定能救回来。
+- 免费版生成的歌只用来听，不放进游戏。
+
+### 第二步：值得的话，开一个月 Pro，做正式的
+
+- 用 v6 模型重新生成营业曲，挑最喜欢的 1～2 首下载 WAV，放进 `audio_inbox/`。
+- 小克剪出 30 秒放到样张页上，和 REAPER 版、旧版放在一起，Fumi 在手机上对比着听，再决定音乐走哪条路。
+- 定了走 Suno 的话，同一个月里把标题曲、商店曲也做了，再退订。
+
+---
+
+## 3. 怎么生成（Fumi 做）
+
+> Suno 的界面经常改，按钮的名字可能和下面写的有一点不一样。找不到的话，截个图给小克看。
+
+1. 在电脑上打开 https://suno.com ，自己登录（用 Google、微软账号或手机号都行）。网站问要不要 cookie 时，点「Deny all optional cookies（拒绝可选的）」就可以。
+2. 点左边的「Create」，在上面切到「Custom（自定义）」模式。
+3. 打开「Instrumental（纯音乐）」开关，歌词那一栏留空。
+4. 把下面的「Style」整段复制到风格那一栏（Styles / Style of Music）。
+5. 点「Advanced Options（高级选项）」，把「Exclude」整段复制到「Exclude（排除）」那一栏。其他滑块不用动。
+6. 「Title（标题）」填下面写的标题。
+7. 开了 Pro 以后：在生成按钮旁边选模型 **v6**。v6-wild 更放得开，想多听几种可以试试。免费版不用选。
+8. 点「Create」。每次出 2 首，都听一听。
+9. **（只有 Pro）** 喜欢的那首：点歌名旁边的「⋯」→「Download」→「WAV Audio」。只下 WAV 就够了，每下一首占一次每月 20 首的下载额度。
+10. 把下载的文件放进项目文件夹里的 `audio_inbox/`，告诉小克是哪一首、喜欢它哪里，不喜欢的地方也说一下。
 
 不用管长度：Suno 一般会生成两三分钟，小克会从里面剪出 60～90 秒、能无缝循环的一段。
 
 ---
 
-## 3. 提示词
+## 4. 提示词
 
-### M1　营业曲（试听先做这一首）
+所有曲子的 Exclude 都用这一段：
 
-- Title：`午后茶馆·营业`
+```
+vocals, choir, humming, electric guitar, synth, EDM, heavy drums, trap, dubstep
+```
+
+### M1　营业曲（先做这一首）
+
+有两种风格，各试 2 次（免费版一天能点 5 次，够用）。
+
+**M1-A　温暖版**（和小克编的营业曲最接近）
+
+- Title：`清风茶馆·营业A`
 - Style：
 
 ```
-instrumental Chinese folk, guzheng arpeggios, pipa, dizi bamboo flute melody, light woodblock and shaker, soft strings, pentatonic, warm cozy teahouse afternoon, cheerful and gentle, 100 BPM, steady groove, loopable
+Chinese traditional instrumental, guzheng arpeggios, dizi bamboo flute lead melody, pipa plucks, soft strings, light woodblock and hand percussion, pentatonic, warm cozy teahouse afternoon, cheerful and gentle, 100 BPM, steady groove, consistent arrangement, game background music
 ```
 
-- Exclude：
+**M1-B　轻快版**（更跳一点，琵琶多一点）
 
-```
-vocals, choir, electric guitar, EDM, heavy drums, trap, dubstep
-```
-
-### M2　标题曲（选定方向以后再做）
-
-- Title：`午后茶馆·标题`
+- Title：`清风茶馆·营业B`
 - Style：
 
 ```
-instrumental Chinese traditional, solo guzheng with soft piano and dizi bamboo flute, nostalgic and warm, water-town afternoon, pentatonic, slow 76 BPM, gentle, memorable melody
+Chinese folk game music, playful pipa and guzheng duet, dizi bamboo flute countermelody, pizzicato strings, small hand drum and woodblock, pentatonic, bright and cozy, light-hearted water-town teahouse, 104 BPM, bouncy, steady tempo, background loop
 ```
 
-- Exclude：同 M1
+### M2　标题曲（定了走 Suno 以后再做）
 
-### M3　商店和结算曲（选定方向以后再做）
-
-- Title：`午后茶馆·小憩`
+- Title：`清风茶馆·标题`
 - Style：
 
 ```
-instrumental Chinese lounge, pipa and guzheng duet, soft hand percussion, relaxed and happy, pentatonic, cozy, 90 BPM, light and airy
+Chinese traditional instrumental, solo guzheng with soft piano and dizi bamboo flute, nostalgic and warm, water-town afternoon, pentatonic, slow 76 BPM, gentle, memorable melody
 ```
 
-- Exclude：同 M1
+### M3　商店和结算曲（定了走 Suno 以后再做）
+
+- Title：`清风茶馆·小憩`
+- Style：
+
+```
+Chinese lounge instrumental, pipa and guzheng duet, soft hand percussion, relaxed and happy, pentatonic, cozy, 90 BPM, light and airy, steady tempo
+```
