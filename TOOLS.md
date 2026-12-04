@@ -22,7 +22,7 @@
 | FFmpeg（essentials 版） | 9.0.2 | 2026-12-04 | 处理声音：统一响度、转成 MP3；以后剪辑 Suno 的歌、做循环点 | winget（`Gyan.FFmpeg.Essentials`），FFmpeg 官网推荐的 Windows 版 | 下载约 100MB，解开后约 315MB（装之前说的「约 100MB」只算了下载，偏小了） | `winget uninstall --id Gyan.FFmpeg.Essentials` |
 | FluidSynth | 2.6.3 | 2026-12-04 | 把小克写的乐谱（MIDI）用音色库演奏成声音 | GitHub 上 FluidSynth 官方的发布页（免安装版，解压即用） | 约 6MB（另有 2.7MB 的下载包） | 删掉 `F:\teahouse-tools\fluidsynth` 和 `dl` 文件夹 |
 | FluidR3Mono 音色库（`FluidR3Mono_GM.sf3`） | — | 2026-12-04 | FluidSynth 演奏时用的乐器声音 | MuseScore 官方 GitHub 仓库（`share/sound/`），MIT 许可 | 约 23MB | 删掉 `F:\teahouse-tools\soundfonts` 文件夹 |
-| REAPER（便携版） | 7.86 | 2026-12-04 | 编曲软件；试用 60 天（从 2026-12-04 算，到 2027-02-02 前决定买不买 60 美元的优惠授权） | winget（`Cockos.REAPER`），REAPER 官方；装好后复制成便携版，原来装在 C 盘的那份已卸载 | 约 160MB | 删掉 `F:\teahouse-tools\REAPER` 和桌面上的「REAPER 午后茶馆」快捷方式 |
+| REAPER（便携版） | 7.86 | 2026-12-04 | 编曲软件；试用 60 天（从 2026-12-04 算，到 2027-02-02 前决定买不买 60 美元的优惠授权） | winget（`Cockos.REAPER`），REAPER 官方；装好后复制成便携版；原来装在 C 盘的那份（`C:\Program Files\REAPER (x64)`）还没卸掉，在 Windows「设置 → 应用」里卸载「REAPER」即可，不影响 F 盘的便携版 | 约 160MB | 删掉 `F:\teahouse-tools\REAPER` 和桌面上的「REAPER 午后茶馆」快捷方式 |
 | REAPER 桥接工具 `xdarkzx-reaper-mcp` | 0.8.3 | 2026-12-04 | 让小克通过 MCP 操作 REAPER（Apache-2.0 许可） | PyPI 官方包，装在单独的 Python 环境里；REAPER 里的桥接脚本取自 GitHub 同版本 | 约 90MB | 删掉 `F:\teahouse-tools\reaper-mcp`，再删项目里的 `.mcp.json` |
 | sfizz 播放器插件 | 1.2.3 | 2026-12-04 | 在 REAPER 里播放 SFZ 音色（BSD-2 许可） | GitHub `sfztools/sfizz-ui` 官方发布页的安装程序 | 约 20MB | Windows「设置 → 应用」里卸载「sfizz」 |
 | sfizz 命令行渲染器 | 1.2.3 | 2026-12-04 | 不开 REAPER，直接试听音色映射 | GitHub `sfztools/sfizz` 官方发布页 | 约 4MB | 删掉 `F:\teahouse-tools\sfizz-cli` |
