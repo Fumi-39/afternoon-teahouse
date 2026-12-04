@@ -8,7 +8,10 @@ setupGuides();
 
 void pwa.register();
 pwa.onUpdateAvailable(() => {
-  // ② 先不做界面；④ 起在标题画面显示「有新版本，点一下更新」
+  // ④ 起改成在标题画面显示「有新版本，点一下更新」。
+  // 在那之前游戏里还没有进度可丢，有新版本就直接换上并刷新：
+  // 这样旧版离线外壳把 samples/ 样张页错换成游戏首页时，刷新一次就能看到样张页（小克在 ③ 加）
+  pwa.applyUpdate();
 });
 
 import('./game/startGame')
