@@ -106,7 +106,7 @@ export class ComingSoonScene extends Phaser.Scene {
 
     // 版本号放在左下角，避开灵动岛和底部横条
     this.add
-      .text(safe.left, h - safe.bottom, '准备中 · v0.1.0', {
+      .text(safe.left, h - safe.bottom, '准备中 · v0.1.1', {
         fontFamily: FONT,
         fontSize: `${fontPx(16, canvas)}px`,
         color: C.paperText,

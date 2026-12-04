@@ -2,6 +2,7 @@
 const scope = self.registration.scope;
 const indexURL = new URL('index.html', scope).href;
 const assetsURL = new URL('assets/', scope).href;
+const samplesURL = new URL('samples/', scope).href;
 const precacheURLs = new Set(PRECACHE_FILES.map((file) => {
   const path = file.split('/').map(encodeURIComponent).join('/');
   return new URL(path, scope).href;
@@ -38,6 +39,13 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // 只有打开游戏首页（/afternoon-teahouse/ 或 index.html，可以带 ?debug=1 这类参数）才用缓存里的入口；
+  // 同一网站下的其他网页（例如 samples/ 样张页）照常联网打开，不被换成游戏首页（小克在 ③ 加）
+  const pageURL = url.href.split(/[?#]/)[0];
+  if (request.mode === 'navigate' && pageURL !== scope && pageURL !== indexURL) return;
+  // samples/ 下的图片和声音不进游戏的缓存：不占妈妈手机的空间，iPhone 播放 MP3 也不受影响（小克在 ③ 加）
+  if (url.href.startsWith(samplesURL)) return;
 
   const cache = caches.open(CACHE_NAME);
   const isNavigation = request.mode === 'navigate';

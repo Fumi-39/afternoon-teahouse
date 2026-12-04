@@ -1,6 +1,6 @@
 {
   "name": "afternoon-teahouse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "《午后茶馆》：iPhone 横屏的国风茶馆经营小游戏",
   "type": "module",
@@ -19,6 +19,7 @@
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "typescript": "7.0.2",
     "vite": "8.4.1"
   }
