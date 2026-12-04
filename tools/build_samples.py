@@ -32,7 +32,15 @@ B_PICKS = {
     "b1-7a_btn_wood": 1,
     "b1-7b_btn_paper": 2,
     "b1-7c_btn_seal": 2,
+    # Fumi 选定全部用 B 版以后（卡 B2+B3）
+    "b2-1_bg_room": 1,
+    "b2-2_counter": 2,
+    "b3-1_bubble": 3,
+    "b3-2_cups": 3,
+    "b3-3_coin": 1,
+    "b3-4_stars": 2,
 }
+WIDE = ("b1-1", "b1-7a", "b2-1", "b2-2", "b3-1")  # 横长的图：3 个变体上下排
 
 
 def font(size: int) -> ImageFont.FreeTypeFont:
@@ -54,7 +62,7 @@ def on_cream(im: Image.Image) -> Image.Image:
 def variants_sheet(key: str) -> Image.Image:
     """一种图的 3 个变体排成一排，选中的那张加框"""
     files = sorted(INBOX.glob(f"{key}_v*.png"))
-    wide = key.startswith("b1-1") or key.startswith("b1-7a")
+    wide = key.startswith(WIDE)
     H = 300 if wide else 400
     tiles = []
     for f in files:
@@ -132,7 +140,7 @@ def main() -> None:
             pass
     OUT.mkdir(parents=True, exist_ok=True)
     # 1. 两版的营业画面样机图
-    for v in ("a", "b"):
+    for v in ("a", "b", "b2"):
         save_webp(Image.open(REVIEW / f"mockup_{v}.png"), f"mockup_{v}.webp", max_w=1600, quality=84)
     # 2. B 版：每种图的 3 个变体，和选中那张的一览图（原图、去背景、深浅底、边缘放大、实际大小、黑白）
     for key, v in B_PICKS.items():

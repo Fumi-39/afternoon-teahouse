@@ -160,3 +160,97 @@ OBJECT RULES: a single isolated subject, centered, with about 10% empty margin o
 
 STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
 ```
+
+---
+
+## 4. B2、B3：Fumi 选定全部用 B 版以后（2026-12-04）
+从这里开始，每条提示词都带 `art_ref/` 里的参考图（见 STYLE.md 第 3 节），提示词里多了一段 REFERENCE。
+成对的图（满杯和空杯、实心和空心星星）画在同一张里，保证两个一模一样，再由小克切开。
+
+### B2-1　店堂（客人坐的地方，不画柜台）
+
+B1-1 v3 很好看，但柜台太矮、画面不够宽。从这次起背景分两层：这一张只画店堂，柜台单独画（B2-2）。
+比例约 3:1，不透明。参考图：`art_ref/bg_teahouse.png`。
+
+```
+An extremely wide panoramic image, about three times as wide as it is tall (3:1), of the interior of the same old, cozy Jiangnan water-town teahouse as in the attached reference image, completely empty of people, seen straight on at the eye level of someone standing behind a serving counter. Do NOT draw any counter: a counter is drawn separately and will cover the bottom 40% of this picture, so the lower part of the image is simply the warm wooden plank floor of the customer area continuing all the way down to the bottom edge. Back wall of aged cream plaster with dark wooden posts and a wooden beam along the top. Around 20-35% from the left, carved wooden lattice windows let slanted beams of golden afternoon sunlight fall across the room and the floor. Around 65-80% from the left, an open wooden doorway shows a stone-paved canal street with willow branches and a small arched stone bridge. Only a few quiet details: two red paper lanterns hanging from the beam, a small wooden shelf with celadon tea jars against the back wall, one potted green plant. The horizontal middle of the room stays open, calm and low in detail, because tables, chairs, customers and speech bubbles will be placed in front of it. The far left and far right 12% of the picture are plain wall and floor, because they are cropped away on narrower screens.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B2-2　柜台（单独一层，工作台摆在上面）
+
+一条横贯画面的木柜台。上沿是一条水平直线，方便干净地裁开；游戏里固定占屏幕下方约四成。
+比例约 3:1，透明背景。参考图：`art_ref/bg_teahouse.png`、`art_ref/btn_wood.png`。
+
+```
+An extremely wide panoramic image, about three times as wide as it is tall (3:1), of one long, plain teahouse serving counter top made of warm honey-colored wood, seen from the staff's side and slightly from above, running across the entire width of the image and cut off by the left and right edges (it continues beyond the frame). The flat counter top fills the lower 75% of the image: wide, smooth wooden planks running left to right, with gentle visible grain and soft warm highlights from the upper-left sunlight, completely empty, with nothing on it. Its far (back) edge is one perfectly straight, perfectly horizontal line across the full width, at 25% from the top of the image, finished with a thin, slightly darker tea-brown wooden trim. Everything above that straight line is empty background. No objects, no people, no tools, no cups, no cloth.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+COUNTER RULES: the counter touches the left, right and bottom edges of the image; only the area above its straight back edge is background. No cast shadow, no steam or smoke. Background above the counter: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B3-1　点单气泡
+
+客人头上的点单气泡，里面放食物图标。中间要平整，方便按点单数量横向拉长。
+透明背景。参考图：`art_ref/btn_paper.png`、`art_ref/green_tea.png`。
+
+```
+A blank speech bubble used as a game icon to show what a customer wants to order: a wide, softly rounded rectangle, about twice as wide as it is tall, made of warm cream rice paper, with a clean, even dark tea-brown outline of the same thickness all the way around and a faint warm watercolor tint along its inner edge. A small, rounded triangular tail sticks out from the bottom edge, near the left, pointing down toward the speaker. The inside is completely plain, smooth, evenly colored and empty (pictures of food are placed on it later), so the middle part can be stretched sideways without looking different. Seen flat and straight on, with no perspective.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B3-2　耐心茶杯（满杯和空杯一对）
+
+一张图里画一对：左边满杯、右边空杯，保证两个是同一只杯子。黑白看也要分得开（满杯里面深、空杯里面浅）。
+透明背景。参考图：`art_ref/green_tea.png`、`art_ref/osmanthus_cake.png`。
+
+```
+Two identical small Chinese teacups without handles, side by side, used as game icons for a customer's patience: on the left, the cup is full, filled almost to the brim with warm amber tea; on the right, the exact same cup is completely empty, showing its pale porcelain inside. The cups are round, simple and sturdy, in celadon-green glazed porcelain, seen from a three-quarter view slightly from above, with a bold, simple silhouette and a clear dark tea-brown outline. They must stay clear and easy to tell apart, even in black and white, when shown very small (about 24 points on a phone): the full cup shows a large dark tea surface, the empty cup a light inside.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+PAIR RULES: exactly two separate subjects in one row, centered, the same size, with about 10% empty margin on every side and clear empty space between them; nothing cut off by the edges; each has its own clean, closed dark tea-brown outline. No cast shadow, no ground, no table surface, no saucer, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B3-3　金币
+
+钱的图标，样子像一枚金色的铜钱（外圆内方），上面**不要字**。
+透明背景。参考图：`art_ref/btn_wood.png`、`art_ref/green_tea.png`。
+
+```
+A single round gold coin used as a game icon for money, shaped like a traditional Chinese cash coin: a thick, round, warm golden coin with a square hole in the middle and a raised plain rim, seen from the front with a slight tilt, shiny with soft bright highlights. The coin surface is plain and smooth, with absolutely no characters, letters, numbers or symbols on it. Bold, simple silhouette that stays clear when shown very small (about 24 points on a phone).
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B3-4　星星（实心和空心一对）
+
+每天的评分用。一张图里画一对：左边金色实心、右边空心，保证形状一样。
+透明背景。参考图：`art_ref/btn_seal.png`、`art_ref/green_tea.png`。
+
+```
+Two identical plump five-pointed stars side by side, used as game icons for a day's rating: on the left, a filled star in warm glowing gold with soft highlights; on the right, the same star shape but empty, with only pale, faded cream paper color inside its outline. Softly rounded points, a bold and simple silhouette, clear even in black and white when shown very small (about 32 points on a phone).
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+PAIR RULES: exactly two separate subjects in one row, centered, the same size, with about 10% empty margin on every side and clear empty space between them; nothing cut off by the edges; each has its own clean, closed dark tea-brown outline. No cast shadow, no ground, no table surface, no saucer, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```

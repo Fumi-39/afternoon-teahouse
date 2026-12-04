@@ -33,6 +33,7 @@ desktop.ini
 # 美术和音乐的原件、中间产物：体积大，只留在电脑上（成品会放进 public/）
 art_inbox/
 art_processed/
+art_ref/
 art_src/a/svg/
 audio_inbox/
 music_src/out/

@@ -5,6 +5,8 @@
 用法：
   python tools/style_draft.py art_inbox/b0_xiaolongbao_v1.png --kind food
   python tools/style_draft.py art_inbox/xxx.png --kind character --no-style   # 只去背景、裁切、导出，不改风格
+  python tools/style_draft.py art_inbox/b3-2_cups_v1.png --kind icon24 --split 2   # 一对：切成 _1（左）和 _2（右）
+  python tools/style_draft.py art_inbox/b2-1_bg_room_v1.png --kind room            # 两层背景：店堂 / 柜台（--kind counter）
 
 输出（art_inbox 里的原图永远不动）：
   art_processed/<名字>.png        处理后的全尺寸图（透明背景）
@@ -30,7 +32,15 @@ KINDS = {
     "ui_wide": {"box_pt": (200, 64), "outline_px": 0.0, "soft_edge": False},
     "ui_tall": {"box_pt": (64, 96), "outline_px": 0.0, "soft_edge": False},
     "ui_square": {"box_pt": (64, 64), "outline_px": 0.0, "soft_edge": False},
+    # B3 起：点单气泡和小图标（耐心茶杯、金币、星星）。小图标不加晕边，保持清楚
+    "bubble": {"box_pt": (160, 90), "outline_px": 0.0, "soft_edge": False},
+    "icon24": {"box_pt": (24, 24), "outline_px": 1.5, "soft_edge": False},
+    "icon32": {"box_pt": (32, 32), "outline_px": 1.5, "soft_edge": False},
 }
+# B2 起背景分两层：店堂（room）按高度放大到 860，保留全宽，游戏里左右居中裁；
+# 柜台（counter）是透明背景的长条，导出 2560 宽，够铺满最宽 2.8:1 的屏幕（2408 像素）
+ROOM_H = 860
+COUNTER_W = 2560
 # 背景：铺满妈妈的 iPhone 15 Plus 横屏（932×430pt），不抠图
 BG_PX = (1864, 860)
 SCALE = 2  # 1pt = 2 个画面像素
@@ -299,6 +309,60 @@ def review_sheet(name: str, original: Image.Image, full: Image.Image, export: Im
 
 # ---------- 主流程 ----------
 
+def split_parts(img: Image.Image, n: int) -> list[Image.Image]:
+    """一张图里画了 n 个分开的东西（例如满杯和空杯），按从左到右切开"""
+    a = np.asarray(img)[..., 3] > 30
+    # 先把挨得很近的碎块连起来（例如杯子里的茶水高光和杯身），再找最大的 n 块
+    merged = ndimage.binary_closing(a, iterations=6)
+    labels, count = ndimage.label(merged)
+    if count < n:
+        raise SystemExit(f"只找到 {count} 个东西，不够切成 {n} 个")
+    sizes = ndimage.sum(merged, labels, range(1, count + 1))
+    keep = np.argsort(sizes)[::-1][:n] + 1
+    boxes = [(ndimage.find_objects((labels == k).astype(int))[0], k) for k in keep]
+    boxes.sort(key=lambda b: b[0][1].start)
+    parts = []
+    for (ys, xs), k in boxes:
+        arr = np.asarray(img).copy()
+        arr[..., 3] = np.where(ndimage.binary_dilation(labels == k, iterations=4), arr[..., 3], 0)
+        part = Image.fromarray(arr, "RGBA").crop((xs.start, ys.start, xs.stop, ys.stop))
+        parts.append(trim(part))
+    return parts
+
+
+def process_layer(args, original: Image.Image, name: str) -> None:
+    """B2 起的两层背景：店堂（不透明）和柜台（透明长条）"""
+    if args.kind == "room":
+        src = original.convert("RGB")
+        s = ROOM_H / src.height
+        big = src.resize((round(src.width * s), ROOM_H), Image.LANCZOS)
+        if not args.no_style:
+            rgb = warm_grade(np.asarray(big).astype(np.float32))
+            rgb = rgb * (1 + (paper_texture(big.size, 1.0) - 1) * 0.6)[..., None]
+            big = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+        big.save(args.out / f"{name}.webp", "WEBP", quality=82, method=6)
+        ratio = big.width / big.height
+        note = "够铺满最宽的屏幕" if big.width >= 2408 else f"不够铺满 2.8:1 的屏幕（差 {2408 - big.width} 像素）"
+        print(f"{name}: 店堂，原图 {src.width}×{src.height}，放大 {s:.2f} 倍 → {big.width}×{big.height}（{ratio:.2f}:1，{note}）")
+        return
+    # 柜台：去背景、清理，按宽度缩放到 COUNTER_W，只裁上面的空白
+    cut, method = cut_out(original)
+    cut = clean_alpha(cut)
+    bbox = cut.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    cut = cut.crop((0, bbox[1], cut.width, cut.height))
+    full = cut if args.no_style else stylize(cut, False)
+    s = COUNTER_W / full.width
+    export = full.convert("RGBa").resize((COUNTER_W, round(full.height * s)), Image.LANCZOS).convert("RGBA")
+    export.save(args.out / f"{name}.webp", "WEBP", quality=85, method=6)
+    full.save(args.out / f"{name}.png", optimize=True)
+    # 柜台上沿是不是一条水平直线：每一列最上面不透明像素的高度，看看差多少
+    a = np.asarray(export)[..., 3] > 128
+    tops = np.array([np.argmax(col) if col.any() else -1 for col in a.T])
+    valid = tops[tops >= 0]
+    print(f"{name}: 柜台，{method}；成品 {export.width}×{export.height}px；上沿高低差 {valid.max() - valid.min()} 像素"
+          f"（中间 80% 的范围内 {np.ptp(valid[len(valid)//10: -len(valid)//10])} 像素）；左右两边有没有空：{tops[0] < 0 or tops[-1] < 0}")
+
+
 def main() -> None:
     # Windows 控制台默认不是 UTF-8，中文会变乱码
     for stream in (sys.stdout, sys.stderr):
@@ -308,7 +372,8 @@ def main() -> None:
             pass
     ap = argparse.ArgumentParser(description="风格工序草稿")
     ap.add_argument("src", type=Path)
-    ap.add_argument("--kind", choices=[*KINDS.keys(), "background"], required=True)
+    ap.add_argument("--kind", choices=[*KINDS.keys(), "background", "room", "counter"], required=True)
+    ap.add_argument("--split", type=int, default=1, help="一张图里画了几个分开的东西（例如满杯和空杯一对 = 2），按从左到右切开分别处理")
     ap.add_argument("--out", type=Path, default=ROOT / "art_processed")
     ap.add_argument("--no-style", action="store_true", help="不做调色、纹理、晕边（第 ① 档：直接用）")
     args = ap.parse_args()
@@ -334,23 +399,27 @@ def main() -> None:
         print(f"{name}: 背景，原图 {src.width}×{src.height}，放大 {s:.2f} 倍后裁成 {BG_PX[0]}×{BG_PX[1]}，{kb:.0f}KB")
         return
 
+    if args.kind in ("room", "counter"):
+        process_layer(args, original, name)
+        return
+
     cfg = KINDS[args.kind]
 
     cut, method = cut_out(original)
-    cut = trim(clean_alpha(cut))
-    full = cut if args.no_style else stylize(cut, cfg["soft_edge"])
-
-    box = (cfg["box_pt"][0] * SCALE, cfg["box_pt"][1] * SCALE)
-    export = sharpen(fit_box(full, box))
-    export = add_outline(export, 0 if args.no_style else cfg["outline_px"])
-
+    cut = clean_alpha(cut) if args.split > 1 else trim(clean_alpha(cut))
+    parts = split_parts(cut, args.split) if args.split > 1 else [cut]
     (args.out / "_review").mkdir(exist_ok=True)
-    full.save(args.out / f"{name}.png", optimize=True)
-    export.save(args.out / f"{name}.webp", "WEBP", quality=90, method=6)
-    review_sheet(name, original, full, export, method, args.kind).convert("RGB").save(args.out / "_review" / f"{name}.png")
-
-    webp_kb = (args.out / f"{name}.webp").stat().st_size / 1024
-    print(f"{name}: {method}；成品 {export.width}×{export.height}px，{webp_kb:.1f}KB")
+    for i, part in enumerate(parts, 1):
+        pname = f"{name}_{i}" if args.split > 1 else name
+        full = part if args.no_style else stylize(part, cfg["soft_edge"])
+        box = (cfg["box_pt"][0] * SCALE, cfg["box_pt"][1] * SCALE)
+        export = sharpen(fit_box(full, box))
+        export = add_outline(export, 0 if args.no_style else cfg["outline_px"])
+        full.save(args.out / f"{pname}.png", optimize=True)
+        export.save(args.out / f"{pname}.webp", "WEBP", quality=90, method=6)
+        review_sheet(pname, original, full, export, method, args.kind).convert("RGB").save(args.out / "_review" / f"{pname}.png")
+        webp_kb = (args.out / f"{pname}.webp").stat().st_size / 1024
+        print(f"{pname}: {method}；成品 {export.width}×{export.height}px，{webp_kb:.1f}KB")
 
 
 if __name__ == "__main__":
