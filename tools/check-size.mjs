@@ -5,13 +5,16 @@ import { parseArgs } from 'node:util';
 
 const KB = 1000;
 const MB = 1000 * KB;
-const TOTAL_LIMIT = 15 * MB;
-const FIRST_PLAY_LIMIT = 3 * MB;
+// 体积上限（Fumi 2026-12-08 定的：质量优先，总共 40MB 没问题，以后需要还可以再放宽）。
+// 原来是总共 15MB、第一次能玩 3MB。「第一次能玩」留在 8MB：妈妈在大陆打开 github.io 可能比较慢，
+// 第一次等太久不好；其余的素材在后台慢慢下载。
+const TOTAL_LIMIT = 40 * MB;
+const FIRST_PLAY_LIMIT = 8 * MB;
 const PAGE_JS_LIMIT = 100 * KB;
 const SITE_URL = new URL('https://fumi-39.github.io/afternoon-teahouse/');
 const LATER_PREFIX = 'assets/later/';
 // 样张页（samples/）只是给 Fumi 挑风格、听音乐用的，不是游戏的一部分，也不进离线缓存，
-// 所以单独统计，不算进游戏的 15MB（小克 2026-12-07 加）
+// 所以单独统计，不算进游戏的总量（小克 2026-12-07 加）
 const SAMPLES_PREFIX = 'samples/';
 const SAMPLES_WARN = 30 * MB;
 const { values } = parseArgs({ options: { root: { type: 'string' } } });

@@ -27,6 +27,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # 先跑测试：有一项不过就停在这里，不会把有问题的版本发出去（Fumi 2026-12-08 同意加的）
+      - run: npm test
       - run: npm run build
       - run: npm run check:size
       - uses: actions/configure-pages@v6
