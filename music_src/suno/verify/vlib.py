@@ -55,6 +55,17 @@ def rel(path: Path) -> str:
         return Path(path).name
 
 
+def source_key(key: str, plan: dict) -> str:
+    """这首曲子用的是哪一首原曲。一般就是它自己；计划里写了 "source" 的，
+    是同一首原曲的另一种剪法（例如 biz_a_loop 用 biz_a 的原曲），原曲文件和小节格子都跟着那一首走。"""
+    return plan.get("source", key)
+
+
+def src_wav(key: str, plan: dict) -> Path:
+    """原曲文件的位置（和 build_suno.py 的读法一致）"""
+    return SUNO_OUT / f"{source_key(key, plan)}_src.wav"
+
+
 # ---------------------------------------------------------------- ffmpeg
 
 def find_ffmpeg() -> str:

@@ -5,6 +5,7 @@
     python music_src/suno/build_suno.py biz_a      # 只做一首
 
 输入：music_src/out/suno/<key>_src.wav（audio_inbox/ 里原曲的副本，原曲永远不改）
+      同一首原曲可以剪出不止一个版本：计划里写 "source": "biz_a"，就读 biz_a_src.wav
 计划：music_src/suno/edit_plan.json（每首歌从哪里剪、怎么接，时间都是原曲里的秒数）
 输出：
     music_src/out/suno/<key>.wav          剪好的无损版（留着以后换码率）
@@ -18,12 +19,15 @@
           handoff_at = 下一首的第一个正拍要落在哪里（按这首歌原曲里的时间算，可以写在这首歌结束之后）
           播放器算法：下一首开始的时间 = 这一首开始的时间 + 这一首的 handoff - 下一首的 lead_in
           现在的做法是「留一口气」：上一首的余音散了，下一首再进来（Gemini 盲听后定的，见 AGENT_LOG 卡 G3、G4）。
-- "loop"：前奏放一次，之后在 loop_start～loop_end 之间一直循环。标题曲、商店曲用这种。
+- "loop"：前奏放一次，之后在 loop_start～loop_end 之间一直循环。标题曲、商店曲、营业曲 A 的单独循环版用这种。
 
 关于循环（loop）为什么这样做：
 MP3 解码以后，开头可能多出或少掉几十毫秒（各家浏览器不一样），所以循环点不能要求「分毫不差」。
 这里把循环终点前后各 SEAM_PAD 秒的声音，做成和循环起点前后一模一样（终点之前先把交叉过渡做完，
 终点之后再抄一小段起点后面的声音）。这样播放器的循环点就算偏了几十毫秒，接上的还是同样的声音，听不出缝。
+计划里可以写更长的 "seam_pad"（不能比 SEAM_PAD 短）：声音真正换掉的地方（接点）在循环点之前 seam_pad 秒，
+写长了，接点就离循环点更远。营业曲 A 的单独循环版用到了：循环点写在小节线上，接点提前到弱起那一拍之前。
+循环用的几个时间（start、loop_start、loop_end、xfade、seam_pad）都要写成整毫秒，过渡不能短于 5 毫秒。
 
 响度：只做整体的音量增减（静态增益），不用会随时间变化的压缩或 loudnorm，否则循环的两头就不一样了。
 MP3：用可变码率（VBR）。这一版 ffmpeg 里的固定码率 128k 会偷偷把音量调小 5%（0.45 dB），高音也糊一些；
@@ -50,7 +54,8 @@ SR = 48000
 TARGET_LUFS = -16.0      # 和之前的试听曲一样，按手机外放来定
 MAX_TRUE_PEAK = -1.5     # dBTP，给 MP3 编码留余量
 SEAM_PAD = 0.25          # 循环点前后各有多少秒是「一模一样」的
-MP3_QUALITY = "5"        # 可变码率的档位（0 最好最大，9 最差最小）；第 5 档在这四首上是 125～142 kbps
+MIN_XFADE = 0.005        # 交叉过渡最短多少秒：再短就等于硬切，容易有咔哒声（检查工具也是从 5 毫秒起才试验过）
+MP3_QUALITY = "5"        # 可变码率的档位（0 最好最大，9 最差最小）；第 5 档在这几首上是 125～142 kbps
 LUFS_TOLERANCE = 0.3     # 编码以后的 MP3，响度离目标最多差多少
 MP3_PEAK_LIMIT = -1.0    # 编码以后的 MP3，真峰值不能超过多少 dBTP
 
@@ -64,7 +69,9 @@ def find_ffmpeg() -> str:
 
 def load(key: str) -> np.ndarray:
     """读原曲，转成 -1～1 的浮点双声道"""
-    sr, data = wavfile.read(SRC_DIR / f"{key}_src.wav")
+    path = SRC_DIR / f"{key}_src.wav"
+    assert path.exists(), f"找不到原曲 {path.name}（计划里的曲名或 \"source\" 是不是写错了？应该放在 music_src/out/suno/ 里）"
+    sr, data = wavfile.read(path)
     assert sr == SR, f"{key}: 采样率 {sr}，应该是 {SR}"
     assert data.dtype == np.int16 and data.ndim == 2 and data.shape[1] == 2, f"{key}: 不是 16 位双声道"
     return data.astype(np.float64) / 32768.0
@@ -150,7 +157,10 @@ def render_song(src: np.ndarray, plan: dict) -> tuple:
 def render_loop(src: np.ndarray, plan: dict) -> tuple:
     start, t0, t1 = plan["start"], plan["loop_start"], plan["loop_end"]
     xf = plan.get("xfade", 0.5)
-    pad = SEAM_PAD
+    # 一般用 SEAM_PAD。计划里可以写更长的 "seam_pad"：接点（过渡做完的地方）就离循环点更远。
+    # 用在「接点要放在弱起前面」的时候：循环点仍然写在小节线上，接点提前到弱起那一拍之前（见 biz_a_loop）
+    pad = plan.get("seam_pad", SEAM_PAD)
+    assert pad >= SEAM_PAD, "seam_pad 不能比默认的还短（MP3 解码可能偏几十毫秒，要留够）"
     assert 0 <= start <= t0 - xf - pad, "循环起点前面要留够过渡用的声音"
     assert start + plan.get("fade_in", 0.0) <= t0 - pad, "开头的淡入不能伸进循环起点前面那一小段"
     assert t1 - t0 > xf + 2 * pad, "循环太短了"
@@ -170,6 +180,21 @@ def render_loop(src: np.ndarray, plan: dict) -> tuple:
             "loop_start": round(t0 - start, 3), "loop_end": round(t1 - start, 3),
             "seam_pad": pad}
     return x, meta
+
+
+def check_loop_plan(key: str, plan: dict) -> None:
+    """正式剪之前，先看计划里循环用的几个数写得对不对（防呆）。
+
+    放在这里、不放在 render_loop 里：检查工具的自测要用 render_loop 故意做出坏的剪法
+    （比如把过渡写成 0），不能被这里拦住。正式的剪辑都从 make() 走，会先过这一关。
+    """
+    for name, default in (("start", None), ("loop_start", None), ("loop_end", None), ("xfade", 0.5), ("seam_pad", SEAM_PAD)):
+        t = plan.get(name, default)
+        assert isinstance(t, (int, float)) and not isinstance(t, bool), f"{key}: {name} 要写成数字（现在是 {t!r}）"
+        # 整毫秒：48 kHz 下 1 毫秒正好 48 个采样点。不是整毫秒的话，文件长度和 meta 里四舍五入到毫秒的 duration、循环点对不上
+        assert abs(t * 1000 - round(t * 1000)) < 1e-6, f"{key}: {name} 要写成整毫秒（现在是 {t}）"
+    xf = plan.get("xfade", 0.5)
+    assert xf >= MIN_XFADE, f"{key}: xfade 不能短于 {MIN_XFADE * 1000:g} 毫秒（现在是 {xf}；再短就等于硬切）"
 
 
 def measure(ffmpeg: str, audio: Path) -> tuple:
@@ -192,7 +217,10 @@ def write_wav(path: Path, x: np.ndarray) -> None:
 
 def make(key: str, plan: dict, ffmpeg: str, name: str = "") -> tuple:
     """剪好一首并调到目标响度。返回（声音数据，说明）。无损版写到 music_src/out/suno/<name>.wav"""
-    src = load(key)
+    # 计划里写了 "source" 的，表示它是另一首原曲的另一种剪法（例如 biz_a_loop 用的是 biz_a 的原曲）
+    src = load(plan.get("source", key))
+    if plan["mode"] == "loop":
+        check_loop_plan(key, plan)
     x, meta = (render_song if plan["mode"] == "song" else render_loop)(src, plan)
     wav = SRC_DIR / f"{name or key}.wav"
     write_wav(wav, x)

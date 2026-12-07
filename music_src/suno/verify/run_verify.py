@@ -7,7 +7,7 @@
 读的东西（只读，不改）：
     music_src/suno/edit_plan.json            每首怎么剪（剪辑点都从这里读，脚本里不写死）
     public/samples/music_suno_meta.json      播放器用的长度、换歌时间、循环点
-    music_src/out/suno/<key>_src.wav         原曲
+    music_src/out/suno/<key>_src.wav         原曲（计划里写了 "source" 的，读 source 那一首的原曲）
     music_src/out/suno/<key>.wav             剪好的无损版
     public/samples/music_suno_<key>.mp3      样张页用的 MP3
 MP3 解码出来的临时 WAV 放在系统临时文件夹，跑完就删，不放进仓库。
@@ -73,6 +73,23 @@ TINY_OVERLAP_S = 0.1     # 6.1：重叠比这还短，多半是想留气口却�
 NOMINAL_BAR_TOL = 1.0 / 16   # 9.1：没有固定格子的循环曲，循环一圈离整数个名义小节最多差这么多小节
 FADE_SHAPE_TOL = 0.02    # 2.2：量出来的淡入淡出系数（0～1）和剪辑脚本用的半余弦曲线最多差这么多
                          #      （成品量到最多 0.003；淡出走到一半突然轻 1 dB 是 0.054，换成直线淡出是 0.105）
+# ---- 第四轮加的（2026-12-08，过渡短到等于「一刀切」时改查 5.7～5.10；理由和试验数据见 check_xfade_short 旁边的注释）----
+SHORT_XFADE_S = 0.1      # 5：循环前的交叉过渡短于这么多秒就走「短过渡」分支（50 毫秒一帧放不下两帧，5.1～5.6 量不了）
+SHORT_QUIET_PASS_DB = 10.0   # 5.7：旧的一路在接点比循环体平常的音量轻这么多 dB 以上，算「已经轻下来了」
+SHORT_QUIET_FAIL_DB = 6.0    # 5.7：轻不到这么多 dB 就是在响的地方一刀切，FAIL；两者之间记 WARN
+SHORT_ONSET_RISE_DB = 3.0    # 5.8、5.9：起音强度曲线上的峰，音量要真的抬起来这么多 dB，才算「弹出了一个音」
+SHORT_ONSET_CLEAR = 2.0      # 5.8：强度到这个数算「明显的起音」（和 5.5 用的是同一个数）
+SHORT_ONSET_BIG_RISE_DB = 6.0   # 5.8：强度不到 2、但音量一下子抬了这么多 dB 以上的，也算「明显的起音」（响的合奏里强度读不高）
+SHORT_ONSET_TOL_MS = 3.0     # 5.8、5.9：起音检测器的误差余量（和 9.3 的 -3 毫秒是同一个数）
+SHORT_FLAM_MS = (15.0, 80.0)   # 5.8：明显的起音在接点之前这么多毫秒里，就是「刚弹出来就被切掉」（和 5.5 认「双音」的范围一样）
+SHORT_NEAR_MS = (15.0, 50.0)   # 5.9：新的一路的起音不在 -3～+15 毫秒里，但在接点前 15 毫秒～后 50 毫秒里，算「偏了一点」，记 WARN
+SHORT_COVER_DB = 6.0         # 5.9：新的一路在接点之后比被切掉的余音响这么多 dB 以上，才算「盖得住」
+SHORT_BUMP_FAIL_DB = 10.0    # 5.9：新的一路没有起音、却比旧的响这么多 dB 以上，就是凭空多出一个起音，FAIL
+                             #      收尾加：没有起音、比旧的轻这么多 dB 以上，是余音被掐进更安静的地方，也 FAIL
+# ---- 第四轮收尾加的（2026-12-08，逐条处理复查发现 R4A-01～R4A-07；理由见各处的「收尾」注释）----
+DEFAULT_SEAM_PAD_S = 0.25    # 计划、meta 里没写 seam_pad 时的值（和剪辑脚本的 SEAM_PAD 是同一个数）
+SHORT_XFADE_HARD_S = 0.001   # 2.3：短过渡不到这么多秒（包括 0）就等于硬切，FAIL（这套检查量淡入淡出最细用的就是 1 毫秒的窗）
+SHORT_XFADE_MIN_S = 0.005    # 2.3：短过渡不到这么多秒的没有试验过（第四轮的标定从 5 毫秒起），记 WARN
 
 
 # ================================================================ 记录结果
@@ -182,6 +199,37 @@ def layout(plan: dict, meta: dict) -> dict:
 
 def fmt_s(i: int) -> str:
     return f"{i / SR:.4f}"
+
+
+def grid_of(key: str, plan: dict | None = None) -> dict:
+    """这首曲子用哪一份小节格子。收尾加（R4A-07）：原来是 main() 里把原曲的格子抄进 GRID 这张全局的表，
+    直接调用检查函数的地方（自测、试验脚本）都得自己再抄一遍，忘了抄，9.1、9.2、9.5、9.6 就悄悄不查了。
+
+    自己登记过的用自己的；没有、而计划里写了 "source" 的，用原曲那一首的（小节线是原曲的性质，
+    同一首原曲的另一种剪法，格子不变）。都没有就返回空字典：调用的地方要明说「查不了」，不能什么都不打印。
+    """
+    if key in GRID:
+        return GRID[key]
+    return GRID.get(v.source_key(key, plan), {}) if plan else {}
+
+
+def heard_join(plan: dict, meta: dict | None = None) -> tuple:
+    """循环接回去时「听得出变化的地方」比循环点早多少秒。返回（秒，是不是一刀切）。收尾加（R4A-01）。
+
+    循环点前后各 seam_pad 秒是同一段声音（检查 3 逐点核对过），播放器在循环点跳回去的那一下什么都没发生；
+    声音真正换掉的地方是接点 = 过渡做完的地方 = 循环点之前 seam_pad 秒。seam_pad 取 meta 里的
+    （检查 1、3 拿它和文件逐点核对过），meta 没给就取计划里的，再没有就是默认的 0.25 秒。
+      一刀切（过渡短于 SHORT_XFADE_S，走检查 5 短过渡分支的那种）：返回 seam_pad，也就是在接点上量。
+      过渡不短的：返回 seam_pad - 0.25，也就是「接点之后 0.25 秒」。seam_pad 是默认值时这就是循环点本身，
+        和以前的量法一模一样（四首老曲子的读数不变）；这种曲子两路叠着响半秒以上，没有哪一个点算「那一下」，
+        沿用老的约定。计划里把 seam_pad 写长了，分界也不会跟着循环点跑远。
+        （剪辑脚本不许 seam_pad 比 0.25 短；meta 里真写了更短的，这里按 0 算，也就是照旧在循环点上量。）
+    这样同一段听到的声音，不管计划里写成「循环点靠近接点、默认 seam_pad」还是「循环点在后面的小节线上、seam_pad 写长」，
+    9.3、9.4、9.8、9.5 量的都是同一个地方，读数一样（R4A-01 的例子：同一个接法四种写法，9.5 以前是 WARN / PASS / WARN / PASS）。
+    """
+    pad = (meta or {}).get("seam_pad", plan.get("seam_pad", DEFAULT_SEAM_PAD_S))
+    cut = v.n(plan.get("xfade", 0.5)) < v.n(SHORT_XFADE_S)
+    return (pad if cut else max(pad - DEFAULT_SEAM_PAD_S, 0.0)), cut
 
 
 # ================================================================ 检查 1：照抄的地方真的一模一样
@@ -322,6 +370,22 @@ def fade_curve(kind: str, m: int) -> np.ndarray:
     return 0.5 + 0.5 * np.cos(np.pi * (k + 1) / m)
 
 
+def xfade_weights(a: np.ndarray, b: np.ndarray) -> tuple:
+    """剪辑脚本做交叉过渡用的两条曲线：a（旧的一路）渐弱、b（新的一路）渐强，各乘多少。返回（旧的系数，新的系数，r）。
+    照着规则在这里独立再写一遍，不引用 build_suno.py（收尾加，给 2.3 的短过渡逐点核对用）。
+
+    第 k 个点：s = 0.5 - 0.5·cos(π·(k+0.5)/m)，新的乘 s、旧的乘 1-s，再一起除以 sqrt(s² + (1-s)² + 2·r·s·(1-s))；
+    r = 两路（左右声道平均以后）在这一段里的相关系数，截到 0～1。两路越像，直接相加越容易变响，所以要除这个数。
+    """
+    m = len(a)
+    s = 0.5 - 0.5 * np.cos(np.pi * (np.arange(m) + 0.5) / m)
+    am, bm = a.mean(axis=1), b.mean(axis=1)
+    den = np.sqrt(np.sum(am * am) * np.sum(bm * bm))
+    r = float(np.clip(np.sum(am * bm) / den, 0.0, 1.0)) if den > 0 else 0.0
+    norm = np.sqrt(s * s + (1 - s) * (1 - s) + 2 * r * s * (1 - s))
+    return (1 - s) / norm, s / norm, r
+
+
 def check_edges(rep: Report, key: str, src: np.ndarray, out: np.ndarray, lay: dict, g: float) -> None:
     x = out.astype(np.float64) / 32768.0
     m5, m1 = v.n(0.005), v.n(0.001)
@@ -390,6 +454,44 @@ def check_edges(rep: Report, key: str, src: np.ndarray, out: np.ndarray, lay: di
         else:
             a = src[e["out_src"]:e["out_src"] + len(o)].astype(np.float64) * g
             b = src[e["in_src"]:e["in_src"] + len(o)].astype(np.float64) * g
+            if len(o) < v.n(SHORT_XFADE_S):
+                # 收尾加（R4A-03、R4A-04）：短过渡（短于 0.1 秒）不用下面按 5 毫秒一窗的量法，改成逐个采样点核对。
+                # 下面的量法要 6 个 5 毫秒的窗才量得出两条曲线：过渡不到 30 毫秒时一定是 WARN「量不出来」，2.4 跳过，
+                #   也就是没有任何一项核实「过渡真的做了」。实测：成品别的不变、过渡写成 0（硬切），整套一条 FAIL 都没有，
+                #   唯一的 WARN 就是这条「量不出来」，和过渡 20 毫秒的成品一模一样（10.4 读 16.5 倍，全曲最大 27.0 倍，拦不住）。
+                # 30～60 毫秒时反过来：2.4 用 5 毫秒一个的系数连成折线去重建，半余弦曲线在这么短的过渡里弯得太快，
+                #   重建后剩下 -30～-37 dB，过不了 40 dB 的线：剪辑脚本原样做出来的过渡被判 FAIL（70 毫秒以上才过）。
+                # 逐点核对：这一段应该正好等于「旧的一路 × 渐弱 + 新的一路 × 渐强」，两条曲线照剪辑脚本的规则在 xfade_weights 里
+                #   独立再算一遍（和 2.2 拿半余弦曲线逐窗比是同一个思路）。照计划做出来的，每个点只差四舍五入的半个台阶
+                #   （成品 960 点最大差 0.499；0.5 毫秒～99 毫秒的都一样）；硬切冒充过渡、换成直线过渡、混进别的东西，都差出几十上百个台阶。
+                #   不依赖剪辑脚本曲线的量法（一小窗一小窗解两个系数）在这么短的过渡上做不到：1 毫秒的窗里两路波形几乎都是直线，分不开。
+                #   代价：剪辑脚本哪天换了交叉过渡的算法，xfade_weights 要跟着改，否则这里会报错（这是有意的，2.2 也一样）。
+                # 过渡太短：不到 1 毫秒（包括 0）就是硬切，FAIL；1～5 毫秒记 WARN（第四轮的试验从 5 毫秒起，更短的没有人试过，也没人听过）。
+                # 没查的：只核对「是不是照这个算法做的」，算法本身做出来的音量曲线好不好不在这里判（短过渡由 5.10 看空档）。
+                # 这条规则对所有短于 0.1 秒的交叉过渡都生效，包括 song 模式里段和段之间的过渡（默认 0.08 秒；现在的计划里没有这种过渡）。
+                what = (f"{e['name']}（短过渡，逐点核对）：过渡段的每个采样点 = 旧的一路 × 渐弱 + 新的一路 × 渐强"
+                        "（剪辑脚本的交叉过渡算法），而且过渡没有短到等于硬切")
+                limit = (f"每个点差 ≤ {LSB_TOL} 台阶；过渡不到 {SHORT_XFADE_HARD_S * 1000:g} 毫秒（包括 0）FAIL，"
+                         f"不到 {SHORT_XFADE_MIN_S * 1000:g} 毫秒记 WARN（没有试验过这么短的）")
+                if len(o):
+                    wa, wb, r = xfade_weights(a, b)
+                    d = np.abs(o - (a * wa[:, None] + b * wb[:, None])).max(axis=1)
+                    n_bad = int((d > LSB_TOL).sum())
+                    text = (f"过渡 {len(o) / SR * 1000:g} 毫秒（{len(o)} 点）：最大差 {float(d.max()):.3f} 个量化台阶，超出的 {n_bad} 点；"
+                            f"旧的系数 {wa[0]:.3f}→{wa[-1]:.3f}，新的 {wb[0]:.3f}→{wb[-1]:.3f}（两路的相关系数取 {r:.2f}）")
+                    if len(o) < v.n(SHORT_XFADE_HARD_S):
+                        text += f"；过渡不到 {SHORT_XFADE_HARD_S * 1000:g} 毫秒，等于硬切"
+                else:
+                    n_bad, text = 0, "计划里的过渡长度是 0：旧的一路直接硬切到新的一路，一个采样点都没有过渡"
+                if n_bad or len(o) < v.n(SHORT_XFADE_HARD_S):
+                    rep.check("2.3", key, what, text, limit, False)
+                elif len(o) < v.n(SHORT_XFADE_MIN_S):
+                    rep.warn("2.3", key, what + "：过渡是照算法做的，但这么短，接近硬切，要用耳朵确认", text, limit)
+                else:
+                    rep.check("2.3", key, what, text, limit, True)
+                rep.info("2.4", key, f"{e['name']} 里只有这两路声音，没有别的东西混进来：不适用（短过渡）",
+                         "2.3 已经逐个采样点核对过：混进别的东西，2.3 就对不上")
+                continue
             win = v.n(0.005)
             centers, w, valid = fit_weights(o, [a, b], win)
             if valid.sum() < 6:
@@ -716,6 +818,11 @@ def third_octave_bands() -> list:
 
 def check_xfade(rep: Report, key: str, src: np.ndarray, out: np.ndarray, lay: dict, meta: dict, g: float) -> None:
     e = [e for e in lay["edits"] if e["name"] == "loop_xfade"][0]
+    if e["o1"] - e["o0"] < v.n(SHORT_XFADE_S):
+        # 第四轮加（2026-12-08）：过渡短于 0.1 秒（等于「一刀切」）时，下面 5.1～5.6 的量法用不上，改走短过渡分支（5.7～5.10）。
+        # 过渡 ≥ 0.1 秒的曲子不进这里，下面的代码一行没动，结果和以前完全一样。
+        check_xfade_short(rep, key, src, out, e, meta, g)
+        return
     ls, le = loop_points(meta)
     x = out.astype(np.float64) / 32768.0
     heard = np.concatenate([x[:le], x[ls:ls + 2 * SR]])           # 听到的样子：穿过接缝接回循环起点
@@ -862,12 +969,390 @@ def check_xfade(rep: Report, key: str, src: np.ndarray, out: np.ndarray, lay: di
                  " ".join(f"{q:+.1f}" for q in dev))
 
 
+# ---------------------------------------------------------------- 检查 5 的「短过渡」分支（2026-12-08 第四轮加）
+#
+# 什么时候走这一支：循环前的交叉过渡短于 SHORT_XFADE_S（0.1 秒）。现在只有 biz_a_loop（过渡 0.02 秒）。
+# 这么短的过渡等于「一刀切」：两路声音叠着响的时间只有几十毫秒，5.1～5.6 那一套（按 50 毫秒一帧量过渡段里
+# 两路叠在一起会不会抵消、梳状滤波、双音、差半音）既量不了（过渡段放不下两帧；不到 50 毫秒的连一帧都放不下，
+# 以前会直接出错：zero-size array），也不是这种接法会出的毛病。
+# 一刀切会出的毛病是另外四样，所以改查：
+#   5.7  旧的一路在接点已经轻下来了（不是在很响的地方一刀切断）
+#   5.8  旧的一路没有「刚弹出来的音」被切掉
+#   5.9  新的一路在接点之后紧接着是一个起音，而且比被切掉的余音响（接点藏在起音前面，靠起音盖住）
+#   5.10 听到的样子：接点前后的音量曲线；接点那一下有没有「比前后都轻的空档」
+# 名词：接点 = 过渡做完的地方（文件里的 e["o1"]，不是循环点；写了 seam_pad 的曲子接点在循环点之前 seam_pad 秒）。
+#       旧的一路 = 原曲里本来的结尾，到接点为止被切掉；新的一路 = 循环起点之前接进来的声音，从接点起就是它。
+#
+# 门槛是拿营业曲 A 的原曲做试验定的：在内存里用 build_suno.render_loop 做出各种剪法，读数见下面各项。
+# 试验脚本（都在 music_src/suno/verify_scripts_tmp/）：r4_lab.py（各种剪法的读数和判定）、r4_onset_rise.py（「音量抬升」这个量法的依据）、
+# r4_soft.py（往原曲里加轻音、找响处的弱起音，单独试 5.8）、r4_mutants.py（把下面的门槛一个个改松改紧，看自测 F 段抓不抓得到）。
+# 每一项的读数、门槛放在哪里、为什么、没查什么，写在 check_xfade_short 里那一项的旁边。
+# 门槛只在营业曲 A 这一首上标定过；换一首曲子用短过渡时，先用 r4_lab.py 的做法看一遍读数。
+
+def onsets_with_rise(seg: np.ndarray, min_height: float, min_gap: float) -> list:
+    """seg（浮点双声道）里的起音：[(采样点位置, 强度, 音量抬升 dB)]。
+
+    强度 = 起音强度曲线（vlib.novelty）上的峰高。它是比例量，不看绝对音量：安静的余音里一点小起伏也会读出 2 以上，
+    所以每个峰再量一个「音量抬升」= 峰之后 20 毫秒的 RMS - 峰之前 30～5 毫秒的 RMS（dB）。真的弹出一个音，音量会抬起来。
+    """
+    nov = v.novelty(seg)
+    pk, pr = signal.find_peaks(nov, height=min_height, distance=v.n(min_gap))
+    c = np.concatenate([[0.0], np.cumsum(np.mean(np.square(seg), axis=1))])
+
+    def span_db(a: int, b: int) -> float:
+        a, b = max(a, 0), min(b, len(seg))
+        return v.pdb((c[b] - c[a]) / (b - a)) if b > a else float("nan")
+
+    return [(int(p), float(h), span_db(int(p), int(p) + v.n(0.02)) - span_db(int(p) - v.n(0.03), int(p) - v.n(0.005)))
+            for p, h in zip(pk, pr["peak_heights"])]
+
+
+def short_xfade_readings(src: np.ndarray, out: np.ndarray, e: dict, meta: dict, g: float) -> dict:
+    """过渡短到等于「一刀切」时量的东西。这里只量、不判（判在 check_xfade_short 里），试验脚本也直接调用它。
+
+    src、out 是 int16；e 是 layout() 里 loop_xfade 那一项；g 是增益（倍数）。
+    时间都写成「相对接点的毫秒」，负数是接点之前。
+    """
+    ls, le = loop_points(meta)
+    x = out.astype(np.float64) / 32768.0
+    m = e["o1"] - e["o0"]
+    j = e["o1"]                                           # 接点在文件里的位置
+    j_old, j_new = e["out_src"] + m, e["in_src"] + m      # 接点在原曲里的位置：旧的一路、新的一路
+    step = v.n(0.05)
+
+    def piece(a: int, b: int) -> np.ndarray:
+        """原曲的一段（乘上增益）。超出原曲头尾的部分截掉"""
+        return src[max(a, 0):max(min(b, len(src)), 0)].astype(np.float64) * g / 32768.0
+
+    def ms(i: int) -> float:
+        return i / SR * 1000.0
+
+    r = {"m": m, "j": j, "j_old": j_old, "j_new": j_new}
+
+    # ---- 循环体平常的音量（每 50 毫秒一帧）
+    body = v.level_frames(x[ls:le], 0.05)
+    r["body"] = body
+    r["body_med"] = float(np.median(body)) if len(body) else float("nan")
+
+    # ---- 5.7 旧的一路在接点有多响：接点前 max(50 毫秒, 过渡长度) 的 RMS。
+    #      量的是原曲（out_src 那一段和它之前的一小段），也就是还没被淡出压低时的样子
+    win = max(step, m)
+    r["old_win_ms"] = ms(win)
+    r["old_at"] = v.db(v.rms(piece(j_old - win, j_old)))
+    r["old_trend"] = v.level_frames(piece(j_old - 6 * step, j_old), 0.05)       # 接点前 300 毫秒，每 50 毫秒
+    r["old_below"] = r["body_med"] - r["old_at"]                                # 比循环体的中位数轻多少 dB
+    r["old_louder_pct"] = float((body > r["old_at"]).mean() * 100) if len(body) else float("nan")
+
+    # ---- 5.8 旧的一路在接点前 1 秒到后 0.3 秒里的起音（强度 ≥ 1 的都列出来）。量的是原曲，接点之后本来的声音也在内
+    a0 = max(j_old - v.n(1.0), 0)
+    r["old_onsets"] = [(ms(p + a0 - j_old), h, up)
+                       for p, h, up in onsets_with_rise(piece(a0, j_old + v.n(0.3)), 1.0, 0.04)]     # (时间, 强度, 音量抬升)
+
+    # ---- 5.9 新的一路在接点前后 0.1 秒里的起音（找法和 9.3 一样：前后 12 秒里的峰都找出来，看强度排第几），
+    #      以及它自己在接点后、前各 50 毫秒的音量
+    b0 = max(j_new - v.n(12.0), 0)
+    found = onsets_with_rise(piece(b0, j_new + v.n(12.0)), 0.0, 0.05)
+    hs = np.array([q[1] for q in found])
+    r["new_onsets"] = [(ms(p + b0 - j_new), h, float((hs < h).mean() * 100), up)
+                       for p, h, up in found if abs(p + b0 - j_new) <= v.n(0.1)]     # (时间, 强度, 强度超过百分之几的起音, 音量抬升)
+    r["new_after"] = v.db(v.rms(piece(j_new, j_new + step)))
+    r["new_before"] = v.db(v.rms(piece(j_new - step, j_new)))
+    r["new_below"] = r["body_med"] - r["new_after"]
+    r["step"] = r["new_after"] - r["old_at"]              # 接点之后新的一路，比接点之前旧的一路响多少 dB
+
+    # ---- 5.10 听到的样子
+    heard = np.concatenate([x[:le], x[ls:ls + 2 * SR]])           # 穿过接点、再穿过循环点接回循环起点
+    k0 = min(20, j // step)
+    r["heard_50"] = v.level_frames(heard[j - k0 * step:j + 20 * step], 0.05)
+    r["heard_50_before"] = k0
+    f10 = v.n(0.01)
+    k1 = min(10, j // f10)
+    r["heard_10"] = v.level_frames(heard[j - k1 * f10:j + 10 * f10], 0.01)
+    r["heard_10_before"] = k1
+    # 「空档」：从过渡开始到接点后 30 毫秒这一小段里，滑动的 10 毫秒窗（每 1 毫秒挪一次）最轻的地方，
+    # 比「过渡开始之前 50 毫秒」和「接点后 30～80 毫秒」这两头里轻的那一头还轻多少 dB（负数 = 没有比两头都轻的地方）
+    cum = np.concatenate([[0.0], np.cumsum(np.mean(np.square(heard), axis=1))])
+    zone, w, hop = v.n(0.03), f10, v.n(0.001)
+    offs = np.arange(-m, zone + 1, hop)
+
+    def gap(q: np.ndarray) -> tuple:
+        c = q[:, None] + offs[None, :]
+        lv = 10.0 * np.log10(np.maximum((cum[c + w // 2] - cum[c - w // 2]) / w, 1e-20))
+        k = np.argmin(lv, axis=1)
+        lo = lv[np.arange(len(q)), k]
+        before = 10.0 * np.log10(np.maximum((cum[q - m] - cum[q - m - step]) / step, 1e-20))
+        after = 10.0 * np.log10(np.maximum((cum[q + zone + step] - cum[q + zone]) / step, 1e-20))
+        return np.minimum(before, after) - lo, lo, offs[k], before, after
+
+    d, lo, at, before, after = gap(np.array([j]))
+    r["gap_db"], r["gap_low"], r["gap_at_ms"] = float(d[0]), float(lo[0]), ms(int(at[0]))
+    r["gap_before"], r["gap_after"] = float(before[0]), float(after[0])
+    # 对照：曲子里没动过的地方（循环体里每 25 毫秒取一处，离过渡 0.5 秒以上），同样的量法读出多少。
+    # 音乐本身就有「一个音散了、下一个音还没起」的小空档，所以要和它们比，不能只看一个固定的数
+    q = np.arange(ls + m + step + w, e["o0"] - v.n(0.5) - zone - step - w, v.n(0.025))
+    r["gap_natural"] = gap(q)[0] if len(q) else np.array([])
+    return r
+
+
+def check_xfade_short(rep: Report, key: str, src: np.ndarray, out: np.ndarray, e: dict, meta: dict, g: float) -> None:
+    """检查 5 的「短过渡」分支：过渡短到等于一刀切时，不查 5.1～5.6，改查 5.7～5.10（为什么，见上面的说明）"""
+    r = short_xfade_readings(src, out, e, meta, g)
+    m_ms = r["m"] / SR * 1000.0
+    n_xf = "这一首循环前的过渡"
+
+    # ---- 5.0 说明：这是短过渡，没查什么、改查什么（不能悄悄跳过）
+    rep.info("5.0", key, f"{n_xf}只有 {m_ms:.0f} 毫秒（短于 {SHORT_XFADE_S * 1000:.0f} 毫秒），等于「一刀切」：5.1～5.6 不查，改查 5.7～5.10",
+             f"接点（过渡做完的地方）在文件 {fmt_s(r['j'])} 秒：旧的一路在原曲 {fmt_s(r['j_old'])} 秒被切掉，"
+             f"新的一路从原曲 {fmt_s(r['j_new'])} 秒接进来。5.1～5.6 查的是两路声音叠着响的时候会出的毛病，要按 50 毫秒一帧量过渡段，"
+             f"这么短一帧都放不下（或只放得下一帧），量不了；两路叠着响也只有这 {m_ms:.0f} 毫秒，而且 5.7 要求旧的一路在这段时间里已经很轻。"
+             "一刀切要查的是另外四样：5.7 旧的一路在接点够不够轻，5.8 旧的一路有没有刚弹出来的音被切掉，"
+             "5.9 新的一路是不是紧接着一个起音、盖不盖得住，5.10 听到的音量曲线和空档。"
+             "过渡是不是照计划做出来的（不是硬切）由 2.3 逐个采样点核对；接点有没有咔哒声由 10.4 查（它的门槛是全曲最尖的那一下，偏松）；"
+             "循环点两边一不一样由 3.x、4.x 查，不受过渡长短影响；9.3、9.4、9.8、9.5 这一首也在接点上量，不在循环点上量")
+    for cid, name, why in (
+            ("5.1", "过渡段的音量（每 50 毫秒）没有比前后各 1 秒凹下去或鼓起来", "过渡段放不下两个 50 毫秒的帧；改由 5.10 按 10 毫秒的窗查接点处有没有空档"),
+            ("5.2", "过渡段的音量落在两路输入之间", "同上，量不了；互相抵消出来的空档由 5.10 查，叠加变响没有查"),
+            ("5.3", "两路输入不是「同一个声音错开一点点」（梳状滤波）", "两路叠着响的时间太短，量不了也听不出梳状滤波；没有替代的检查"),
+            ("5.4", "过渡段的频谱（每个 1/3 倍频程）", "这么短的一段分不出 1/3 倍频程；没有替代的检查"),
+            ("5.5", "过渡段里两路的起音没有错开成「双音」", "改由 5.8（旧的一路接点前 80 毫秒里有没有起音）和 5.9（新的一路的起音离接点多远）查"),
+            ("5.6", "过渡段里两路的主要音没有差半音的", "这么短的一段量不出音名；没有替代的检查")):
+        rep.info(cid, key, f"{name}：不适用（短过渡）", why)
+
+    # ---- 5.7 旧的一路在接点已经轻下来了
+    # 量法：原曲里接点之前 max(50 毫秒, 过渡长度) 的 RMS（还没被淡出压低时的样子），和循环体每 50 毫秒一帧的中位数比。
+    # 门槛：比中位数轻 ≥ 10 dB 算 PASS；6～10 dB 记 WARN；不到 6 dB FAIL。
+    #   10 dB = 功率只有平常的十分之一：这点余音就算没被切、叠在平常音量的音乐上，总音量只多 0.4 dB；
+    #    6 dB = 功率是平常的四分之一：叠上去总音量多 1 dB，再响就不能说「已经轻下来了」。
+    #   换成这首曲子自己的说法：轻 10 dB 的地方，循环体里约 99% 的帧比它响；轻 6 dB 的地方约 95%。
+    #   两条线放在试验读数的空当里：故意切在响处的最高读 3.8，成品和它的各种过渡长短最低读 12.1；6 和 10 把中间这一段分成三份，
+    #   中间那一份（6～10 dB）我听不见、拿不准，所以只记 WARN。
+    # 试验读数（比中位数轻多少 dB；营业曲 A 循环体的中位数是 -18.5 dBFS）：
+    #   成品 13.3（-31.8 dBFS；循环体里 99.7% 的帧比它响）。过渡改成 0.005～0.05 秒不变，0.08 秒 12.6，0.099 秒 12.1 → 都 PASS。
+    #   只挪循环终点、新的一路不变（接点仍在某一拍前 5 毫秒）：
+    #     故意挑的响处：-12 拍 -0.4，-16 拍 -2.2，-32 拍 -1.3，-48 拍 1.3，-64 拍 2.0，-96 拍 -1.1，+2 拍 3.8 → 都 FAIL；
+    #     不响也不轻的地方：-8 拍 5.7，-128 拍 5.8 → FAIL（离 6 dB 这条线只有 0.2～0.3 dB）；-6 拍 6.9，-1 拍 7.4，-2 拍 8.3 → WARN；
+    #     轻的地方：-24 拍 10.0，+4 拍 10.0（这两处压线），-3 拍 10.7，-4 拍 11.5，+1 拍 11.8 → PASS。
+    #   接点挪到一个真的起音之后约 20、40、60 毫秒（10 个音量抬升 5.5～18 dB 的起音，共 30 种）：-5.2～3.4，全部 FAIL。
+    #   seam_pad 改成 0.25（接点落在一下拨弦之后 54 毫秒）：-2.0 → FAIL。
+    #   循环体里每个八分音符前 5 毫秒切一刀（512 处）：轻 ≥ 10 dB 的只有 14 处（2.7%），轻 ≥ 6 dB 的 63 处（12.3%），中位数 1.7。
+    #   弱参考（盲听 G5，分数主要反映音乐上顺不顺，没有拿来定门槛）：1 分的 13.3；2 分的 11.9；3 分的 12.0 和 8.5；5 分的 6.7；4 分的 -4.3。
+    # 没查的：只看总音量，不分频段：总音量够轻、但有一个很低的长音没散，这一项看不出来。
+    #   也不看新的一路盖不盖得住：旧的一路不算轻、但被一个很响的起音盖住的接法，这一项照样 FAIL（偏严）。
+    below = round(r["old_below"], 1)                      # 按打印出来的一位小数来比，免得出现「写着 10.0 却没过」
+    what = "旧的一路在接点已经轻下来了（不是在很响的地方一刀切断）"
+    text = (f"原曲里接点前 {r['old_win_ms']:.0f} 毫秒 {r['old_at']:.1f} dBFS，比循环体平常的音量（每 50 毫秒一帧的中位数 "
+            f"{r['body_med']:.1f} dBFS）轻 {below:.1f} dB；循环体里 {r['old_louder_pct']:.1f}% 的帧比它响；"
+            f"接点前 300 毫秒起每 50 毫秒：{' '.join(f'{q:.1f}' for q in r['old_trend'])}")
+    limit = (f"轻 ≥ {SHORT_QUIET_PASS_DB:.0f} dB 算 PASS；{SHORT_QUIET_FAIL_DB:.0f}～{SHORT_QUIET_PASS_DB:.0f} dB 记 WARN（要用耳朵确认）；"
+             f"不到 {SHORT_QUIET_FAIL_DB:.0f} dB FAIL")
+    if below >= SHORT_QUIET_PASS_DB:
+        rep.check("5.7", key, what, text, limit, True)
+    elif below >= SHORT_QUIET_FAIL_DB:
+        rep.warn("5.7", key, what + "：不算响，也不算轻，要用耳朵确认", text, limit)
+    else:
+        rep.check("5.7", key, what, text, limit, False)
+
+    # ---- 5.8 旧的一路没有「刚弹出来的音」被切掉
+    # 「起音」怎么认：起音强度曲线上的峰，而且音量真的抬起来了（峰之后 20 毫秒比峰之前 30～5 毫秒响 ≥ 3 dB）。
+    #   只看强度不行：成品接点前 119 毫秒有一个强度 2.4 的峰，可那里的音量只抬了 0.6 dB，是余音里的小起伏，不是新弹的音。
+    #   3 dB 这条线：循环体里强度 1～1.5 的小峰（1037 个）有 95% 抬升不到 2.5 dB；强度 ≥ 3 的峰（83 个）中位数抬 7 dB，
+    #   试验里挑的真起音抬 5.5～18 dB，成品接点附近的小起伏抬 -2.9～+0.6 dB（r4_onset_rise.py、r4_lab.py 第 5 段）。
+    # 「明显的起音」：强度 ≥ 2（和 5.5 用的是同一个数），或者音量一下子抬了 6 dB 以上。后一条是给响的合奏准备的：
+    #   强度是比例量，音乐很满的时候一个真的音可能只读 1.5 上下，但音量抬 6 dB（功率 4 倍）不会是小起伏
+    #   （循环体里强度 1～1.5 的 1037 个小峰只有 6 个抬 6 dB 以上，强度 1.5～2 的 561 个里有 26 个）。
+    # 判法（峰的时间比接点早不到 3 毫秒的不算「接点之前」：3 毫秒是起音检测器的误差余量，和 9.3 一样）：
+    #   FAIL：接点前 15～80 毫秒里有明显的起音。15～80 毫秒是 5.5 认「双音」的范围：
+    #         这个音刚弹出来就被切掉，紧跟着新的一路的起音，听起来是磕绊的两下。
+    #   WARN：明显的起音在接点前 3～15 毫秒（它的头落在过渡里，被压低了，和新的起音并成一下，多半听不出，要用耳朵确认）；
+    #         或者接点前 3～80 毫秒里有弱一些的起音（强度 1～2，音量抬升 3～6 dB）。
+    #   PASS：都没有。80 毫秒以前弹的音如果还很响，由 5.7 管（那时接点前 50 毫秒的音量下不来）。
+    # 试验读数：成品最后一个明显的起音在接点前 293 毫秒（强度 6.3，抬 13.8 dB），之后的 4 个小峰（强度 1.5～2.5）抬升都不到 1 dB → PASS。
+    #   接点挪到真起音（10 个，强度 2.4～7.5，音量抬升 5.5～18 dB）之后约 20、40、60 毫秒：30 种全部 FAIL；
+    #     之后约 5、10 毫秒：20 种全部 WARN；之后约 90、120 毫秒：这一项不再报，由 5.7 接手（20 种里 18 种 FAIL、2 种 WARN）。
+    #   seam_pad 改成 0.25（接点落在旧的一路一下拨弦之后 54 毫秒，强度 7.5，抬 17.5 dB）：FAIL。
+    #   循环终点 +2 拍（接点前有一个刚起的音）：FAIL。
+    #   响的合奏里强度不到 2 的真起音（r4_soft.py real，12 个，强度 1.2～1.8，音量抬升 4.0～10.0 dB），接点放在它之后 40 毫秒：
+    #     抬 6 dB 以上的 3 个 → FAIL，其余 9 个 → WARN（这 12 种 5.7 都 FAIL，读 -4.3～2.2）。
+    #   往原曲里旧的一路接点前 40 毫秒加一个很轻的合成敲击声（r4_soft.py；1 毫秒起音、8 毫秒衰减）：
+    #     -28 dBFS 时强度 7.7、抬 4.6 dB → FAIL，而 5.7 还是 PASS（轻 10.1 dB）：5.7 看不出来的，这一项看得出来。
+    #     -31 dBFS 时抬 3.0 dB（压线，没报），-34 dBFS 时抬 1.8 dB（比余音还轻），这一项不报。
+    # 没查的：音量抬不到 3 dB 的起音这一项认不出来。两种情况：
+    #   (1) 混在很满的合奏里（试验里有两个强度 3.8、2.4 的只抬 1.9、1.4 dB）：切在它们之后 5～120 毫秒的 14 种，这一项都 PASS，
+    #       5.7 都 FAIL（那种地方本来就响，读 -1.9～2.6）；
+    #   (2) 比余音还轻的敲击声（上面 -31、-34 dBFS 的例子）：5.7 也 PASS，两项都不报。它比已经在响的余音还轻，我估计听不出，但没有验证。
+    onsets = [o for o in r["old_onsets"] if o[0] <= -SHORT_ONSET_TOL_MS and o[2] >= SHORT_ONSET_RISE_DB]   # 接点之前、音量真的抬起来的起音
+    clear = [o for o in onsets if o[1] >= SHORT_ONSET_CLEAR or o[2] >= SHORT_ONSET_BIG_RISE_DB]
+    cut = [o for o in clear if SHORT_FLAM_MS[0] <= -o[0] <= SHORT_FLAM_MS[1]]
+    edge = [o for o in clear if -o[0] < SHORT_FLAM_MS[0]]
+    soft = [o for o in onsets if o not in clear and -o[0] <= SHORT_FLAM_MS[1]]
+    ripple = [o for o in r["old_onsets"] if -SHORT_FLAM_MS[1] <= o[0] <= -SHORT_ONSET_TOL_MS and o[2] < SHORT_ONSET_RISE_DB]
+    later = [o for o in r["old_onsets"] if o[0] > -SHORT_ONSET_TOL_MS and o[2] >= SHORT_ONSET_RISE_DB]
+
+    def show_old(rows: list) -> str:
+        return "、".join(f"{o[0]:+.0f} 毫秒（强度 {o[1]:.1f}，音量抬升 {o[2]:+.1f} dB）" for o in rows)
+
+    text = (f"旧的一路在接点之前最后一个明显的起音：{show_old(clear[-1:])}" if clear
+            else "旧的一路在接点之前 1 秒里没有明显的起音")
+    if soft:
+        text += f"；接点前 {SHORT_FLAM_MS[1]:.0f} 毫秒里弱一些的起音：{show_old(soft)}"
+    text += (f"；接点前 {SHORT_FLAM_MS[1]:.0f} 毫秒里另有 {len(ripple)} 个强度 ≥ 1 的小峰（{show_old(ripple)}），"
+             f"音量没有抬到 {SHORT_ONSET_RISE_DB:.0f} dB，算余音里的小起伏" if ripple
+             else f"；接点前 {SHORT_FLAM_MS[1]:.0f} 毫秒里没有别的强度 ≥ 1 的小峰")
+    if later and later[0][0] > 0:
+        text += (f"；原曲在接点之后本来的下一个起音在 {later[0][0]:+.0f} 毫秒（强度 {later[0][1]:.1f}），没被带进来"
+                 f"（余量只有这么多：接点再晚 {later[0][0]:.0f} 毫秒，它的头就落进过渡里了）")
+    elif later:
+        text += (f"；原曲本来的下一个起音正落在接点上（{later[0][0]:+.0f} 毫秒，强度 {later[0][1]:.1f}；"
+                 f"不到 {SHORT_ONSET_TOL_MS:.0f} 毫秒，在检测器的误差余量以内，不算被切掉）")
+    what = "旧的一路没有「刚弹出来的音」被切掉"
+    limit = (f"接点前 {SHORT_FLAM_MS[0]:.0f}～{SHORT_FLAM_MS[1]:.0f} 毫秒里没有明显的起音（音量抬升 ≥ {SHORT_ONSET_RISE_DB:.0f} dB，"
+             f"而且强度 ≥ {SHORT_ONSET_CLEAR:.0f} 或抬升 ≥ {SHORT_ONSET_BIG_RISE_DB:.0f} dB），有就 FAIL；"
+             f"明显的起音在接点前 {SHORT_ONSET_TOL_MS:.0f}～{SHORT_FLAM_MS[0]:.0f} 毫秒，"
+             f"或者接点前 {SHORT_FLAM_MS[1]:.0f} 毫秒里有弱一些的起音（强度 1～{SHORT_ONSET_CLEAR:.0f}，抬升 {SHORT_ONSET_RISE_DB:.0f}～{SHORT_ONSET_BIG_RISE_DB:.0f} dB），记 WARN")
+    if cut:
+        rep.check("5.8", key, what, text, limit, False)
+    elif edge or soft:
+        rep.warn("5.8", key, what + "：接点前有一个起音，可能听得出被切了一下，要用耳朵确认", text, limit)
+    else:
+        rep.check("5.8", key, what, text, limit, True)
+
+    # ---- 5.9 新的一路在接点之后紧接着是一个起音，而且比被切掉的余音响
+    # 一刀切靠两样东西藏住：(1) 新的一路正好在这里起一个音（过渡做出来的「凭空变响」和真的起音并在一起），
+    #                      (2) 这个音比被切掉的余音响得多（余音没了也听不出）。
+    # 量法：(1) 新的一路在接点 -3～+15 毫秒里有起音：范围和 9.3 查循环起点用的一样，强度要排在前后 12 秒的前一半（也和 9.3 一样），
+    #           另外音量抬升 ≥ 3 dB（和 5.8 一样的理由：光看强度排位，安静的地方随便一个小起伏都排得进前一半）。
+    #       (2) 原曲里新的一路接点后 50 毫秒的音量 - 旧的一路接点前的音量（5.7 量的那个数）≥ 6 dB：
+    #           余音比新的音轻 6 dB 时，就算它没被切、叠在新的音上，总音量也只多 1 dB，切掉它听不出。
+    # 判法（从上往下，先碰到哪条算哪条）：
+    #   有起音（在 -3～+15 毫秒里）：新的比旧的响 ≥ 6 dB → PASS；不到 6 dB → WARN（盖不盖得住要用耳朵确认）。
+    #   起音偏了（在接点前 15～3 毫秒：它的头落在过渡里被压低；或在接点后 15～50 毫秒：接点露在起音前面）→ WARN。
+    #   接点前 15 毫秒～后 50 毫秒里都没有起音：
+    #     新的一路在接点之后本来就很轻（比循环体的中位数轻 ≥ 10 dB，和 5.7 的 PASS 是同一条线）：
+    #         两路差不到 3 dB → 不适用，记 INFO（安静接安静，没有东西要盖，这种接法靠 5.7、5.10 把关）；差得多 → WARN。
+    #     新的一路不轻：比旧的响 ≥ 10 dB → FAIL（新的一路从一个音的中间接进来，凭空多出一个不在拍子上的起音）；其余 → WARN。
+    #     收尾加（R4A-05）：没有起音、新的一路比旧的余音轻 ≥ 10 dB → FAIL（不管新的一路算不算「很轻」；排在「不适用」之后、其余几条之前）。
+    #       和上面那条对称：余音本来就轻（5.7 要它比平常轻 10 dB 以上），新的一路比它还轻 10 dB，等于接到静音里，音乐在这里断一下。
+    #       实测：新的一路接到原曲 0.5 秒（-49.6 dBFS，比旧的余音轻 17.8 dB，0.4 秒以后才有第一个音）：以前 5.7、5.8 PASS，5.9、5.10 只是 WARN；
+    #       接到 0.7 秒时 5.10 也 PASS（空档比 80 毫秒长，它量不到），整套只剩 5.9 一条 WARN、退出码 0。现在这两种 5.9 都 FAIL。
+    #   没有起音时的 FAIL 线放在 10 dB，不是 6 dB：试验里明显坏的（从笛子的长音中间进来）读 11.2～17.0 dB；
+    #   6～10 dB 之间只碰到一例（6.1 dB），我听不见、拿不准，所以这一段只记 WARN。
+    # 试验读数：成品：起音在接点后 0.4 毫秒（强度 1.9，排 83%，音量抬 9.0 dB），新的比旧的响 16.6 dB → PASS。
+    #   只挪循环起点（旧的一路不变，新的一路那个起音跟着挪）：
+    #     起音落在接点前 2.6 毫秒～后 10.4 毫秒（循环起点晚 3 毫秒～早 10 毫秒）→ PASS；
+    #     落在接点前 5.6～14.6 毫秒（晚 6～15 毫秒）或接点后 15.4～45.4 毫秒（早 15～45 毫秒）→ WARN；
+    #     循环起点晚 20～300 毫秒（起音已经过去，从笛子的音中间进来，比旧的响 15.0～17.0 dB）→ 全部 FAIL；
+    #     早 60 毫秒：接点正好落在前奏另一个小起音前 1 毫秒（强度 1.7，抬 3.2 dB，比旧的响 9.6 dB）→ PASS（接点确实藏在一个起音前面）；
+    #     早 200 毫秒：没有起音，比旧的响 6.1 dB → WARN。
+    #   两个循环点一起挪：+1 拍（盲听候选 a1_downbeat 的剪法）起音在接点后 26.6 毫秒 → WARN；+4 拍没有起音、响 11.2 dB → FAIL；
+    #     +8 拍：接点后 4.1 毫秒有个强度 2.1 的峰，但音量只抬 2.4 dB，不算起音，两路差 5.8 dB → WARN；-2 拍：有起音但只响 5.8 dB → WARN。
+    #   seam_pad 改成 0.25（接点落在弱起两个音中间，两路都响）：没有起音，两路差 1.9 dB → WARN（5.7、5.8 FAIL）。
+    #   新的一路接到曲子开头的静音里（比旧的轻 18 dB）→ 第四轮是 WARN，收尾以后是 FAIL（见上面「收尾加」那一条）；
+    #   接到第一个音前 30 毫秒（起音来得晚，比旧的轻 8.6 dB）→ WARN；接到第一个弱起音前 5 毫秒（那个音比旧的余音还轻 7.8 dB）→ WARN；
+    #   接到和旧的余音一样轻、前后没有起音的地方（3 处，两路差 1.2～1.5 dB）→ 不适用。
+    # 没查的：起音是不是「对的那个音」（音高、拍子）不在这里查，拍子由 9.x 查。
+    #   新的一路很轻的时候，哪怕比旧的响 10 dB 以上也只记 WARN（轻的东西冒出来不容易听见，但我没有数据）。
+    win_ok = (-SHORT_ONSET_TOL_MS, ONSET_AFTER_MS)
+    real = [o for o in r["new_onsets"] if o[2] >= 50.0 and o[3] >= SHORT_ONSET_RISE_DB]      # 强度排在前一半，而且音量真的抬起来了
+    ok = [o for o in real if win_ok[0] <= o[0] <= win_ok[1]]
+    near = [o for o in real if -SHORT_NEAR_MS[0] <= o[0] < win_ok[0] or win_ok[1] < o[0] <= SHORT_NEAR_MS[1]]
+    step = round(r["step"], 1)                            # 按打印出来的一位小数来比
+    quiet = r["new_below"] >= SHORT_QUIET_PASS_DB
+
+    def show_new(o: tuple) -> str:
+        return (f"接点{'后' if o[0] >= 0 else '前'} {abs(o[0]):.1f} 毫秒（强度 {o[1]:.1f}，超过前后 12 秒里 {o[2]:.0f}% 的起音，"
+                f"音量抬升 {o[3]:+.1f} dB）")
+
+    levels = (f"原曲里新的一路接点后 50 毫秒 {r['new_after']:.1f} dBFS"
+              f"（比循环体的中位数{'轻' if r['new_below'] >= 0 else '响'} {abs(r['new_below']):.1f} dB），"
+              f"比旧的一路接点前（{r['old_at']:.1f} dBFS）{'响' if step >= 0 else '轻'} {abs(step):.1f} dB")
+    what = "新的一路在接点之后紧接着是一个起音，而且比被切掉的余音响（接点藏在起音前面）"
+    limit = (f"PASS：接点 -{SHORT_ONSET_TOL_MS:.0f}～+{ONSET_AFTER_MS:.0f} 毫秒里有起音（强度排在前一半，音量抬升 ≥ {SHORT_ONSET_RISE_DB:.0f} dB），"
+             f"而且新的比旧的响 ≥ {SHORT_COVER_DB:.0f} dB。WARN：有起音但不够响；起音偏了（在接点前 {SHORT_NEAR_MS[0]:.0f} 毫秒～后 {SHORT_NEAR_MS[1]:.0f} 毫秒里）；"
+             f"没有起音、两路差不到 {SHORT_BUMP_FAIL_DB:.0f} dB。FAIL：没有起音，新的却比旧的响 ≥ {SHORT_BUMP_FAIL_DB:.0f} dB，或者轻 ≥ {SHORT_BUMP_FAIL_DB:.0f} dB。"
+             f"新的一路也很轻（比中位数轻 ≥ {SHORT_QUIET_PASS_DB:.0f} dB）、没有起音、两路差不到 {XFADE_DIP_DB:.0f} dB 时不适用")
+    if ok:
+        best = max(ok, key=lambda o: o[1])
+        text = f"新的一路的起音在{show_new(best)}；{levels}"
+        if step >= SHORT_COVER_DB:
+            rep.check("5.9", key, what, text, limit, True)
+        else:
+            rep.warn("5.9", key, what + "：有起音，但不比被切掉的余音响多少，盖不盖得住要用耳朵确认", text, limit)
+    elif near:
+        best = min(near, key=lambda o: abs(o[0]))
+        text = f"新的一路离接点最近的起音在{show_new(best)}，不在接点 -{SHORT_ONSET_TOL_MS:.0f}～+{ONSET_AFTER_MS:.0f} 毫秒里；{levels}"
+        rep.warn("5.9", key, what + ("：起音在接点之前，它的头落在过渡里被压低了，要用耳朵确认" if best[0] < 0
+                                     else "：起音来得晚了一点，接点露在起音前面，要用耳朵确认"), text, limit)
+    else:
+        text = (f"新的一路在接点前 {SHORT_NEAR_MS[0]:.0f} 毫秒～后 {SHORT_NEAR_MS[1]:.0f} 毫秒里没有起音"
+                f"（强度排在前一半、音量抬升 ≥ {SHORT_ONSET_RISE_DB:.0f} dB 的）；{levels}")
+        if quiet and abs(step) <= XFADE_DIP_DB:
+            rep.info("5.9", key, what + "：不适用（新的一路在接点之后本来就很轻，和旧的余音差不多轻，没有东西要盖；这种接法靠 5.7、5.10 把关）", text)
+        elif step <= -SHORT_BUMP_FAIL_DB:
+            # 收尾加（R4A-05）：和下面「没有起音却响 10 dB 以上 → FAIL」对称。以前这种接法只记 WARN，退出码还是 0。
+            rep.check("5.9", key, what + "：没有起音，新的一路比被切掉的余音还轻一大截，余音被掐进更安静的地方（音乐在这里断一下）", text, limit, False)
+        elif quiet and step < 0:
+            rep.warn("5.9", key, what + "：新的一路在接点之后很轻、没有起音，旧的余音被切进更安静的地方，要用耳朵确认", text, limit)
+        elif quiet:
+            rep.warn("5.9", key, what + "：新的一路在接点之后很轻、没有起音，但比旧的余音响，会轻轻冒出一个没有头的音，要用耳朵确认", text, limit)
+        elif step >= SHORT_BUMP_FAIL_DB:
+            rep.check("5.9", key, what + "：新的一路是从一个音的中间接进来的，凭空多出一个起音", text, limit, False)
+        elif step >= SHORT_COVER_DB:
+            rep.warn("5.9", key, what + "：没有起音，新的一路却比旧的响，可能冒出一个没有头的音，要用耳朵确认", text, limit)
+        elif step <= -SHORT_COVER_DB:
+            rep.warn("5.9", key, what + "：没有起音，新的一路比旧的轻不少，音量会突然掉下去，要用耳朵确认", text, limit)
+        else:
+            rep.warn("5.9", key, what + "：没有起音，两路差不多响，是从一个音的中间换到另一个音的中间，要用耳朵确认", text, limit)
+
+    # ---- 5.10 听到的样子：音量曲线，和接点那一下有没有「比前后都轻的空档」
+    # 量法：听到的声音（文件穿过接点、再穿过循环点接回去）里，从过渡开始到接点后 30 毫秒，10 毫秒的窗每 1 毫秒挪一次，找最轻的地方；
+    #       和两头比：过渡开始之前 50 毫秒、接点后 30～80 毫秒。比两头里轻的那一头还轻多少 dB，就是「空档」的深度。
+    # 门槛：≤ 3 dB（和 5.1 用的是同一个数），或者不超过曲子里没动过的地方用同样量法读数的 95% 分位，算 PASS；超过记 WARN。
+    #   音乐自己就有这种小空档（一个音散了、下一个音还没起），所以要和曲子自己比：营业曲 A 循环体里每 25 毫秒量一处（6092 处），
+    #   中位数 1.0 dB，95% 分位 3.8 dB，99% 分位 5.7 dB，最大 10.0 dB。
+    #   只记 WARN、不判 FAIL：十几毫秒的空档紧跟着一个起音，多半被起音盖住；我听不见，拿不准，所以写「要用耳朵确认」。
+    # 试验读数：成品 -0.4 dB（没有空档：旧的余音还没淡完，新的一路已经进来了）。
+    #   过渡 0.005～0.099 秒：-3.9、1.4、2.4、3.1、2.7、3.0 dB，都 PASS（过渡越长，「过渡开始之前」那一头离接点越远、余音自然衰减得越多，
+    #     读数跟着变大；同样量法的对照也跟着变大，95% 分位从 3.3 涨到 5.4 dB，所以要和对照比，不能只看 3 dB）。
+    #   旧的一路在很响的地方被切（循环终点 -12、-16、-32、-48、-96、+2 拍）：4.7～6.3 dB → WARN（这几种 5.7 已经 FAIL）；
+    #     响处里只有 -64 拍读 3.8 dB、对照的 95% 分位 3.9 dB，压线 PASS。其余只挪循环终点、两点一起挪的 26 种：0.2～2.8 dB，PASS。
+    #   新的一路从曲子开头的静音里接进来、30 毫秒后才有第一个音：7.8 dB → WARN。
+    # 没查的：空档比 80 毫秒还长时，「接点后 30～80 毫秒」这一头也落在空档里，读数反而小（新的一路接到整段静音里读 0.4 dB，PASS）；
+    #   那种情况是「接到安静的地方」，由 5.9 报（收尾以后：没有起音、比旧的轻 10 dB 以上是 FAIL，不到 10 dB 是 WARN）。
+    #   过渡里叠加变响（鼓起来）没有查。
+    nat = r["gap_natural"]
+    p95 = float(np.percentile(nat, 95)) if len(nat) else float("nan")
+    rank = float((nat < r["gap_db"]).mean() * 100) if len(nat) else float("nan")
+    b50, b10 = r["heard_50_before"], r["heard_10_before"]
+    rep.info("5.10", key, "听到的样子：接点前后各 0.5 秒，每 50 毫秒的音量（dBFS，「|」是接点）",
+             " ".join(f"{q:.1f}" for q in r["heard_50"][max(b50 - 10, 0):b50]) + " | "
+             + " ".join(f"{q:.1f}" for q in r["heard_50"][b50:b50 + 10]))
+    what = "接点那一下没有「比前后都轻的空档」（10 毫秒的窗）"
+    text = (f"从过渡开始到接点后 30 毫秒，最轻的 10 毫秒在接点 {r['gap_at_ms']:+.0f} 毫秒处，{r['gap_low']:.1f} dBFS；"
+            f"过渡开始之前 50 毫秒 {r['gap_before']:.1f} dBFS，接点后 30～80 毫秒 {r['gap_after']:.1f} dBFS；"
+            f"比两头里轻的一头{'还轻' if r['gap_db'] > 0 else '响'} {abs(r['gap_db']):.1f} dB"
+            + ("（没有比两头都轻的地方）" if r["gap_db"] <= 0 else "")
+            + (f"。对照：曲子里没动过的 {len(nat)} 处用同样的量法，95% 在 {p95:.1f} dB 以内，这一下比其中 {rank:.0f}% 的地方深"
+               if len(nat) else "。循环体太短，没有对照")
+            + f"。接点前后各 0.1 秒每 10 毫秒：{' '.join(f'{q:.0f}' for q in r['heard_10'][:b10])} | {' '.join(f'{q:.0f}' for q in r['heard_10'][b10:])}")
+    limit = f"空档 ≤ {XFADE_DIP_DB:.0f} dB，或者不超过曲子里没动过的地方的 95% 分位；超过记 WARN（要用耳朵确认）"
+    if r["gap_db"] <= XFADE_DIP_DB or (len(nat) and r["gap_db"] <= p95):
+        rep.check("5.10", key, what, text, limit, True)
+    else:
+        rep.warn("5.10", key, what + "：有一个比曲子里平常的小空档更深的空档，要用耳朵确认", text, limit)
+    rep.note(f"{key}：接点前后的音量曲线（短过渡；dBFS）",
+             "听到的，接点前 1 秒（每 50 毫秒一个）：" + " ".join(f"{q:.1f}" for q in r["heard_50"][:b50]) + "\n\n"
+             "听到的，接点后 1 秒（接点 → 循环点 → 循环起点之后）：" + " ".join(f"{q:.1f}" for q in r["heard_50"][b50:]) + "\n\n"
+             "听到的，接点前 0.1 秒（每 10 毫秒一个）：" + " ".join(f"{q:.1f}" for q in r["heard_10"][:b10]) + "\n\n"
+             "听到的，接点后 0.1 秒：" + " ".join(f"{q:.1f}" for q in r["heard_10"][b10:]) + "\n\n"
+             "旧的一路（原曲，没淡出时），接点前 300 毫秒（每 50 毫秒一个）：" + " ".join(f"{q:.1f}" for q in r["old_trend"]))
+
+
 # ================================================================ 检查 9：循环点在音乐上对不对
 
-def check_loop_music(rep: Report, key: str, src: np.ndarray, plan: dict) -> None:
+def check_loop_music(rep: Report, key: str, src: np.ndarray, plan: dict, meta: dict | None = None) -> None:
     t0, t1 = plan["loop_start"], plan["loop_end"]
     length = t1 - t0
-    grid = GRID.get(key, {})
+    grid = grid_of(key, plan)
     bar = grid.get("bar")
     if bar and grid.get("anchor") is not None:
         bars = length / bar
@@ -900,9 +1385,30 @@ def check_loop_music(rep: Report, key: str, src: np.ndarray, plan: dict) -> None
                   f"比名义长度{'长' if err > 0 else '短'} {abs(err):.0f} 毫秒{avg}",
                   f"差 ≤ 1/{round(1 / NOMINAL_BAR_TOL)} 小节（{tol:.0f} 毫秒，半个八分音符）",
                   whole >= 1 and abs(err) <= tol + 1e-6)             # + 1e-6：正好压线时（比如晚 120 毫秒）浮点数会多出一点点
+    else:
+        # 收尾加（R4A-07）：没有小节格子的曲子，9.1、9.2 原来一行都不打印（检查悄悄没了）。现在明说查不了
+        rep.warn("9.1", key, "循环一圈是不是整数个小节、循环点在不在小节线上（9.1、9.2）：查不了",
+                 "这首没有登记小节格子（GRID 里没有它；计划里写了 source 的话，source 那一首也没有登记）", "")
     # 9.3 循环起点是不是踩在一个音的起音上（而不是从一个音的中间开始）
+    # 收尾改（R4A-01）：一刀切的曲子（过渡短于 0.1 秒）9.3、9.4、9.8 改在接点上量（接点 = 过渡做完的地方 = 循环点之前 seam_pad 秒）。
+    #   循环点前后各 seam_pad 秒是同一段声音，播放器在循环点跳回去的那一下什么都没发生；这种曲子声音是在接点上一刀换掉的。
+    #   以前在循环点上量，读数和听到的东西对不上：成品（seam_pad 0.613）9.3 读 +13.6 毫秒（离 15 的线只剩 1.4），9.8 读「晚 17.0」（线是 20）；
+    #   在接点上量是 +0.4 毫秒、「早 6.8 毫秒」。而且同一段声音换一种写法（循环点往后挪一小节、seam_pad 加长一小节），结论就跟着变：
+    #   盲听 2 分、3 分的两种接法按成品的写法 9.3 是 FAIL（循环点落在一个软的重拍上），一听就听出的那一种反而 PASS。
+    #   过渡不短的曲子（现在的 title、rest）不变，还在循环点上量：它们的循环点就写在小节线上，9.3 查的是「这条小节线上真有重拍」。
+    #   9.1、9.2 不变，一律按循环点查（循环一圈的长度、循环点在不在小节线上）。
+    #   和 5.9 的关系：一刀切的曲子，9.3 和 5.9 量的是同一个起音。9.3 用任务书的线（-3～+15 毫秒，否则 FAIL）；
+    #   5.9 另外看音量抬升和盖不盖得住，起音晚 15～50 毫秒时它只记 WARN，这时以 9.3 的 FAIL 为准。
+    back, cut = heard_join(plan, meta)
     found = {}
-    for name, t, cid in (("循环起点", t0, "9.3"), ("循环终点（原曲里这里本来的那个音）", t1, "9.4")):
+    if cut:
+        spots = ((f"接点（循环起点之前 {back:g} 秒，新的一路从这里接进来）", t0 - back, "9.3"),
+                 (f"接点（循环终点之前 {back:g} 秒；原曲里这里本来的那个音）", t1 - back, "9.4"))
+        where, first, second = "接点", "接点之后新的一路的起音", "原曲在接点本来的起音"
+    else:
+        spots = (("循环起点", t0, "9.3"), ("循环终点（原曲里这里本来的那个音）", t1, "9.4"))
+        where, first, second = "循环终点", "循环起点的起音", "循环终点原来的起音"
+    for name, t, cid in spots:
         a, b = v.n(t - 12.0), v.n(t + 12.0)
         a, b = max(a, 0), min(b, len(src))
         seg = src[a:b].astype(np.float64) / 32768.0
@@ -915,7 +1421,7 @@ def check_loop_music(rep: Report, key: str, src: np.ndarray, plan: dict) -> None
             if cid == "9.3":
                 rep.check(cid, key, f"{name}附近有起音", "前后 50 毫秒里没有找到起音", "", False)
             else:
-                rep.info(cid, key, name, "前后 50 毫秒里没有找到起音（原曲在循环终点这里本来没有新的音）")
+                rep.info(cid, key, name, f"前后 50 毫秒里没有找到起音（原曲在{where}这里本来没有新的音）")
             continue
         p, h = max(near, key=lambda q: q[1])
         off = (p - centre) / SR * 1000
@@ -930,15 +1436,16 @@ def check_loop_music(rep: Report, key: str, src: np.ndarray, plan: dict) -> None
             rep.info(cid, key, name, text)
     # 9.8 原曲在循环终点本来就有一个音：循环时这个音被换成循环起点的那个音。两个音各自离循环点的距离一样，
     #     接回去的那一下就和原来的演奏一样准；差多少，那一下就早或晚多少。
-    what = "接回去的第一个音，和原曲在循环终点本来的那个音比，早晚差多少"
+    #     收尾改（R4A-01）：一刀切的曲子，「那个音」是接点上的（原曲在接点之后本来的下一个音，被换成新的一路接点之后的第一个音）。
+    what = f"接回去的第一个音，和原曲在{where}本来的那个音比，早晚差多少"
     if "9.3" in found and "9.4" in found and found["9.4"][1] >= 50.0:
         diff = found["9.3"][0] - found["9.4"][0]
         rep.check("9.8", key, what,
-                  f"循环起点的起音在 {found['9.3'][0]:+.1f} 毫秒，循环终点原来的起音在 {found['9.4'][0]:+.1f} 毫秒，"
+                  f"{first}在 {found['9.3'][0]:+.1f} 毫秒，{second}在 {found['9.4'][0]:+.1f} 毫秒，"
                   f"接回去的那一下比原来的演奏{'晚' if diff > 0 else '早'} {abs(diff):.1f} 毫秒",
                   f"≤ {HANDOFF_MS:.0f} 毫秒", abs(diff) <= HANDOFF_MS)
     else:
-        rep.info("9.8", key, what, "原曲在循环终点前后 50 毫秒里没有够强的起音（强度排不进前一半），这样比不了")
+        rep.info("9.8", key, what, f"原曲在{where}前后 50 毫秒里没有够强的起音（强度排不进前一半），这样比不了")
 
 
 PULSE_SPANS = (8.0, 12.0, 16.0, 24.0, 32.0)   # 9.6 换这几种量取长度（秒），看结果稳不稳
@@ -952,12 +1459,17 @@ def check_loop_pulse(rep: Report, key: str, src: np.ndarray, plan: dict, meta: d
     9.7（直接）交叉过渡的时候，「循环终点之前那一小段」和「循环起点之前那一小段」是叠在一起放的。
          把这两段的起音曲线对一对：如果是同一个音型，它们应该正好对齐；错开多少，叠起来就有多大的「双音」。
     """
-    bar = GRID.get(key, {}).get("bar")
+    grid = grid_of(key, plan)
+    bar = grid.get("bar")
     t0, t1 = plan["loop_start"], plan["loop_end"]
 
     def piece(a: int, b: int) -> np.ndarray:
         return src[max(a, 0):min(b, len(src))].astype(np.float64) / 32768.0
 
+    if not bar:
+        # 收尾加（R4A-07）：没有小节格子（不知道一小节多长）时 9.6 原来一行都不打印。现在明说查不了
+        rep.warn("9.6", key, "循环接回去时拍子有没有抢拍或拖拍（间接量法）：查不了",
+                 "这首没有登记小节格子（不知道八分音符大概多长，脉搏没法量）", "")
     if bar:
         rows = []
         for span in PULSE_SPANS:
@@ -972,7 +1484,7 @@ def check_loop_pulse(rep: Report, key: str, src: np.ndarray, plan: dict, meta: d
                         for r in rows)
         what = "循环接回去时拍子没有抢拍或拖拍（间接量法：量接缝前、后的八分音符脉搏，换 5 种量取长度）"
         valid = [r[1] for r in rows if r[2] >= 0.2]
-        no_grid = GRID.get(key, {}).get("anchor") is None
+        no_grid = grid.get("anchor") is None
         if not valid:
             rep.info("9.6", key, what + "：脉搏不够整齐，量不了", text)
         else:
@@ -1055,12 +1567,30 @@ def check_loop_pulse(rep: Report, key: str, src: np.ndarray, plan: dict, meta: d
 TONE_BANDS = (("40～250 Hz", 40, 250), ("250 Hz～2 kHz", 250, 2000), ("2～6 kHz", 2000, 6000), ("6～16 kHz", 6000, 16000))
 
 
-def check_loop_continuity(rep: Report, key: str, out: np.ndarray, meta: dict) -> None:
-    """循环接回去的那一下，音色（各频段的音量）变了多少；和曲子里平常的小节线前后的变化比。"""
-    bar = GRID.get(key, {}).get("bar")
+def check_loop_continuity(rep: Report, key: str, out: np.ndarray, meta: dict, plan: dict | None = None) -> None:
+    """循环接回去的那一下，音色（各频段的音量）变了多少；和曲子里平常的小节线前后的变化比。
+
+    plan：这首曲子的计划（用来找小节格子、判断是不是一刀切）。不给的话按老办法：格子只认 GRID 里自己的，以循环点为界。
+    """
+    what = "接回循环起点时，各频段音量的变化不比曲子里平常的小节线变化大（前后各 2 小节）"
+    bar = grid_of(key, plan).get("bar")
     if not bar:
+        # 收尾加（R4A-07）：没有小节格子时 9.5 原来直接 return，一行都不打印。现在明说查不了
+        rep.warn("9.5", key, what + "：查不了", "这首没有登记小节格子（不知道一小节多长）", "")
         return
     ls, le = loop_points(meta)
+    # 收尾改（R4A-01）：「之前 2 小节」「之后 2 小节」的分界从循环点改成「听得出变化的地方」（heard_join）。
+    #   循环点前后各 seam_pad 秒是同一段声音，以循环点为界时，「之前 2 小节」里混进了 seam_pad 秒已经换成新的一路的声音，
+    #   seam_pad 越长，接点上的变化就被量得越小。成品（seam_pad 0.613，一刀切）以前读「全频段 +3.9 dB」，以接点为界是 +6.4 dB。
+    #   同一个接法（盲听 5 分的那一种）四种写法（循环点依次往后挪一小节、seam_pad 跟着加长），以前是 WARN / PASS / WARN / PASS。
+    #   做法：把两个循环点一起往前挪 back 秒再量。文件里循环起点之前 seam_pad 秒，和循环终点之前 seam_pad 秒是同一段声音
+    #   （检查 3 逐点核对过），所以挪过以后「之后 2 小节」还是接回去以后听到的声音，「之前 2 小节」到接点为止。
+    #   对照用的「平常的小节线」跟着一起挪：比的是曲子里每一小节同样位置前后的变化。
+    #   过渡不短、seam_pad 是默认值的曲子（现在的 title、rest）back = 0，和以前一模一样。
+    back = v.n(heard_join(plan, meta)[0]) if plan else 0
+    if back:
+        what += f"；以{'接点' if heard_join(plan, meta)[1] else '接点之后 0.25 秒'}为界（循环点之前 {back / SR:g} 秒；循环点两边是同一段声音）"
+        ls, le = ls - back, le - back
     x = out.astype(np.float64) / 32768.0
     w, step = v.n(2 * bar), v.n(bar)
     rows, flagged = [], []
@@ -1086,9 +1616,11 @@ def check_loop_continuity(rep: Report, key: str, out: np.ndarray, meta: dict) ->
         rank = float((natural < abs(seam)).mean() * 100) if len(natural) else 0.0
         p95 = float(np.percentile(natural, 95)) if len(natural) else 0.0
         rows.append(f"{name} {seam:+.1f} dB（平常 95% 的小节线变化在 ±{p95:.1f} dB 以内，这一下排在 {rank:.0f}%）")
-        if abs(seam) > 3.0 and rank >= 95.0:
+        # 收尾改（R4A-01 的第 4 条证据）：原来写的是 rank >= 95.0（排位）。对照只有几十条小节线，排位是一格一格跳的，
+        # 会出现「读数比打印出来的 95% 分位还大，排位却只有 94.9%，于是 PASS」（成品以循环点为界时就是这样：+3.9 dB，95% 分位 3.7 dB）。
+        # 现在直接和打印出来的 95% 分位比，判法和门槛那句话是同一回事。
+        if abs(seam) > 3.0 and abs(seam) > p95:
             flagged.append(f"{name} {seam:+.1f} dB")
-    what = "接回循环起点时，各频段音量的变化不比曲子里平常的小节线变化大（前后各 2 小节）"
     if flagged:
         rep.warn("9.5", key, what, "；".join(rows) + "。超出的：" + "、".join(flagged),
                  "变化 ≤ 3 dB，或者不超过平常小节线变化的 95% 分位")
@@ -1293,7 +1825,7 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
     t_on, strength, med = v.strongest_onset(seg, 0.0, mn["lead_in"], 0.12)
     land = start + t_on                                   # 落在上一首的第几秒
     t_src = pp["handoff_at"] + (land - h)                 # 换算成上一首原曲里的时间
-    grid = GRID.get(prev, {})
+    grid = grid_of(prev, pp)
     detail = (f"下一首的正拍实际在它自己的第 {t_on:.4f} 秒（meta 说 {mn['lead_in']} 秒，差 {(t_on - mn['lead_in']) * 1000:+.1f} 毫秒，"
               f"起音强度是这一段中位数的 {strength / max(med, 1e-9):.0f} 倍）")
     if breath:
@@ -1510,7 +2042,7 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
         rep.info(f"{cid}.9", pair, "重叠时两首的起音有没有错开成「双音」：不适用", "两首不重叠，没有同时响的地方")
 
     # ---- (g) 上一首的原曲里，handoff_at 那里是不是本来就有一个起音（说明这条小节线是真的）
-    src_prev = v.read_wav_int16(v.SUNO_OUT / f"{prev}_src.wav")
+    src_prev = v.read_wav_int16(v.src_wav(prev, pp))
     t_h = pp["handoff_at"]
     s0, s1 = max(0, v.n(t_h - 12.0)), min(len(src_prev), v.n(t_h + 12.0))
     if v.n(t_h + 0.1) < len(src_prev):
@@ -1669,6 +2201,23 @@ def main() -> int:
             rep.check("0.1", k, "计划和 meta 的 mode 一样", f"{plan_all[k]['mode']} / {meta_all.get(k, {}).get('mode')}", "一样", False)
     keys = [k for k in keys if k in meta_all]
 
+    # 小克 2026-12-08 加：计划里写了 "source" 的曲子是同一首原曲的另一种剪法（营业曲 A 的单独循环版），
+    # 小节线是原曲的性质，所以格子直接用原曲那一首的；原曲文件也读那一首的（见 vlib.src_wav）。
+    # 收尾改（R4A-07）：
+    #   (1) 0.3 原来查的是「source 这个名字在计划里有没有」。可是剪辑脚本只要 <source>_src.wav 在就能剪：哪天把轮流放的 biz_a
+    #       从计划里删掉、只留 biz_a_loop，剪得出来，这里却报 FAIL。现在查真正用得到的两样：原曲文件在不在，小节格子借不借得到。
+    #   (2) 格子不再抄进 GRID 这张全局的表，各项检查自己通过 grid_of(key, plan) 去取（直接调用检查函数的地方不用再自己抄一遍）。
+    for k in keys:
+        s = v.source_key(k, plan_all[k])
+        if s != k:
+            path = v.src_wav(k, plan_all[k])
+            has_grid = bool(grid_of(k, plan_all[k]).get("bar"))
+            rep.check("0.3", k, "计划里写了 source：那一首的原曲文件在，小节格子也借得到",
+                      f"source = {s}；原曲 {v.rel(path)} {'在' if path.exists() else '不在'}；"
+                      + (f"小节格子用 {k if k in GRID else s} 的" if has_grid
+                         else "这一首和它的 source 都没有登记小节格子（9.1、9.2、9.5、9.6 查不了）"),
+                      "原曲文件在，小节格子有", path.exists() and has_grid)
+
     bias = v.onset_bias()
     rep.info("0.2", "all", "起音检测器的偏差（用合成的拨弦音校准）",
              f"中位数 {bias[0]:+.1f} 毫秒（{bias[1]:+.1f}～{bias[2]:+.1f}）")
@@ -1683,8 +2232,17 @@ def main() -> int:
 
         for k in keys:
             plan, meta = plan_all[k], meta_all[k]
-            src = v.read_wav_int16(v.SUNO_OUT / f"{k}_src.wav")
-            out = v.read_wav_int16(v.SUNO_OUT / f"{k}.wav")
+            # 收尾改（R4A-07）：原曲读不到（比如 source 写错了名字）时，原来整个脚本在这里停掉：没有合计，后面的曲子都不查。
+            # 现在记一条 FAIL，跳过这一首的逐项核对，接着查别的曲子（无损成品读不到也一样处理）。
+            paths = (v.src_wav(k, plan), v.SUNO_OUT / f"{k}.wav")
+            try:
+                src, out = v.read_wav_int16(paths[0]), v.read_wav_int16(paths[1])
+            except Exception as exc:  # noqa: BLE001
+                why = f"{type(exc).__name__}" + (f": {exc}" if isinstance(exc, ValueError) else "")   # 找不到文件的报错里有本机的绝对路径，不打印
+                rep.check("0.4", k, "原曲和无损成品读得到",
+                          "，".join(f"{v.rel(p)} {'在' if p.exists() else '不在'}" for p in paths)
+                          + f"（{why}）；这一首的检查 1～5、8～10 都没做", "读得到", False)
+                continue
             d = v.read_wav(dec[k]).astype(np.float32)
             d_raw = v.read_wav(dec_raw[k]).astype(np.float32)
             lay = guard(rep, "1", k, layout, plan, meta)
@@ -1701,9 +2259,9 @@ def main() -> int:
                     guard(rep, "5", k, check_xfade, rep, k, src, out, lay, meta, g)
                 guard(rep, "4a", k, check_loop_mp3, rep, k, out, d, meta, "ffmpeg 默认解码", "4a")
                 guard(rep, "4b", k, check_loop_mp3, rep, k, out, d_raw, meta, "不去掉开头垫的声音", "4b")
-                guard(rep, "9", k, check_loop_music, rep, k, src, plan)
+                guard(rep, "9", k, check_loop_music, rep, k, src, plan, meta)
                 guard(rep, "9", k, check_loop_pulse, rep, k, src, plan, meta)
-                guard(rep, "9", k, check_loop_continuity, rep, k, out, meta)
+                guard(rep, "9", k, check_loop_continuity, rep, k, out, meta, plan)
             del src, out, d, d_raw
 
         # 两首营业曲互相换歌（用 MP3 解码后的声音，照播放器的算法叠）

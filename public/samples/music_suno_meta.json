@@ -52,14 +52,14 @@
   "biz_a_loop": {
     "file": "music_suno_biz_a_loop.mp3",
     "mode": "loop",
-    "duration": 175.051,
-    "loop_start": 20.788,
-    "loop_end": 174.388,
-    "seam_pad": 0.613,
+    "duration": 175.035,
+    "loop_start": 20.78,
+    "loop_end": 174.38,
+    "seam_pad": 0.605,
     "gain_db": -0.2,
     "lufs": -15.9,
     "true_peak": -4.4,
-    "bytes": 2875412,
-    "hash": "9058443d"
+    "bytes": 2875244,
+    "hash": "bf6c0dff"
   }
 }

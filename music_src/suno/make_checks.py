@@ -11,6 +11,9 @@ g3（2026-12-07 第一轮，AGENT_LOG 卡 G3）：
                       和故意乱剪的（应该一听就听出来）。对照用来判断这位听众靠不靠谱。
 g4（同一天第二轮，卡 G4）：
     tNN.mp3           营业曲 A 接 B，只差中间留白的长短（0、2、3、4 拍）
+g5（2026-12-08，卡 G5）：
+    python music_src/suno/make_checks.py g5 <输出文件夹> <答案文件.json>
+    cNN.mp3           营业曲 A 单独循环：几种循环点接回去的地方，加没剪过的和故意剪坏的对照
 
 文件名是打乱顺序的编号，听的人不知道哪个是哪个。答案文件只给小克看，
 必须放在输出文件夹外面（脚本会检查）。
@@ -197,14 +200,67 @@ def make_g4(mk: Maker, out_dir: Path) -> dict:
     return mk.write(out_dir, "t", items, rng)
 
 
+# g5 的候选：（给小克看的说明，loop_start，loop_end，xfade）。时间是营业曲 A 原曲里的秒数。
+# 来源：两位分析员各自找的（报告在 music_src/out/suno/loop_a/f1、f2），核对员排过一遍。
+# 乙的切法是「贴着拍子前 5 毫秒切一刀」，所以他的循环点比拍子晚 0.245 秒（剪辑脚本固定在循环点前 0.25 秒接）。
+G5_LOOPS = [
+    ("乙 a1_pickup_153：第二次琵琶独奏 → 笛子弱起 → 主题 A1，一圈 153.6 秒", 21.275, 174.875, 0.02),
+    ("乙 a1_downbeat_153：同一圈，不带笛子弱起，直接从 A1 的重拍进", 21.875, 175.475, 0.01),
+    ("乙 a2_downbeat_134：第二次琵琶独奏 → 主题 A2 的重拍，一圈 134.4 秒", 41.075, 175.475, 0.02),
+    ("甲 C66_b7：再现段的长音 → 前奏最后 2 小节琵琶 → A1，一圈 141.6 秒", 16.83, 158.43, 0.2),
+    ("甲 P50_b9：再现 B2' 开头 → 主题 A1 开头，一圈 120 秒", 21.63, 141.633, 0.06),
+    ("甲 C42_b9：B2 收住 → 笛子弱起叠进来 → A1，一圈 79.2 秒", 21.63, 100.83, 0.35),
+    ("乙 a1_pickup_79：B2 收住 → 笛子弱起 → A1（同一圈，贴着弱起切），一圈 79.2 秒", 21.275, 100.475, 0.02),
+    ("甲 R25_b34：真正的重复，B2 开头 ↔ 再现 B2' 开头，一圈 60 秒", 81.63, 141.621, 0.25),
+    ("乙 tag_repeat_72：第 67 小节 → 第 38 小节（原曲本来的走法），一圈 72 秒", 91.475, 163.475, 0.02),
+]
+G5_START = 0.85
+# 对照：没剪过的（应该听不出接缝）。都选在「一段收住、下一段进来」的地方，和候选是同一类时刻
+G5_CLEAN = [
+    ("对照：原曲 21.03 前后（前奏 → 笛子弱起 → A1），没有剪", 21.03),
+    ("对照：原曲 100.83 前后（B2 收住 → 间奏），没有剪", 100.83),
+]
+# 对照：故意剪坏的（应该一听就听出来）。(说明, 从哪里跳走, 跳到哪里)
+#   第一个：错开半拍（130.00 在拍子后 0.37 秒，49.90 在拍子后 0.07 秒，一拍 0.6 秒）
+#   第二个：拍子是对的（小节线接小节线），但两边都在乐句中间，旋律和配器对不上
+G5_BAD = [
+    ("对照：故意乱剪 130.00→49.90（拍子错开半拍）", 130.00, 49.90),
+    ("对照：故意乱剪 127.23→31.23（踩在小节线上，但两边都在乐句中间）", 127.23, 31.23),
+]
+
+
+def make_g5(mk: Maker, out_dir: Path) -> dict:
+    """营业曲 A 单独循环：比较几种循环点（2026-12-08，AGENT_LOG 卡 G5）"""
+    rng = random.Random(51208)
+    src, gain = mk.src["biz_a"], mk.gain["biz_a"]
+    items = []
+
+    def add(label: str, kind: str, clip_fn) -> None:
+        before, after = rng.uniform(13, 20), rng.uniform(12, 16)
+        items.append({"label": label, "kind": kind, "seam_at": round(before, 2), "clip": clip_fn(before, after)})
+
+    for label, t0, t1, xf in G5_LOOPS:
+        x, meta = bs.render_loop(src, {"mode": "loop", "start": G5_START, "loop_start": t0, "loop_end": t1,
+                                       "xfade": xf, "fade_in": 0.03})
+        x = x * gain
+        # seam_at 记的是播放器跳回去的那一下；听得见的接点在它之前 0.25 秒（SEAM_PAD），过渡更早
+        add(label, "candidate", lambda b, a, x=x, meta=meta: seam_clip(x, meta, b, a))
+    for label, t in G5_CLEAN:
+        add(label, "control_clean", lambda b, a, t=t: src[bs.n(t - b):bs.n(t + a)] * gain)
+    for label, t_out, t_in in G5_BAD:
+        add(label, "control_bad", lambda b, a, t_out=t_out, t_in=t_in: hard_cut(src, t_out, t_in, b, a) * gain)
+    return mk.write(out_dir, "c", items, rng)
+
+
 def main() -> int:
-    if len(sys.argv) != 4 or sys.argv[1] not in ("g3", "g4"):
+    makers = {"g3": make_g3, "g4": make_g4, "g5": make_g5}
+    if len(sys.argv) != 4 or sys.argv[1] not in makers:
         print(__doc__)
         return 1
     out_dir, key_path = Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve()
     assert out_dir not in key_path.parents, "答案文件不能放在给听众的文件夹里面"
     mk = Maker()
-    key = (make_g3 if sys.argv[1] == "g3" else make_g4)(mk, out_dir)
+    key = makers[sys.argv[1]](mk, out_dir)
     key_path.write_text(json.dumps(key, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     for name, item in key.items():
         print(name, item)
