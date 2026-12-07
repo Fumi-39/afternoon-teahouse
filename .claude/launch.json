@@ -12,6 +12,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview", "--", "--port", "4173", "--strictPort"],
       "port": 4173
+    },
+    {
+      "name": "dist-log",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve-dist.mjs", "4181", "4182", "4183", "4184", "4185", "4186"],
+      "port": 4181
+    },
+    {
+      "name": "dist-slow",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve-dist.mjs", "--slow=150", "4191", "4192", "4193"],
+      "port": 4191
     }
   ]
 }

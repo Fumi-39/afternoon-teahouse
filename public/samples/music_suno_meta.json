@@ -48,5 +48,18 @@
     "true_peak": -3.5,
     "bytes": 2686460,
     "hash": "1fcf2a49"
+  },
+  "biz_a_loop": {
+    "file": "music_suno_biz_a_loop.mp3",
+    "mode": "loop",
+    "duration": 175.051,
+    "loop_start": 20.788,
+    "loop_end": 174.388,
+    "seam_pad": 0.613,
+    "gain_db": -0.2,
+    "lufs": -15.9,
+    "true_peak": -4.4,
+    "bytes": 2875412,
+    "hash": "9058443d"
   }
 }

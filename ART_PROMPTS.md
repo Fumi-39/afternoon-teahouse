@@ -254,3 +254,40 @@ PAIR RULES: exactly two separate subjects in one row, centered, the same size, w
 
 STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
 ```
+
+---
+
+## 5. B4：加载画面（2026-12-08）
+
+Fumi 想在进入标题画面之前有一个带进度条的加载画面，要和游戏的美术一致。
+小克的设计：加载画面和以后的标题画面**共用同一张背景**（茶馆的门脸），加载完以后进度条退场、换上「开始」按钮，中间不用换画面。
+
+### B4-1　茶馆门口（加载画面和标题画面的背景）
+
+从街对面正对着茶馆的门脸看。门在正中间，门上有一块空白的木招牌（字由游戏来写）。
+画面最下面三成只画安静的石板路，进度条和按钮放在这里；重要的东西都放在中间一半，两边裁掉也不影响。
+比例约 3:1，不透明。参考图：`art_ref/bg_teahouse.png`。
+
+```
+An extremely wide panoramic image, about three times as wide as it is tall (3:1), showing the street front of the same old, cozy Jiangnan water-town teahouse as in the attached reference image, seen straight on from across a narrow stone-paved lane in warm golden afternoon light, with no people. The teahouse is a small one-storey building in the middle of the picture: aged cream plaster walls, dark wooden posts and beams, and a grey-tile roof with gently upturned eaves across the top. In the exact centre is its open double wooden door, through which the warm, softly lit interior can be glimpsed. Directly above the door hangs one wide horizontal wooden signboard whose face is completely plain, smooth dark wood: empty, with no carving, no characters and no marks of any kind. On each side of the door: a carved wooden lattice window, a round red paper lantern hanging from the eave, a potted green plant and a simple wooden bench. On the far left, slender bamboo and a willow tree with hanging branches; on the far right, the lane continues to a quiet canal with a small arched stone bridge and another willow. Sunlight comes from the upper left and throws soft, warm, slanted light and gentle leaf shadows across the wall and the pavement. The bottom 30% of the image is only calm, pale stone paving with very little detail and soft contrast, so that a progress bar and buttons placed over it stay easy to read; the top 15% is quiet roof tiles and soft sky. All important things (door, signboard, lanterns, windows) sit in the middle half of the width; the left and right quarters hold only trees, wall, lane and canal, so the picture still works when the sides are cropped away.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+### B4-2　进度条（一段盛满茶的竹槽）
+
+一根对半剖开的竹子，像一条细长的槽，里面盛满茶。只画「满」的样子：没加载到的那一段，由游戏把同一张图调暗来表示，这样两种状态一定对得上。
+茶的颜色从左到右要一样，槽里不能有茶叶、气泡。
+透明背景。参考图：`art_ref/green_tea.png`、`art_ref/btn_wood.png`。
+
+```
+A single long horizontal progress bar for a game, made from one thick bamboo stalk split in half lengthwise and laid flat like a narrow trough, seen straight on from the front and very slightly from above. It is about eight times as wide as it is tall, perfectly straight and perfectly level. The trough is filled to the brim, along its whole length, with clear warm amber-gold brewed tea, with one soft glossy highlight running along the surface. Both ends are closed by a rounded bamboo joint, and two or three thin bamboo joint rings are spaced evenly along the stalk. The bamboo rim is warm yellow-green with gentle watercolor shading. The tea surface has exactly the same color and brightness from the left end to the right end: no gradient from one side to the other, no bubbles, no tea leaves, no objects floating in it, so that any part of its length can be shown or hidden.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```

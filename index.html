@@ -27,7 +27,37 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 #game canvas{display:block}
 /* 用来读出刘海、灵动岛、底部横条占掉的位置，游戏按这个避开 */
 #safe-probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--paper);font-size:18px}
+
+/* ---------- 加载画面（进入标题画面之前）----------
+   背景是茶馆的门脸（和以后的标题画面共用一张图），进度条是一段竹槽，茶从左往右慢慢盛满。
+   --s 是「背景图的 1 个像素在屏幕上有多大」：背景图 2408×860，按高度铺满；屏幕比 2.8:1 还宽时按宽度铺满。
+   招牌上的字、进度条的大小都跟着 --s 走，所以不管屏幕什么比例，字都正好落在招牌上。 */
+#boot{position:fixed;inset:0;z-index:10;overflow:hidden;background:linear-gradient(180deg,#f4e6c6 0,#efd6a6 46%,#e3bd8e 78%,#dcb68c 100%);--s:max(calc(100vh / 860),calc(100vw / 2408));container-type:size;transition:opacity .45s ease}
+/* 新一点的浏览器按这一层自己的大小来算（Safari 里工具栏展开、收起时更准）；老浏览器用上面按屏幕算的 */
+@supports (width:1cqh){#boot{--s:max(calc(100cqh / 860),calc(100cqw / 2408))}}
+#boot.out{opacity:0;pointer-events:none}
+.bootArt{position:absolute;left:50%;top:50%;width:calc(var(--s)*2408);height:calc(var(--s)*860);max-width:none;transform:translate(-50%,-50%)}
+/* 正式背景还没下载完时，先垫一张几百字节的模糊小图（tools/make_loading_art.py 生成，背景换了要重新贴） */
+#bootTiny{background:url(data:image/webp;base64,UklGRtwAAABXRUJQVlA4INAAAABwBQCdASoqAA8APsFSoEunpKMhqqwA8BgJZgCdMuN+J9ACL+c6MrPf+SQZMddPwAg+bdjAAP7EBAsSqkCqF9PhfZyXGw5gK/otn2KYXXouSChilR0agaQR4alQ4M9f5G70KAjVrnn/YHUmNKptK+E7J4rop7bZGbjvQ3l5b/ix2aiw+LYBJX2Fj0wOmcxwn1rCKSoTarEgCTas2QZNBvWig1a4SXv+g39ONZK0Bdr9hIMvqtk9sYJ3HlvWtQXHk5AcJQeeQ7WwucWhxuSs7AAA) 0 0/100% 100% no-repeat}
+#bootFront{opacity:0;transition:opacity .6s ease}
+#bootFront.ready{opacity:1}
+/* 招牌上的店名：图里的招牌是空白的，字由网页来写（位置是在背景图上量出来的） */
+#bootSign{position:absolute;left:calc(50% + var(--s)*8);top:calc(50% - var(--s)*159);transform:translate(-50%,-50%);padding-left:.3em;font:700 calc(var(--s)*50)/1 "Kaiti SC","STKaiti","KaiTi","Songti SC","STSong","SimSun",serif;letter-spacing:.3em;white-space:nowrap;color:#f6dfa4;text-shadow:0 calc(var(--s)*2) calc(var(--s)*1) #2b1a0e,0 0 calc(var(--s)*8) rgba(43,26,14,.75);opacity:0;transition:opacity .6s ease .15s}
+#bootFront.ready~#bootSign{opacity:1}
+#bootHud{position:absolute;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),8px) + 4px);display:flex;flex-direction:column;align-items:center;gap:calc(var(--s)*10)}
+/* 纸签：现在在做什么 + 百分之几（字不小于 17px） */
+#bootLabel{display:flex;align-items:baseline;gap:.5em;padding:.2em 1em .25em;border-radius:999px;background:rgba(251,243,228,.93);border:2px solid rgba(107,66,38,.5);box-shadow:0 2px 8px rgba(58,36,20,.28);color:var(--wood2);font-size:max(17px,calc(var(--s)*36));font-weight:700;line-height:1.35;white-space:nowrap}
+#bootPct{min-width:2.7em;text-align:right;font-variant-numeric:tabular-nums}
+/* 竹槽：下面一层是空槽，上面一层是盛满茶的，用遮罩只露出左边到 --x 的部分（两层是同一张图的上下两格） */
+#bootBar{position:relative;width:calc(var(--s)*680);height:calc(var(--s)*680*155/1120);--x:4.37%;filter:drop-shadow(0 calc(var(--s)*6) calc(var(--s)*5) rgba(58,36,20,.35))}
+#bootBar i{position:absolute;inset:0;background:url(/src/assets/loading/bar.webp) 0 0/100% 200% no-repeat}
+#bootBar .empty{background-position:0 100%}
+#bootBar .tea{-webkit-mask-image:linear-gradient(90deg,#000 calc(var(--x) - 1.4%),transparent var(--x));mask-image:linear-gradient(90deg,#000 calc(var(--x) - 1.4%),transparent var(--x))}
+/* 网慢或出错时的提示 */
+#bootMsg{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:max-content;max-width:min(88%,440px);padding:16px 22px 18px;border-radius:20px;background:var(--paper);border:3px solid var(--paper2);box-shadow:0 14px 40px rgba(0,0,0,.35);text-align:center;font-size:18px;line-height:1.5;color:var(--ink)}
+#bootMsg[hidden]{display:none}
+#bootMsg p{margin:0 0 12px;white-space:pre-line}
+#bootMsg .big{width:auto;min-width:200px;margin:0 auto;padding:0 28px}
 
 /* ---------- 引导页通用样式 ---------- */
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px);background:rgba(43,26,14,.78);z-index:30}
@@ -60,7 +90,6 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 /* 不是微信时（其他 App、Chrome 等），「···」的位置各不相同，不画箭头 */
 #ovWx.generic{align-items:center;padding-top:calc(env(safe-area-inset-top) + 14px)}
 #ovWx.generic .wxArrow{display:none}
-#boot .big{width:auto;min-width:200px;margin:16px auto 0;padding:0 28px}
 
 /* ---------- 竖着拿：请把手机横过来 ---------- */
 #ovRotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(180deg,#f6dfb3,#e9b97a);z-index:20;text-align:center;color:var(--wood2)}
@@ -79,27 +108,229 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 <body>
 <div id="game"></div>
 <div id="safe-probe"></div>
-<div id="boot">正在摆茶具……</div>
+<!-- 加载画面：游戏的第一个画面画出来以后淡出、拿掉 -->
+<div id="boot" role="progressbar" aria-label="正在打开午后茶馆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="bootArt" id="bootTiny"></div>
+  <img class="bootArt" id="bootFront" src="/src/assets/loading/front.webp" alt="" draggable="false" decoding="async" onload="this.classList.add('ready')">
+  <div id="bootSign" aria-hidden="true">清风茶馆</div>
+  <div id="bootHud">
+    <div id="bootLabel"><span id="bootStage">正在开门……</span><span id="bootPct">0%</span></div>
+    <div id="bootBar"><i class="empty"></i><i class="tea"></i></div>
+  </div>
+  <div id="bootMsg" role="alert" hidden><p id="bootMsgText"></p><button class="big" type="button" id="bootReload">重新打开</button></div>
+</div>
 <script>
-/* 启动保护（不依赖游戏代码）：网太慢时 15 秒后给一个「重新打开」按钮；
-   入口脚本下载失败时马上提示。第一个画面画出来以后，游戏会把这些都拿掉。 */
+/* 加载画面的小程序（不依赖游戏代码，所以游戏代码还没下载下来时它已经在动）。只用老写法（ES5），旧手机也能跑。
+   游戏代码通过 window.__teahouseBoot 告诉它进度：
+     set(0～1 的进度, 可选的一句话)   进度只往前走；画面上的数字会平滑地追上去
+     fail(一句话, 可选的再试做法)     出错：显示这句话和一个按钮。
+                                      给了再试做法：按钮是「再试一次」，点了回到加载状态、不刷新页面再来一遍；网络恢复时也会自动再试一次
+                                      没给：按钮是「重新打开」，点了整页刷新（手机没连上网时不刷新，只提醒先连网）
+     alive()                          游戏代码还在管事，只是进度没动（重新下载一个文件时数据在来；或者下载器发现没下成、正要重新连接）：
+                                      不算卡住，看门狗重新计时
+     finish()                         第一个画面画好了：走到 100%，淡出，拿掉这一层
+     manifest                         第一次要下载哪些文件；构建时由 tools/generate-sw.mjs 填进来，开发时是 null
+   看门狗：15 秒没有动静（进度没往前走，也没人说数据还在来），提示「网络有点慢」；
+   45 秒没有动静（或者页面上出过错、又 15 秒没有动静），提示「好像卡住了」。
+   下载器在一次次重新连接的时候会调 alive()，所以那段时间最多说「网络有点慢」；试满了由它自己报失败（按钮是「再试一次」，不刷新页面）。
+   「好像卡住了」留给没人管事的时候：游戏代码一直没跑起来，或者文件下完以后一直没有画出第一个画面。
+   切到别的 App 或锁屏的那段时间不算在内。入口脚本下载失败时马上提示。 */
 (function () {
-  function show(msg) {
-    var boot = document.getElementById('boot');
-    if (!boot) return;
-    boot.innerHTML = '<div><p>' + msg + '</p><button class="big" type="button">重新打开</button></div>';
-    boot.querySelector('button').onclick = function () { location.reload(); };
+  var X0 = 0.0437, X1 = 0.9563; /* 茶面左右两头在进度条图片里的位置（tools/make_loading_art.py 量出来的） */
+  var STAGES = [[0.85, '就快好了……'], [0.55, '正在摆茶具……'], [0.25, '正在烧水……'], [0, '正在开门……']];
+  var SLOW_MS = 15000;  /* 这么久没有动静：提示「网络有点慢」 */
+  var STUCK_MS = 45000; /* 这么久没有动静：提示「好像卡住了」 */
+  var SLOW_TEXT = '网络有点慢，还在加载……\n也可以点下面的按钮重新打开';
+  var STUCK_TEXT = '好像卡住了\n请点下面的按钮重新打开';
+  var OFFLINE_TEXT = '手机好像还没连上网\n连上以后再点一次';
+  var RELOAD = '重新打开', RETRY = '再试一次'; /* 按钮上的字 */
+  var boot = document.getElementById('boot');
+  var stage = document.getElementById('bootStage');
+  var pct = document.getElementById('bootPct');
+  var bar = document.getElementById('bootBar');
+  var label = document.getElementById('bootLabel');
+  var msg = document.getElementById('bootMsg');
+  var msgText = document.getElementById('bootMsgText');
+  var btn = document.getElementById('bootReload');
+  var state = 'loading'; /* loading → finishing → gone；出错是 failed，「再试一次」从 failed 回到 loading */
+  var target = 0.03, shown = 0, note = '', lastMove = Date.now(), raf = 0;
+  var watch = 0;         /* 看门狗的计时器 */
+  var level = 0;         /* 看门狗现在挂着哪一句：0 没有，1 网络有点慢，2 好像卡住了 */
+  var sawError = false;  /* 加载期间页面上出过没人接住的错误 */
+  var away = document.visibilityState === 'hidden'; /* 页面在后台（切到别的 App、锁屏） */
+  var failText = '';     /* 失败时显示的那句话 */
+  var retry = null;      /* 失败时游戏代码给的再试做法；没给就是 null */
+  var autoUsed = false;  /* 网络恢复时已经自动再试过一次（进度往前走了、或者有人点了「再试一次」，才重新算） */
+
+  function paint() {
+    var n = Math.floor(shown * 100 + 0.001);
+    pct.textContent = n + '%';
+    boot.setAttribute('aria-valuenow', String(n));
+    bar.style.setProperty('--x', ((X0 + (X1 - X0) * shown) * 100).toFixed(2) + '%');
+    var text = note;
+    for (var i = 0; !text && i < STAGES.length; i++) if (shown >= STAGES[i][0]) text = STAGES[i][1];
+    if (stage.textContent !== text) stage.textContent = text;
   }
-  window.__teahouseBootTimer = setTimeout(function () {
-    show('网络有点慢，还在加载……<br>也可以点下面的按钮重新打开');
-  }, 15000);
+  function step() {
+    raf = 0;
+    if (state === 'gone') return;
+    var gap = target - shown;
+    if (gap > 0.0005) {
+      shown = Math.min(target, shown + Math.max(gap * 0.12, 0.003));
+      paint();
+      raf = requestAnimationFrame(step);
+    } else {
+      /* 只差一丁点时直接对齐：不然数字会一直比实际少 1（比如 40% 写成 39%） */
+      if (gap > 0) { shown = target; paint(); }
+      if (state === 'finishing') setTimeout(leave, 150);
+    }
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(step); }
+  function leave() {
+    if (state === 'gone') return;
+    state = 'gone';
+    stopWatch();
+    shown = 1;
+    paint();
+    boot.className = 'out';
+    setTimeout(function () { if (boot.parentNode) boot.parentNode.removeChild(boot); }, 650);
+  }
+  function showMsg(text, buttonText) { msgText.textContent = text; btn.textContent = buttonText; msg.hidden = false; }
+  function hideMsg() { msg.hidden = true; level = 0; }
+
+  /* 看门狗：每秒看一眼有没有动静（lastMove 是上一次进度往前走、或者 alive() 被调用的时刻）。
+     提示只在升一级时换字，所以不会把「手机好像还没连上网」马上盖回去 */
+  function check() {
+    if (state !== 'loading') return;
+    var now = Date.now();
+    var hidden = document.visibilityState === 'hidden';
+    if (hidden || away) {
+      /* 页面在后台；或者刚回到前台、visibilitychange 还没轮到（计时器先响了）：这段时间不算在等 */
+      away = hidden;
+      lastMove = now;
+      if (level) hideMsg();
+      return;
+    }
+    var idle = now - lastMove;
+    var want = idle >= STUCK_MS || (sawError && idle >= SLOW_MS) ? 2 : idle >= SLOW_MS ? 1 : 0;
+    if (want > level) {
+      level = want;
+      showMsg(want === 2 ? STUCK_TEXT : SLOW_TEXT, RELOAD);
+    }
+  }
+  function stopWatch() { if (watch) { clearInterval(watch); watch = 0; } }
+  function startWatch() {
+    stopWatch();
+    lastMove = Date.now();
+    level = 0;
+    sawError = false;
+    watch = setInterval(check, 1000);
+  }
+
+  function failed(text, retryFn) {
+    state = 'failed';
+    stopWatch();
+    level = 0;
+    failText = text;
+    retry = typeof retryFn === 'function' ? retryFn : null;
+    /* 下面那张纸签上可能还写着「正在重新连接……」，和这里的提示对不上，收起来 */
+    label.style.visibility = 'hidden';
+    showMsg(text, retry ? RETRY : RELOAD);
+  }
+  /* 原地再试：提示收起、纸签回来、回到加载状态、看门狗重新计时，然后把活交还给游戏代码 */
+  function tryAgain() {
+    var fn = retry;
+    retry = null;
+    state = 'loading';
+    note = '';
+    label.style.visibility = '';
+    hideMsg();
+    startWatch();
+    paint();
+    try { fn(); } catch (e) {
+      /* 再试的做法自己出了错：没法原地再试了，按钮换回「重新打开」 */
+      if (state === 'loading' || state === 'failed') failed(failText, null);
+    }
+  }
+
+  btn.onclick = function () {
+    if (state === 'failed' && retry) { autoUsed = false; tryAgain(); return; }
+    if (state !== 'failed' && state !== 'loading') return;
+    /* 「重新打开」是整页刷新。手机没连上网时刷新，页面会变成浏览器的报错页（从桌面图标打开时连地址栏都没有），所以先不刷新 */
+    if (navigator.onLine === false) { showMsg(OFFLINE_TEXT, RELOAD); return; }
+    location.reload();
+  };
+
+  var api = {
+    manifest: /*__FIRST_PLAY__*/null,
+    set: function (fraction, text) {
+      if (state !== 'loading') return;
+      note = text || '';
+      var f = Math.max(0, Math.min(1, Number(fraction) || 0));
+      if (f > target + 0.0001) {
+        target = f;
+        lastMove = Date.now();
+        sawError = false;
+        autoUsed = false;
+        hideMsg();
+      }
+      paint();
+      kick();
+    },
+    alive: function () {
+      /* 数据还在来，只是进度没动：重新下载一个文件时，没追上以前下到的地方之前进度条不会走。
+         这不算卡住：看门狗重新计时，它的提示收起来。进度和纸签不归这里管 */
+      if (state !== 'loading') return;
+      lastMove = Date.now();
+      sawError = false;
+      if (level) hideMsg();
+    },
+    fail: function (text, retryFn) {
+      if (state !== 'loading') return;
+      failed(text, retryFn);
+    },
+    finish: function () {
+      if (state === 'finishing' || state === 'gone') return;
+      state = 'finishing';
+      stopWatch();
+      retry = null;
+      note = '';
+      target = 1;
+      hideMsg();
+      kick();
+      setTimeout(leave, 2500); /* 保险：万一页面在后台、动画不走，也一定会拿掉 */
+    }
+  };
+  window.__teahouseBoot = api;
+
   window.addEventListener('error', function (e) {
-    var t = e.target;
+    var t = e && e.target;
     if (t && t.tagName === 'SCRIPT') {
-      clearTimeout(window.__teahouseBootTimer);
-      show('没加载出来，请检查一下网络');
+      /* 入口脚本没下载下来：马上提示 */
+      api.fail('没加载出来，请检查一下网络');
+    } else if (state === 'loading' && !(t && t.tagName)) {
+      /* 别的没人接住的错误（图片这类页面元素下载失败不算）：先记一笔，不马上判失败，免得不相干的报错打断加载 */
+      sawError = true;
     }
   }, true);
+  window.addEventListener('unhandledrejection', function () {
+    if (state === 'loading') sawError = true;
+  });
+  window.addEventListener('online', function () {
+    /* 网络恢复了：自动再试一次。自动试过还是不行，就等人来点，免得网络时好时坏时没完没了地试 */
+    if (state === 'failed' && retry && !autoUsed) { autoUsed = true; tryAgain(); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    away = document.visibilityState === 'hidden';
+    if (away) return;
+    /* 回到前台：在后台时计时器是冻住的，一回来就都到点了，这段时间不算在等 */
+    lastMove = Date.now();
+    if (state === 'loading' && level) hideMsg();
+  });
+
+  paint();
+  kick();
+  startWatch();
 })();
 </script>
 

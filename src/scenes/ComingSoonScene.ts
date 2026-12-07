@@ -1,29 +1,47 @@
-// 里程碑 ② 的占位画面：午后的茶馆柜台、一只冒热气的盖碗、标题
-// 主要用来确认：横屏铺满、避开灵动岛和底部横条、动画流畅、字够大
+// 里程碑 ②③ 的占位画面：茶馆的门脸（和加载画面是同一张图）、招牌上的店名、一句话
+// 加载画面淡出以后看到的就是这里，所以背景和招牌的位置要和 index.html 里的加载画面对齐。
+// ④ 起这里换成正式的标题画面（「开始」按钮等）。
 import Phaser from 'phaser';
+import frontUrl from '../assets/loading/front.webp';
 import { isDebug } from '../env';
-import { markBooted } from '../ui/boot';
+import { bootArt, downloadTally, markBooted } from '../ui/boot';
 import { fontPx, safeAreaInGame } from '../ui/layout';
 
 const FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+// 招牌用楷体（手机上没有就退到宋体）；和 index.html 里 #bootSign 的写法一致
+const SIGN_FONT = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", "SimSun", serif';
+// 招牌正中在背景图里的位置（背景图 2408×860，量出来的）：比画面正中偏右 8、离上边 271
+const SIGN_DX = 8;
+const SIGN_Y = 271;
+const SIGN_SIZE = 50;
+const SIGN_SPACING = 15;
 
 const C = {
-  lightTop: 0xf8e3b8,
-  lightBottom: 0xe7b277,
-  wall: 0xd9a066,
-  wood: 0x7a4a2a,
-  woodDark: 0x4a2e1c,
-  woodEdge: 0xa86f42,
+  skyTop: 0xf4e6c6,
+  skyBottom: 0xdcb68c,
   paper: 0xfbf3e4,
-  jade: 0x2f7f6f,
+  wood: 0x6b4226,
   ink: '#4a2e1c',
-  inkSoft: '#6b4226',
-  paperText: '#fbf3e4',
+  sign: '#f6dfa4',
+  signShadow: '#2b1a0e',
 };
 
 export class ComingSoonScene extends Phaser.Scene {
   constructor() {
     super('ComingSoon');
+  }
+
+  preload(): void {
+    // 背景和加载画面是同一张图。加载画面的 <img> 已经下载好了，就直接拿它当贴图，不再下载一遍；
+    // 它还没好（网很慢）或者下载失败了，才由游戏自己去下载。
+    // 加载画面淡出后 #boot 会从页面上拿掉，但这个 <img> 被贴图引用着，不受影响。
+    // 注意（别的图不要照抄这个办法）：Phaser 3.90 判断「贴图是不是 2 的幂」用的是这个 <img> 在页面上显示出来的宽高，
+    // 不是原图的宽高。显示尺寸万一两边刚好都是 2 的幂（比如 512×256），贴图会被设成重复平铺，画出来是全黑。
+    // 这张图的长宽比是 2.8:1，显示尺寸不可能两边同时是 2 的幂，所以没事。别的图要用同样的办法，
+    // 先另外 new Image() 一份不放进页面的，再交给 Phaser。
+    const img = bootArt();
+    if (img) this.textures.addImage('front', img);
+    else this.load.image('front', frontUrl);
   }
 
   create(): void {
@@ -46,153 +64,85 @@ export class ComingSoonScene extends Phaser.Scene {
     const canvas = this.game.canvas;
     const safe = safeAreaInGame(canvas);
     const cx = w / 2;
-    const counterTop = h * 0.7;
 
-    // 背景：午后暖光，从上到下由浅到深
-    const bg = this.add.graphics();
-    // 先给纯色：极少数情况下退回 Canvas 绘制时不支持渐变，就用这个颜色（Astra 审查第 8 条）
-    bg.fillStyle(C.wall, 1);
-    bg.fillGradientStyle(C.lightTop, C.lightTop, C.lightBottom, C.lightBottom, 1);
-    bg.fillRect(0, 0, w, counterTop);
-
-    // 左上方窗户斜照进来的光
-    const beams = this.add.graphics();
-    beams.fillStyle(0xffffff, 0.12);
-    for (let i = 0; i < 3; i++) {
-      const x0 = w * (0.05 + i * 0.12);
-      beams.fillPoints(
-        [
-          new Phaser.Geom.Point(x0, 0),
-          new Phaser.Geom.Point(x0 + w * 0.07, 0),
-          new Phaser.Geom.Point(x0 + w * 0.32, counterTop),
-          new Phaser.Geom.Point(x0 + w * 0.2, counterTop),
-        ],
-        true,
-      );
+    if (this.textures.exists('front')) {
+      // 背景图和画面一样高（860），左右居中，两边多出来的部分裁掉
+      this.add.image(cx, h / 2, 'front');
+      this.add
+        .text(cx + SIGN_DX + SIGN_SPACING / 2, SIGN_Y, '清风茶馆', {
+          fontFamily: SIGN_FONT,
+          fontSize: `${SIGN_SIZE}px`,
+          fontStyle: 'bold',
+          color: C.sign,
+        })
+        .setOrigin(0.5)
+        .setLetterSpacing(SIGN_SPACING)
+        .setShadow(0, 2, C.signShadow, 8, false, true);
+    } else {
+      // 背景图没拿到（极少见）：退回一片午后的暖色，不让画面空着
+      const bg = this.add.graphics();
+      bg.fillStyle(C.skyBottom, 1);
+      bg.fillGradientStyle(C.skyTop, C.skyTop, C.skyBottom, C.skyBottom, 1);
+      bg.fillRect(0, 0, w, h);
     }
 
-    // 柜台
-    const counter = this.add.graphics();
-    counter.fillStyle(C.woodEdge, 1);
-    counter.fillRect(0, counterTop - 14, w, 22);
-    counter.fillStyle(C.wood, 1);
-    counter.fillGradientStyle(C.wood, C.wood, C.woodDark, C.woodDark, 1);
-    counter.fillRect(0, counterTop + 8, w, h - counterTop - 8);
-    counter.lineStyle(3, C.woodDark, 0.35);
-    for (let x = 60; x < w; x += 220) counter.lineBetween(x, counterTop + 30, x + 120, counterTop + 30);
-
-    this.drawGaiwan(cx, counterTop - 4);
-
-    // 标题和一句话
-    this.add
-      .text(cx, h * 0.2, '午后茶馆', {
-        fontFamily: FONT,
-        fontSize: '128px',
-        fontStyle: 'bold',
-        color: C.ink,
-        stroke: '#fbf3e4',
-        strokeThickness: 12,
-      })
-      .setOrigin(0.5)
-      .setLetterSpacing(18);
-
-    this.add
-      .text(cx, h * 0.36, '小满正在收拾外婆的老茶馆，过些日子就开张', {
-        fontFamily: FONT,
-        fontSize: `${fontPx(19, canvas)}px`,
-        color: C.inkSoft,
-      })
-      .setOrigin(0.5);
-
     // 版本号放在左下角，避开灵动岛和底部横条
-    this.add
-      .text(safe.left, h - safe.bottom, '准备中 · v0.1.1', {
+    const version = this.add
+      .text(safe.left, h - safe.bottom, '准备中 · v0.1.2', {
         fontFamily: FONT,
         fontSize: `${fontPx(16, canvas)}px`,
-        color: C.paperText,
+        color: C.ink,
       })
-      .setOrigin(0, 1)
-      .setAlpha(0.85);
+      .setOrigin(0, 1);
+
+    // 一张纸签：游戏名和一句话，放在门前的石板路上（版本号的上面，窄屏也不会叠在一起）
+    const words = this.add
+      .text(cx, 0, '《午后茶馆》小满正在收拾外婆的老茶馆，过些日子就开张', {
+        fontFamily: FONT,
+        fontSize: `${fontPx(18, canvas)}px`,
+        fontStyle: 'bold',
+        color: C.ink,
+      })
+      .setOrigin(0.5);
+    const padX = 36;
+    const padY = 14;
+    // 屏幕很窄时字会比画面宽：整体缩小一点，保证两边不出界
+    const maxW = w - safe.left - safe.right - padX * 2;
+    if (words.width > maxW) words.setScale(maxW / words.width);
+    const labelW = words.displayWidth + padX * 2;
+    const labelH = words.displayHeight + padY * 2;
+    const labelY = h - safe.bottom - version.height - 12 - labelH / 2;
+    words.setY(labelY);
+    const label = this.add.graphics();
+    label.fillStyle(0x3a2414, 0.22);
+    label.fillRoundedRect(cx - labelW / 2 + 2, labelY - labelH / 2 + 5, labelW, labelH, labelH / 2);
+    label.fillStyle(C.paper, 0.93);
+    label.fillRoundedRect(cx - labelW / 2, labelY - labelH / 2, labelW, labelH, labelH / 2);
+    label.lineStyle(4, C.wood, 0.5);
+    label.strokeRoundedRect(cx - labelW / 2, labelY - labelH / 2, labelW, labelH, labelH / 2);
+    words.setDepth(1);
 
     if (isDebug) this.drawDebug(safe);
   }
 
-  /** 画一只盖碗，加上慢慢升起的热气 */
-  private drawGaiwan(x: number, baseY: number): void {
-    const g = this.add.graphics();
-    const outline = C.woodDark;
-
-    // 投在柜台上的影子
-    g.fillStyle(0x2b1a0e, 0.25);
-    g.fillEllipse(x + 14, baseY + 6, 260, 34);
-
-    // 茶托
-    g.fillStyle(C.paper, 1);
-    g.lineStyle(5, outline, 1);
-    g.fillEllipse(x, baseY - 8, 250, 46);
-    g.strokeEllipse(x, baseY - 8, 250, 46);
-
-    // 碗身
-    g.fillStyle(C.paper, 1);
-    g.beginPath();
-    g.moveTo(x - 92, baseY - 112);
-    g.lineTo(x + 92, baseY - 112);
-    g.lineTo(x + 58, baseY - 20);
-    g.lineTo(x - 58, baseY - 20);
-    g.closePath();
-    g.fillPath();
-    g.strokePath();
-
-    // 碗上的青绿色花边
-    g.lineStyle(10, C.jade, 1);
-    g.lineBetween(x - 82, baseY - 88, x + 82, baseY - 88);
-
-    // 碗盖
-    g.lineStyle(5, outline, 1);
-    g.fillStyle(C.paper, 1);
-    g.fillEllipse(x, baseY - 116, 200, 30);
-    g.strokeEllipse(x, baseY - 116, 200, 30);
-    g.beginPath();
-    g.arc(x, baseY - 120, 78, Math.PI, 0, false);
-    g.closePath();
-    g.fillPath();
-    g.strokePath();
-    g.fillCircle(x, baseY - 206, 16);
-    g.strokeCircle(x, baseY - 206, 16);
-
-    // 热气：几缕白烟轮流往上飘、慢慢散开
-    for (let i = 0; i < 4; i++) {
-      const puff = this.add.ellipse(x, baseY - 230, 46, 70, 0xffffff, 0);
-      this.tweens.addCounter({
-        from: 0,
-        to: 1,
-        duration: 2800,
-        delay: i * 700,
-        repeat: -1,
-        onUpdate: (tw) => {
-          const p = tw.getValue() ?? 0;
-          puff.setPosition(x + Math.sin(p * Math.PI * 2 + i) * 18, baseY - 220 - p * 170);
-          puff.setScale(0.6 + p * 0.9);
-          puff.setFillStyle(0xffffff, Math.sin(p * Math.PI) * 0.55);
-        },
-      });
-    }
-  }
-
-  /** 调试：画出安全区域，看按钮会不会被灵动岛或底部横条挡住 */
+  /** 调试：画出安全区域，看按钮会不会被灵动岛或底部横条挡住；再写一行两个大文件各下载了几次 */
   private drawDebug(safe: { top: number; right: number; bottom: number; left: number }): void {
     const w = this.scale.width;
     const h = this.scale.height;
     const g = this.add.graphics();
     g.lineStyle(4, 0xff3355, 0.9);
     g.strokeRect(safe.left, safe.top, w - safe.left - safe.right, h - safe.top - safe.bottom);
-    this.add
-      .text(w - safe.right, safe.top, `${w}×${h}  安全区 左${Math.round(safe.left)} 右${Math.round(safe.right)} 下${Math.round(safe.bottom)}`, {
-        fontFamily: FONT,
-        fontSize: '28px',
-        color: '#ff3355',
-        backgroundColor: '#ffffffcc',
-      })
+    const style = {
+      fontFamily: FONT,
+      fontSize: '28px',
+      color: '#ff3355',
+      backgroundColor: '#ffffffcc',
+    };
+    const size = this.add
+      .text(w - safe.right, safe.top, `${w}×${h}  安全区 左${Math.round(safe.left)} 右${Math.round(safe.right)} 下${Math.round(safe.bottom)}`, style)
       .setOrigin(1, 0);
+    // 游戏引擎和背景图各下载了几次、每次多大（在真手机上确认没有重复下载用）；浏览器读不到就不写这一行
+    const tally = downloadTally();
+    if (tally) this.add.text(w - safe.right, safe.top + size.height, tally, style).setOrigin(1, 0);
   }
 }

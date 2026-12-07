@@ -1,21 +1,132 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+import { parseArgs } from 'node:util';
 
 const KB = 1000;
 const MB = 1000 * KB;
 const TOTAL_LIMIT = 15 * MB;
-const PRECACHE_LIMIT = 3 * MB;
+const FIRST_PLAY_LIMIT = 3 * MB;
+const PAGE_JS_LIMIT = 100 * KB;
+const SITE_URL = new URL('https://fumi-39.github.io/afternoon-teahouse/');
+const LATER_PREFIX = 'assets/later/';
 // 样张页（samples/）只是给 Fumi 挑风格、听音乐用的，不是游戏的一部分，也不进离线缓存，
 // 所以单独统计，不算进游戏的 15MB（小克 2026-12-07 加）
 const SAMPLES_PREFIX = 'samples/';
-const SAMPLES_WARN = 30 * 1024 * 1024;
-const dist = join(import.meta.dirname, '..', 'dist');
+const SAMPLES_WARN = 30 * MB;
+const { values } = parseArgs({ options: { root: { type: 'string' } } });
+const dist = resolve(values.root ?? join(import.meta.dirname, '..'), 'dist');
 
-function checkSize() {
+function pageReferences(html, path) {
+  // 与生成脚本一样，按完整路径匹配，允许站点目录前缀以及查询串。
+  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[/\\s"'\`=(,])${escaped}(?=$|[\\s"'\`?#),<>])`).test(html);
+}
+
+async function checkPageScripts(html, sizes) {
+  // 收集页面直接加载的脚本和预加载链接，清单里的 JS 由加载器另行下载。
+  const tags = /<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script\s*>|<link\b([^>]*)>/gi;
+  const sources = [];
+  for (const [, script, body, link] of html.matchAll(tags)) {
+    if (script === undefined && link === undefined) continue;
+    const attributes = new Map();
+    const pattern = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
+    for (const [, name, double, single, unquoted] of (script ?? link).matchAll(pattern)) {
+      attributes.set(name.toLowerCase(), double ?? single ?? unquoted ?? '');
+    }
+    if (link !== undefined) {
+      const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
+      if (rel.includes('modulepreload') || rel.includes('preload')) sources.push(attributes.get('href'));
+      continue;
+    }
+    const type = (attributes.get('type') ?? '').toLowerCase().trim();
+    if (type && type !== 'module' && !/^(text|application)\/(java|ecma)script$/.test(type)) continue;
+    if (attributes.has('src')) {
+      sources.push(attributes.get('src'));
+    } else if (type === 'module') {
+      // 只有内联模块才需要 Vite 解析器。顶层静态导入与转发导出会立刻下载，动态导入按需下载。
+      const { parseSync } = await import('vite');
+      const { program } = parseSync('inline.mjs', body);
+      for (const statement of program.body) {
+        if (statement.source) sources.push(statement.source.value);
+      }
+    }
+  }
+  const scripts = new Set();
+  for (const source of sources) {
+    if (!source) continue;
+    const url = new URL(source, SITE_URL);
+    if (url.origin !== SITE_URL.origin || !url.pathname.endsWith('.js')) continue;
+    const path = url.pathname.startsWith(SITE_URL.pathname)
+      ? url.pathname.slice(SITE_URL.pathname.length) : url.pathname.slice(1);
+    if (sizes.has(path)) scripts.add(path);
+  }
+  let bytes = 0;
+  for (const path of scripts) bytes += sizes.get(path);
+  if (bytes > PAGE_JS_LIMIT) {
+    throw new Error(`dist/index.html 直接引用的 JS 共 ${bytes} B，超过 ${PAGE_JS_LIMIT / KB} KB：${[...scripts].join('、')}`);
+  }
+}
+
+async function checkFirstPlayManifest(files, precache) {
+  const html = readFileSync(join(dist, 'index.html'), 'utf8');
+  if (html.includes('/*__FIRST_PLAY__*/null')) {
+    throw new Error('dist/index.html 仍有未替换的首次加载清单占位符');
+  }
+
+  // 占位符可以放在任一内联脚本里。把 JSON 字符串整体匹配，避免文件名内的括号截断清单。
+  const pattern = /\{\s*"files"\s*:\s*\[(?:"(?:[^"\\]|\\.)*"|[^"{}])*\]\s*\}/g;
+  const manifests = [];
+  for (const [, script] of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    manifests.push(...script.matchAll(pattern));
+  }
+  if (manifests.length !== 1) {
+    throw new Error(`dist/index.html 应包含一份首次加载清单，实际找到 ${manifests.length} 份`);
+  }
+
+  const { files: entries } = JSON.parse(manifests[0][0]);
+  const sizes = new Map(files.map(({ name, bytes }) => [name, bytes]));
+  const firstPlay = new Set();
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string') {
+      throw new Error(`首次加载清单中的文件条目格式错误：${JSON.stringify(entry)}`);
+    }
+    const [name, bytes] = entry;
+    if (firstPlay.has(name)) throw new Error(`首次加载清单中的文件重复：${name}`);
+    firstPlay.add(name);
+    if (name.startsWith(SAMPLES_PREFIX) || name.startsWith(LATER_PREFIX)) {
+      throw new Error(`首次加载清单不应包含 ${name}`);
+    }
+    const actualBytes = sizes.get(name);
+    if (actualBytes === undefined) throw new Error(`首次加载清单中的文件不存在：${name}`);
+    if (bytes !== actualBytes) {
+      throw new Error(`首次加载清单字节数不符：${name}，清单 ${bytes} B，实际 ${actualBytes} B`);
+    }
+    if (!precache.has(name)) throw new Error(`首次加载清单中的文件未列入预缓存：${name}`);
+  }
+  const page = html.replaceAll(manifests[0][0], 'null');
+  for (const name of sizes.keys()) {
+    if (name.startsWith('assets/') && !name.startsWith(LATER_PREFIX) &&
+        !firstPlay.has(name) && !pageReferences(page, name)) {
+      throw new Error(`文件未列入首次加载清单，首页也未引用：${name}`);
+    }
+  }
+  await checkPageScripts(page, sizes);
+}
+
+async function checkSize() {
   const worker = readFileSync(join(dist, 'sw.js'), 'utf8');
   const manifest = worker.match(/^const PRECACHE_FILES = (\[.*\]);\r?$/m);
   if (!manifest) throw new Error('dist/sw.js 缺少预缓存清单');
-  const precache = new Set(JSON.parse(manifest[1]));
+  const precache = new Map();
+  for (const entry of JSON.parse(manifest[1])) {
+    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string' || typeof entry[1] !== 'string') {
+      throw new Error(`预缓存清单中的文件条目格式错误：${JSON.stringify(entry)}`);
+    }
+    const [name, digest] = entry;
+    if (precache.has(name)) throw new Error(`预缓存清单中的文件重复：${name}`);
+    precache.set(name, digest);
+  }
 
   const files = readdirSync(dist, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
@@ -26,24 +137,37 @@ function checkSize() {
     })
     .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name, 'en'));
 
+  await checkFirstPlayManifest(files, precache);
+
   let totalBytes = 0;
-  let precacheBytes = 0;
+  let firstPlayBytes = 0;
   let samplesBytes = 0;
-  console.log('   大小 (KB)  预缓存  文件');
+  console.log('   大小 (KB)  预缓存  第一次能玩  文件');
   for (const { name, bytes } of files) {
+    const digest = precache.get(name);
     const cached = precache.delete(name);
+    // 和 generate-sw.mjs 同一条规则：路径里任何一段以点开头，都算隐藏文件（部署时不会上传）。
+    const hidden = /(^|\/)\./.test(name);
+    if (cached) {
+      if (hidden) throw new Error(`隐藏文件或隐藏文件夹里的文件不应该进预缓存清单：${name}`);
+      const actualDigest = createHash('sha256').update(readFileSync(join(dist, name))).digest('base64');
+      if (digest !== actualDigest) throw new Error(`预缓存 SHA-256 与 dist/ 文件内容不符：${name}`);
+    } else if (name !== 'sw.js' && !name.startsWith(SAMPLES_PREFIX) && !hidden) {
+      throw new Error(`dist/ 文件未列入预缓存清单：${name}`);
+    }
+    const firstPlay = cached && !name.startsWith(LATER_PREFIX);
     if (name.startsWith(SAMPLES_PREFIX)) {
       if (cached) throw new Error(`样张页的文件不应该进预缓存清单：${name}`);
       samplesBytes += bytes;
     } else {
       totalBytes += bytes;
     }
-    if (cached) precacheBytes += bytes;
+    if (firstPlay) firstPlayBytes += bytes;
     const size = (bytes / KB).toFixed(2).padStart(12);
-    console.log(`${size}    ${cached ? '是' : '否'}    ${name}`);
+    console.log(`${size}    ${cached ? '是' : '否'}      ${firstPlay ? '是' : '否'}      ${name}`);
   }
   if (precache.size) {
-    throw new Error(`预缓存清单中的文件在 dist/ 中不存在：${[...precache].join('、')}`);
+    throw new Error(`预缓存清单中的文件在 dist/ 中不存在：${[...precache.keys()].join('、')}`);
   }
 
   console.log(`游戏总计（不含样张页）：${totalBytes} B / ${TOTAL_LIMIT / MB} MB`);
@@ -52,14 +176,14 @@ function checkSize() {
   if (samplesBytes > SAMPLES_WARN) {
     console.warn(`提醒：样张页超过 ${SAMPLES_WARN / MB} MB 了，看看是不是放进了不该放的大文件`);
   }
-  console.log(`预缓存总计：${precacheBytes} B / ${PRECACHE_LIMIT / MB} MB`);
-  if (totalBytes > TOTAL_LIMIT || precacheBytes > PRECACHE_LIMIT) {
+  console.log(`第一次能玩的下载量：${firstPlayBytes} B / ${FIRST_PLAY_LIMIT / MB} MB`);
+  if (totalBytes > TOTAL_LIMIT || firstPlayBytes > FIRST_PLAY_LIMIT) {
     throw new Error('构建产物超过体积上限');
   }
 }
 
 try {
-  checkSize();
+  await checkSize();
 } catch (error) {
   console.error(`体积检查失败：${error.message}`);
   process.exitCode = 1;

@@ -30,6 +30,8 @@
 | Antigravity CLI（`agy`） | 1.5.24 | 2026-12-05 | 让 Gemini 起草台词、扩写设定，以后帮小克「听」音乐 | Google 官方安装脚本（antigravity.google，下载后核对 SHA-512 指纹）；装在 `F:\teahouse-tools\agy\bin`，没有加进 PATH，也没改终端设置；会自己在后台更新 | 约 250MB | 先在 agy 里输入 `/logout` 退出登录，再删掉 `F:\teahouse-tools\agy`、`F:\teahouse-tools\gemini-work` 和 `%USERPROFILE%\.gemini\antigravity-cli` |
 | 民乐和弦乐音色（VCSL、VSCO 2 CE、MDM Dizi） | — | 2026-12-04 | 筝、竹笛、弦乐、竖琴、钢琴、打击乐的录音 | VCSL、VSCO 2 CE：GitHub 官方仓库（CC0，版本号记在 `samples\SOURCES.txt`）；MDM Dizi：Fumi 从 Pianobook 下载 | 约 600MB | 删掉 `F:\teahouse-tools\samples` |
 
+**2026-12-08 补记：音乐定用 Suno 了，REAPER 这一套（REAPER、桥接工具、sfizz、DSK、民乐音色）以后用不上，REAPER 不用买。** 现在留着不碍事；Fumi 想腾地方的话，按上表最后一栏卸载就行（FFmpeg 还要用，别删）。
+
 编曲用的工具和音色都放在 `F:\teahouse-tools\` 里。2026-12-04 从 `%LOCALAPPDATA%` 搬过来，因为 Claude 应用会把写进 AppData 的文件转存到它自己的专用文件夹，REAPER 和 Fumi 都看不到。除了 sfizz 插件，都没有写进系统设置；整个 `F:\teahouse-tools` 删掉就全没了。
 
 ## 只装在项目文件夹里的开发包
@@ -42,3 +44,7 @@
 | vite | 8.4.1 | 开发时的预览服务器和打包工具 | MIT |
 | typescript | 7.0.2 | 检查代码里的错误 | Apache-2.0 |
 | @resvg/resvg-js | 2.6.2 | 把小克用代码画的 A 版图（SVG）转成图片；只在电脑上用，不打包进游戏 | MPL-2.0 |
+
+自动测试（`npm test`）用的是 Node.js 自带的测试功能，没有另外装东西。`tools/serve-dist.mjs` 是小克自己写的测试用小服务器（数一数每个文件被下载了几次），也没有装东西。`tools/verify-live.mjs`（`npm run verify:live`）也是小克自己写的：每次上线以后，把线上的每个文件和离线缓存的清单对一遍，同样没有装东西。
+
+2026-12-08 这一轮（加载画面、离线缓存重做、营业曲 A 单独循环版）**没有装任何新工具**。
