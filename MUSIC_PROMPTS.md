@@ -2,6 +2,7 @@
 
 > 小克写提示词，Fumi 在 Suno 网站上生成。下载的文件放进 `audio_inbox/`，剪辑、做循环、调响度、压缩都由小克来做。
 > 2026-12-04：Fumi 听完 REAPER 版以后，决定先试 Suno。
+> 2026-12-07：Fumi 开了 Pro，生成并下载了四首（营业 A、营业 B、标题、小憩）。小克已经剪好，放在样张页上等 Fumi 听；营业曲 A、B 轮流放。剪在哪里记在 `music_src/suno/edit_plan.json`，经过记在 CHANGELOG。下面第 2 节的两步已经走完。
 
 ---
 

@@ -73,7 +73,41 @@
   }
   audio { width: 100%; margin: 8px 0; }
   .note { font-size: 16px; color: #7a5a40; }
-  footer { margin-top: 40px; font-size: 15px; color: #8a6a50; }
+  /* 音乐播放器：按钮要大（至少 48px 高），手指好点 */
+  .btns { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 8px 0 14px; }
+  .btns button {
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    background: var(--green);
+    border: 0;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btns button.jump { background: #fff; color: var(--green); border: 2px solid var(--green); }
+  .btns button.stop { background: var(--red); text-align: center; grid-column: 1 / -1; }
+  .btns button:active { transform: scale(0.97); }
+  .btns button:disabled { opacity: 0.5; }
+  .now {
+    /* 留够三行的高度（上下各 10px 的内边距另算），文字换行时下面的按钮不会跟着跳 */
+    min-height: calc(5.1em + 20px);
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    background: #f3e6cf;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .now span { display: block; }
+  .now .clock { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .bar { height: 10px; background: #eadbc0; border-radius: 5px; overflow: hidden; margin: 0 0 14px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--red); }
+  @media (min-width: 600px) { .btns { grid-template-columns: 1fr 1fr; } }
+  footer { margin-top: 40px; font-size: 16px; color: #8a6a50; }
   /* 横过来看时，两版样机图左右并排，方便对比 */
   @media (orientation: landscape) and (min-width: 700px) {
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -90,11 +124,79 @@
   <strong>请 Fumi 选三件事（直接在 Claude Code 里回复小克就行）：</strong>
   <ol>
     <li><strong>美术</strong>：<s>A 版、B 版，还是混用？</s> <strong>已选定：全部用 B 版，包括小图标</strong>（12 月 4 日）。按这个方向画的新营业画面就在下面。</li>
-    <li><strong>音乐</strong>：还没定。<strong>Fumi 决定先试 Suno</strong>（12 月 4 日）：先用免费版听，值得的话开一个月 Pro 生成营业曲，再和 REAPER 版放在一起比。</li>
+    <li><strong>音乐</strong>：Fumi 用 Suno 做了四首（12 月 7 日），小克已经剪好，<strong>营业曲 A、B 会轮流放</strong>。<a href="#suno">就在下面，请 Fumi 听一听</a>，觉得可以的话，音乐就定用 Suno。</li>
     <li><strong>店名</strong>：<s>茶馆招牌上写什么？</s> <strong>已选定：清风茶馆</strong>（Fumi 自己起的）。游戏名还是《午后茶馆》。</li>
   </ol>
   <p class="note">小提示：图片点一下可以单独打开、放大看。手机横过来看，两张样机图会并排。</p>
 </div>
+
+<h2 id="suno">最新：Suno 的音乐（营业曲 A、B 轮流放）</h2>
+<p>Fumi 在 Suno 上做的四首曲子，小克剪好了。<strong>营业的时候，A 放完接 B，B 放完再接回 A</strong>，一直这样轮流。标题曲和商店曲各自循环。</p>
+
+<div class="card" id="player">
+  <p class="now"><span id="now" aria-live="polite">还没开始放。点下面任何一个带 ▶ 或 ⏩ 的按钮。</span><span id="clock" class="clock"></span></p>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+
+  <h3 style="margin-top:0">营业曲（A 和 B 轮流）</h3>
+  <div class="btns">
+    <button type="button" data-act="biz" data-key="biz_a">▶ 从 A 开始，轮流放</button>
+    <button type="button" data-act="biz" data-key="biz_b">▶ 从 B 开始，轮流放</button>
+    <button type="button" class="jump" data-act="near" data-key="biz_a">⏩ 只听「A 接到 B」那一下</button>
+    <button type="button" class="jump" data-act="near" data-key="biz_b">⏩ 只听「B 接回 A」那一下</button>
+  </div>
+
+  <h3>标题曲（前奏放一次，后面一直循环）</h3>
+  <div class="btns">
+    <button type="button" data-act="loop" data-key="title">▶ 从头放</button>
+    <button type="button" class="jump" data-act="nearloop" data-key="title">⏩ 只听「循环回去」那一下</button>
+  </div>
+
+  <h3>商店和结算曲（前面放一次，后面一直循环）</h3>
+  <div class="btns">
+    <button type="button" data-act="loop" data-key="rest">▶ 从头放</button>
+    <button type="button" class="jump" data-act="nearloop" data-key="rest">⏩ 只听「循环回去」那一下</button>
+  </div>
+
+  <div class="btns"><button type="button" class="stop" data-act="stop">■ 停</button></div>
+
+  <p class="note">第一次点要等几秒（要下载曲子）。「⏩」的按钮会直接跳到接缝前面十几秒的地方，不用从头等。</p>
+  <p class="note">iPhone 上没声音的话：看看手机侧面的静音开关（或操作按钮）是不是开着静音，关掉再点一次。</p>
+  <p class="note">放的时候，这一页会尽量不让手机自动锁屏。万一锁屏了或者切到别的 App，音乐会停，回来再点一次按钮就行（会从头放）。</p>
+
+  <details>
+    <summary>上面的按钮放不出来？点这里用普通播放器</summary>
+    <p class="note">普通播放器只能一首一首单独听，不会自动轮流，也不会循环。</p>
+    <p>营业曲 A</p><audio controls preload="none" data-key="biz_a" src="music_suno_biz_a.mp3"></audio>
+    <p>营业曲 B</p><audio controls preload="none" data-key="biz_b" src="music_suno_biz_b.mp3"></audio>
+    <p>标题曲</p><audio controls preload="none" data-key="title" src="music_suno_title.mp3"></audio>
+    <p>商店和结算曲</p><audio controls preload="none" data-key="rest" src="music_suno_rest.mp3"></audio>
+  </details>
+</div>
+
+<div class="card">
+  <strong>请 Fumi 听这几处：</strong>
+  <ol>
+    <li><strong>A 接到 B、B 接回 A 的那两下</strong>：顺不顺？像不像一首歌唱完了、下一首接上来？两首之间留了一口气（一两秒的安静），觉得太长或太短都可以调。</li>
+    <li><strong>A 和 B 的音量</strong>：B 比较热闹，小克把它调低了一点点。听着是不是差不多大声？</li>
+    <li><strong>标题曲、商店曲循环回去的那一下</strong>：听不听得出「卡了一下」？</li>
+    <li>四首曲子的<strong>长短和气氛</strong>合不合适。</li>
+  </ol>
+  <p class="note">哪里不满意直接告诉小克，比如「B 太长了」「A 接 B 那里想留一口气」，都可以再调。</p>
+</div>
+
+<details>
+  <summary>小克是怎么剪的</summary>
+  <ul>
+    <li><strong>营业曲 A</strong>：用开头到 1 分 40 秒。那里正好一个大乐句唱完，音乐自己静了下来，是最自然的收尾。</li>
+    <li><strong>营业曲 B</strong>：用开头到 2 分 02 秒。前面是热闹的高潮，后面转成轻一点的一段，最后停在一个长音上，慢慢淡出。试了四个收尾的地方，只有这里听起来像「一首歌唱完了」。</li>
+    <li><strong>换歌留一口气</strong>：上一首的余音散了，下一首才进来。小克一开始让两首歌「踩着拍子」紧挨着接，请 Gemini 蒙着答案听了一遍，它说太挤；留一口气的接法，它打了满分。</li>
+    <li><strong>标题曲</strong>：前 1 分 17 秒放一次，之后从主题再次进来的地方一直循环（一圈 51 秒）。小克原来选的循环点，Gemini 一听就听出来被剪过，所以换成了它听不出来的这一个。</li>
+    <li><strong>商店和结算曲</strong>：前 1 分 06 秒放一次，之后循环（一圈 85 秒）。</li>
+    <li><strong>音量</strong>：四首调成差不多一样大声（B 稍微低一点点），只做了整体的大小调整，没有动曲子本身。</li>
+    <li><strong>原曲里的两处小毛病没有用到</strong>：营业曲 B 在 2 分 18 秒有一处突兀的转折，标题曲在 2 分 30 秒有一处音量突然掉下去，都在剪掉的后半段里。</li>
+  </ul>
+  <p class="note">分工：Gemini 负责「听」（小克听不见声音），先听了四首原曲，又蒙着答案听了两轮剪好的片段；两位分析员和一位复核员用程序量了每首歌的速度、小节线和段落；三位复查员检查了接缝、音量和这一页的播放按钮；剪在哪里、怎么接，是小克对照这些结果定的。最后好不好听，Fumi 说了算。</p>
+</details>
 
 <h2>最新：全部用 B 版的营业画面</h2>
 <figure>
@@ -259,7 +361,8 @@
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0">Suno（Fumi 决定先试试）</h3>
+  <h3 style="margin-top:0">Suno 的条款（之前查的）</h3>
+  <p><strong>12 月 5 日 Fumi 开通了 Pro</strong>，四首曲子都是 Pro 期间生成、下载的，可以用在游戏里。<a href="#suno">剪好的版本在页面上面</a>。</p>
   <p>小克读了 Suno 的条款和价格页（2026 年 12 月），要点是：</p>
   <ul>
     <li><strong>免费版不能用</strong>：免费版生成的歌只能个人、非商业用途，也不能下载。我们的游戏公开放在网上，不符合。</li>
@@ -286,9 +389,387 @@
 <footer>
   <p>分工：B 版的图（试画 1 张、样张 27 张）是 Astra（GPT-6.2 Astra，通过 Codex）画的；A 版的图、B 版的挑选和处理、样机图、作曲都是小克做的。</p>
   <p>音乐用到的音色：新版是 VCSL、VSCO 2 CE（都是 CC0，Versilian Studios）和 Pianobook 的 MDM Dizi 竹笛（Mića de Mijatović y Senić）；旧版是 FluidR3Mono（MIT 许可）。来源和许可都记在 CREDITS.md。</p>
+  <p>Suno 的四首曲子：Fumi 用小克写的提示词在 Suno（Pro 套餐）上生成、挑选、下载；Gemini 听；小克剪辑。</p>
   <p><a href="../">← 回到游戏</a></p>
 </footer>
 
 </main>
+
+<script>
+/* 样张页的音乐播放器（只在这一页用，不是游戏里的代码）。
+   用 Web Audio 把整首曲子解码到内存里，换歌和循环的时间才能准到一个采样点。
+   每首歌的长度、换歌点、循环点都读 music_suno_meta.json（剪辑脚本写出来的）。 */
+(function () {
+  'use strict';
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var NAMES = { biz_a: '营业曲 A', biz_b: '营业曲 B', title: '标题曲', rest: '商店和结算曲' };
+  var NEAR = 15;              // 「只听那一下」从接缝前面多少秒开始放
+  var META_TIMEOUT = 60000;   // 说明文件、解码：超过这么多毫秒就放弃，免得一直干等
+  var FILE_TIMEOUT = 180000;  // 一首曲子有两三 MB，网慢的时候要等久一点；点「停」随时可以不等
+  var SLOW_HINT = 15000;      // 等了这么久还没下载完，就说一声「网有点慢」
+  var $now = document.getElementById('now');      // 在放什么（读屏会念，只在换了内容时改）
+  var $clock = document.getElementById('clock');  // 时间和倒数（每秒都变，读屏不念）
+  var $bar = document.getElementById('bar');
+  var buttons = document.querySelectorAll('#player button[data-act]');
+
+  var ctx = null;           // AudioContext，第一次点按钮时才建（iPhone 的规定）
+  var meta = null;          // music_suno_meta.json 的内容
+  var metaLoading = null;
+  var buffers = {};         // 解码好的曲子
+  var loading = {};         // 正在下载的曲子（同一首不重复下载）
+  var wanted = [];          // 这一次要用到哪几首
+  var session = 0;          // 每点一次按钮加一：作废上一次还没做完的事
+  var gain = null;          // 这一次播放用的音量节点（停的时候用它很快淡出，免得咔哒一声）
+  var queue = [];           // 已经排好的声音 { key, node, vstart }，vstart = 这首歌「第 0 秒」对应的时刻
+  var mode = '';            // 'biz' 轮流放 / 'loop' 循环
+  var timer = 0;
+  var startedAt = 0;
+  var wantScreen = false;   // 现在要不要让屏幕常亮
+  var wake = null;
+  var slowTimer = 0;
+  var wakeAsking = false;   // 已经发出去、还没批下来的常亮申请（同一时间只发一个）
+
+  function say(text) { if ($now.textContent !== text) $now.textContent = text; }
+  function clock(text) { if ($clock.textContent !== text) $clock.textContent = text; }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+  }
+  function other(key) { return key === 'biz_a' ? 'biz_b' : 'biz_a'; }
+
+  function explain(e) {
+    var m = e && e.message ? String(e.message) : '';
+    if (e && e.name === 'AbortError') return '下载太慢了，再点一次试试';
+    if (/[\u4e00-\u9fff]/.test(m)) return m;          // 我们自己写的中文说明
+    return '曲子没能下载或解开，再点一次试试';
+  }
+
+  function ensureContext() {
+    if (!AC) throw new Error('这个浏览器不支持');
+    if (!ctx) {
+      // Fumi 电脑的声卡是 384kHz，不指定的话浏览器可能没声音；不支持指定时退回默认值
+      try { ctx = new AC({ sampleRate: 48000 }); } catch (e) { ctx = new AC(); }
+    }
+    if (ctx.state !== 'running' && ctx.resume) {
+      var p = ctx.resume();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+
+  // run(signal) 返回一个 Promise；超过 ms 毫秒还没回来就取消，报 why 这句话
+  function timed(run, ms, why) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var t = 0;
+    var timeout = new Promise(function (ok, fail) {
+      t = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        fail(new Error(why));
+      }, ms);
+    });
+    var p;
+    try { p = run(ctrl ? ctrl.signal : undefined); } catch (e) { clearTimeout(t); return Promise.reject(e); }
+    return Promise.race([p, timeout]).then(
+      function (v) { clearTimeout(t); return v; },
+      function (e) { clearTimeout(t); throw e; });
+  }
+
+  function loadMeta() {
+    if (meta) return Promise.resolve(meta);
+    if (metaLoading) return metaLoading;
+    metaLoading = timed(function (signal) {
+      return fetch('music_suno_meta.json', { cache: 'no-cache', signal: signal }).then(function (r) {
+        if (!r.ok) throw new Error('曲子的说明文件下载不了（' + r.status + '）');
+        return r.json();
+      });
+    }, META_TIMEOUT, '下载太慢了，再点一次试试').then(function (m) { meta = m; metaLoading = null; return m; },
+            function (e) { metaLoading = null; throw e; });
+    return metaLoading;
+  }
+
+  function loadBuffer(key) {
+    if (buffers[key]) return Promise.resolve(buffers[key]);
+    if (loading[key]) return loading[key];
+    loading[key] = timed(function (signal) {
+      return fetch(meta[key].file + '?v=' + meta[key].hash, { signal: signal }).then(function (r) {
+        if (!r.ok) throw new Error(NAMES[key] + ' 下载不了（' + r.status + '）');
+        return r.arrayBuffer();
+      });
+    }, FILE_TIMEOUT, '下载太慢了，再点一次试试').then(function (data) {
+      // 用回调的写法：旧一点的 Safari 的 decodeAudioData 不返回 Promise
+      return timed(function () {
+        return new Promise(function (ok, fail) { ctx.decodeAudioData(data, ok, fail); });
+      }, META_TIMEOUT, '曲子解开得太慢了，再点一次试试');
+    }).then(function (buf) {
+      delete loading[key];
+      if (wanted.indexOf(key) >= 0) buffers[key] = buf;   // 解码完时如果已经不要这首了，就不留着占内存
+      return buf;
+    }, function (e) { delete loading[key]; throw e; });
+    return loading[key];
+  }
+
+  // 只留着要用的曲子，其他的从内存里放掉（一首解码后有 40～60MB）
+  function keepOnly(keys) {
+    Object.keys(buffers).forEach(function (k) { if (keys.indexOf(k) < 0) delete buffers[k]; });
+  }
+
+  // 播放的时候尽量不让手机自动锁屏（一锁屏声音就停了）。不支持的浏览器就算了
+  function holdScreen() {
+    if (!wantScreen || wake || wakeAsking || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try {
+      wakeAsking = true;
+      navigator.wakeLock.request('screen').then(function (w) {
+        wakeAsking = false;
+        if (!wantScreen || wake) { var rp = w.release(); if (rp && rp.catch) rp.catch(function () {}); return; }
+        wake = w;
+        w.addEventListener('release', function () { if (wake === w) wake = null; });
+      }).catch(function () { wakeAsking = false; });
+    } catch (e) { wakeAsking = false; /* 不支持就算了 */ }
+  }
+  function releaseScreen() {
+    wantScreen = false;
+    if (!wake) return;
+    var w = wake;
+    wake = null;
+    try { var p = w.release(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* 已经放掉了 */ }
+  }
+
+  function pauseFallbacks(except) {
+    var all = document.querySelectorAll('audio');
+    for (var i = 0; i < all.length; i++) { if (all[i] !== except && !all[i].paused) all[i].pause(); }
+  }
+
+  function setBusy(busy) {
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute('data-act') !== 'stop') buttons[i].disabled = busy;
+    }
+  }
+
+  function stopAll() {
+    session += 1;
+    clearInterval(timer);
+    clearTimeout(slowTimer);
+    timer = 0;
+    mode = '';
+    setBusy(false);
+    releaseScreen();
+    clock('');
+    $bar.style.width = '0';
+    var old = queue, g = gain;
+    queue = [];
+    gain = null;
+    if (!ctx || !g) return;
+    var t = ctx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.06);
+    setTimeout(function () {
+      old.forEach(function (q) {
+        if (!q.node) return;
+        try { q.node.stop(); } catch (e) { /* 还没开始或者已经停了 */ }
+        q.node.disconnect();
+      });
+      g.disconnect();
+    }, 100);
+  }
+
+  // t0 = 第一个声音开始响的时刻。从曲子中间开始放时（fade = true），用 50 毫秒淡入，免得「啪」一声
+  function newGain(t0, fade) {
+    gain = ctx.createGain();
+    gain.connect(ctx.destination);
+    if (fade) {
+      gain.gain.setValueAtTime(0, 0);       // 从一开始就是 0，不靠「声音和淡入正好同一刻开始」
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(1, t0 + 0.05);
+    }
+  }
+
+  // 排一首「放一遍就完」的歌。vstart = 这首歌第 0 秒对应的时刻。
+  // 如果 vstart 已经过去了（比如从中间开始听，或者网页被系统冻住过一阵），就从「现在应该放到的地方」接着放，
+  // 这样后面的换歌时间不会跟着错。
+  // earliest（可以不给）= 最早什么时候出声：刚点完按钮的第一首要等到 t0，和淡入对齐。
+  function scheduleSong(key, vstart, earliest) {
+    var when = Math.max(ctx.currentTime + 0.05, earliest || 0, vstart);   // 真正开始响的时刻
+    var offset = when - vstart;                                           // 从曲子的第几秒开始放
+    var node = null;
+    if (offset < meta[key].duration - 0.05) {
+      node = ctx.createBufferSource();
+      node.buffer = buffers[key];
+      node.connect(gain);
+      node.start(when, offset);
+    }
+    queue.push({ key: key, node: node, vstart: vstart });
+  }
+
+  // 把「下一首」排上：下一首开始 = 上一首开始 + 上一首的 handoff - 下一首的 lead_in
+  function queueNext() {
+    var last = queue[queue.length - 1];
+    var next = other(last.key);
+    scheduleSong(next, last.vstart + meta[last.key].handoff - meta[next].lead_in);
+  }
+
+  function begin(newMode) {
+    mode = newMode;
+    holdScreen();             // 下载的时候如果切出去过，常亮会被系统收回，这里再要一次
+    startedAt = Date.now();
+    timer = setInterval(tick, 200);
+    tick();
+  }
+
+  function startBiz(first, offset) {
+    var t0 = ctx.currentTime + 0.2;
+    newGain(t0, offset > 0);
+    scheduleSong(first, t0 - offset, t0);
+    queueNext();
+    begin('biz');
+  }
+
+  function startLoop(key, offset) {
+    var m = meta[key];
+    var t0 = ctx.currentTime + 0.2;
+    newGain(t0, offset > 0);
+    var node = ctx.createBufferSource();
+    node.buffer = buffers[key];
+    node.loop = true;
+    node.loopStart = m.loop_start;
+    node.loopEnd = m.loop_end;
+    node.connect(gain);
+    node.start(t0, offset);
+    queue.push({ key: key, node: node, vstart: t0 - offset });
+    begin('loop');
+  }
+
+  function tick() {
+    if (!ctx || !queue.length || !mode) return;
+    var now = ctx.currentTime;
+    if (ctx.state !== 'running') {
+      // 刚点完按钮的头一秒，声音可能还在启动，先不提示
+      if (Date.now() - startedAt > 1000) {
+        say('声音被暂停了（可能锁屏了，或者切到别的 App 了）。再点一次按钮，会从头开始放。');
+        clock('');
+      }
+      return;
+    }
+    if (mode === 'biz') {
+      // 最后排的那首一开始响，就把再下一首也排好：永远提前排好一首。
+      // 用 while：万一网页被冻住了很久，一次把落下的都补上（整首都已经过去的不出声）
+      var guard = 0;
+      while (queue[queue.length - 1].vstart <= now && guard < 50) { queueNext(); guard += 1; }
+      // 早就放完的，从队列里拿掉
+      while (queue.length > 2 && queue[0].vstart + meta[queue[0].key].duration + 1 < now) {
+        var done = queue.shift();
+        if (done.node) done.node.disconnect();
+      }
+      // 现在在放的 = 已经开始响的里面最新的那一首
+      var cur = queue[0];
+      for (var i = 0; i < queue.length; i++) { if (queue[i].vstart <= now) cur = queue[i]; }
+      var m = meta[cur.key];
+      var nextName = NAMES[other(cur.key)];
+      var pos = now - cur.vstart;
+      var left = m.handoff - meta[other(cur.key)].lead_in - pos;     // 再过多久下一首开始响
+      say('正在放：' + NAMES[cur.key] + '。放完会自动接' + nextName + '。');
+      var total = fmt(Math.round(m.duration));
+      if (pos >= m.duration) {
+        clock(total + ' / ' + total + '　马上接' + nextName);
+      } else {
+        clock(fmt(pos) + ' / ' + total + (left <= 30 ? '　再过 ' + Math.max(1, Math.ceil(left)) + ' 秒接' + nextName : ''));
+      }
+      $bar.style.width = Math.max(0, Math.min(100, 100 * pos / m.duration)) + '%';
+    } else if (mode === 'loop') {
+      var q = queue[0], lm = meta[q.key];
+      var len = lm.loop_end - lm.loop_start;
+      var t = now - q.vstart, laps = 0;
+      if (t >= lm.loop_end) {
+        laps = Math.floor((t - lm.loop_start) / len);
+        t = lm.loop_start + (t - lm.loop_start) % len;
+      }
+      var toSeam = lm.loop_end - t;
+      say('正在放：' + NAMES[q.key] + (laps > 0 ? '。已经循环了 ' + laps + ' 次。' : '。'));
+      clock(fmt(t) + ' / ' + fmt(Math.round(lm.loop_end)) + (toSeam <= 30 ? '　再过 ' + Math.max(1, Math.ceil(toSeam)) + ' 秒，循环回 ' + fmt(Math.round(lm.loop_start)) : ''));
+      $bar.style.width = Math.max(0, Math.min(100, 100 * t / lm.loop_end)) + '%';
+    }
+  }
+
+  function run(act, key) {
+    stopAll();
+    if (act === 'stop') { say('停了。点带 ▶ 或 ⏩ 的按钮再放。'); return; }
+    try { ensureContext(); } catch (e) { say('放不出来：' + explain(e) + '。可以用下面的普通播放器。'); return; }
+    pauseFallbacks(null);
+    wantScreen = true;
+    holdScreen();
+    var mine = session;
+    var isBiz = act === 'biz' || act === 'near';
+    var need = isBiz ? ['biz_a', 'biz_b'] : [key];
+    wanted = need;
+    var what = isBiz ? '营业曲 A 和 B' : NAMES[key];
+    say('正在下载' + what + '，请等几秒…');
+    setBusy(true);
+    slowTimer = setTimeout(function () {
+      if (mine === session && !mode) say('还在下载' + what + '，网有点慢。不想等了可以点「■ 停」。');
+    }, SLOW_HINT);
+    loadMeta().then(function () {
+      if (mine !== session) return;         // 说明文件回来之前就点了别的：这一次不用再下载曲子了
+      keepOnly(need);
+      return Promise.all(need.map(loadBuffer));
+    }).then(function () {
+      if (mine !== session) return;         // 等的时候又点了别的按钮（或者点了停）
+      clearTimeout(slowTimer);
+      setBusy(false);
+      var m = meta[key];
+      if (act === 'biz') startBiz(key, 0);
+      else if (act === 'near') startBiz(key, Math.max(0, m.duration - NEAR));
+      else if (act === 'loop') startLoop(key, 0);
+      else if (act === 'nearloop') startLoop(key, Math.max(0, m.loop_end - NEAR));
+    }).catch(function (e) {
+      if (mine !== session) return;
+      clearTimeout(slowTimer);
+      setBusy(false);
+      releaseScreen();
+      say('放不出来：' + explain(e) + '。也可以用下面的普通播放器。');
+    });
+  }
+
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function () {
+      run(this.getAttribute('data-act'), this.getAttribute('data-key'));
+    });
+  }
+
+  // 页面上别的 <audio>（普通播放器、旧的试听）一开始放，就把这边停掉，免得两份声音叠在一起
+  document.addEventListener('play', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'AUDIO' || el.paused) return;
+    pauseFallbacks(el);
+    if (mode || wantScreen) { stopAll(); say('停了（正在用普通播放器）。'); }
+  }, true);
+
+  // 从别的 App 回来：重新申请屏幕常亮，并试着让声音继续
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !(mode || wantScreen)) return;
+    wantScreen = true;
+    holdScreen();
+    if (ctx && ctx.state !== 'running' && ctx.resume) {
+      var p = ctx.resume();
+      if (p && p.catch) p.catch(function () {});
+    }
+  });
+
+  // 普通播放器的网址也带上文件指纹，曲子换了以后不会放到手机里存的旧文件
+  loadMeta().then(function (m) {
+    var list = document.querySelectorAll('#player audio[data-key]');
+    for (var j = 0; j < list.length; j++) {
+      var k = list[j].getAttribute('data-key');
+      if (m[k] && list[j].paused && !list[j].currentTime) list[j].src = m[k].file + '?v=' + m[k].hash;
+    }
+  }).catch(function () { /* 说明文件下载不了时，普通播放器照旧用不带指纹的网址 */ });
+
+  // 给自动检查用的小窗口（不影响页面）
+  window.__sunoPlayer = { state: function () {
+    return { mode: mode, session: session, wake: !!wake,
+             ctx: ctx ? { state: ctx.state, rate: ctx.sampleRate, now: ctx.currentTime } : null,
+             queue: queue.map(function (q) { return { key: q.key, vstart: q.vstart, silent: !q.node }; }),
+             buffers: Object.keys(buffers), meta: meta };
+  } };
+})();
+</script>
 </body>
 </html>

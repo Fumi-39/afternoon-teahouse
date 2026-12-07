@@ -1,0 +1,52 @@
+{
+  "biz_a": {
+    "file": "music_suno_biz_a.mp3",
+    "mode": "song",
+    "duration": 99.95,
+    "lead_in": 1.58,
+    "handoff": 101.18,
+    "gain_db": 0.1,
+    "lufs": -16.0,
+    "true_peak": -4.3,
+    "bytes": 1637108,
+    "hash": "be943518"
+  },
+  "biz_b": {
+    "file": "music_suno_biz_b.mp3",
+    "mode": "song",
+    "duration": 121.57,
+    "lead_in": 0.4,
+    "handoff": 123.15,
+    "gain_db": -1.4,
+    "lufs": -16.5,
+    "true_peak": -4.4,
+    "bytes": 2084804,
+    "hash": "f85ac98e"
+  },
+  "title": {
+    "file": "music_suno_title.mp3",
+    "mode": "loop",
+    "duration": 128.93,
+    "loop_start": 77.35,
+    "loop_end": 128.63,
+    "seam_pad": 0.25,
+    "gain_db": 0.9,
+    "lufs": -16.0,
+    "true_peak": -2.6,
+    "bytes": 2026604,
+    "hash": "8429f5e5"
+  },
+  "rest": {
+    "file": "music_suno_rest.mp3",
+    "mode": "loop",
+    "duration": 151.298,
+    "loop_start": 65.665,
+    "loop_end": 150.998,
+    "seam_pad": 0.25,
+    "gain_db": -0.4,
+    "lufs": -16.0,
+    "true_peak": -3.5,
+    "bytes": 2686460,
+    "hash": "1fcf2a49"
+  }
+}

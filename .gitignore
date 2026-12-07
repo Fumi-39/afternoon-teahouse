@@ -42,3 +42,6 @@ audio_inbox/
 gemini_out/
 music_src/out/
 __pycache__/
+# 复查员临时写的测试台（只在电脑上留着备查；正式的检查在 music_src/suno/verify/）
+music_src/suno/verify_player_tmp/
+music_src/suno/verify_scripts_tmp/
