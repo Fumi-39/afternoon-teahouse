@@ -107,6 +107,10 @@
   .bar { height: 10px; background: #eadbc0; border-radius: 5px; overflow: hidden; margin: 0 0 14px; }
   .bar i { display: block; height: 100%; width: 0; background: var(--red); }
   @media (min-width: 600px) { .btns { grid-template-columns: 1fr 1fr; } }
+  /* 并排比较的图（招牌的字）：窄屏一列，宽一点两列 */
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 4px 14px; }
+  .grid2 figure { margin: 6px 0 10px; }
+  @media (min-width: 600px) { .grid2 { grid-template-columns: 1fr 1fr; } }
   /* 打开游戏的大链接（和上面的按钮一样大，手指好点） */
   a.go {
     display: flex;
@@ -138,46 +142,77 @@
   <strong>请 Fumi 选三件事（直接在 Claude Code 里回复小克就行）：</strong>
   <ol>
     <li><strong>美术</strong>：<s>A 版、B 版，还是混用？</s> <strong>已选定：全部用 B 版，包括小图标</strong>（12 月 4 日）。按这个方向画的新营业画面就在下面。</li>
-    <li><strong>音乐</strong>：<s>用哪种做法？</s> <strong>已选定：用 Suno</strong>（12 月 8 日）。营业曲 A、标题曲、商店和结算曲 Fumi 听过说可以；<strong>营业曲 B 要换一首</strong>（等 Fumi 的另一首候选）。新做了一版<strong>「营业曲 A 单独循环」</strong>，<a href="#suno">就在下面，请 Fumi 听一听</a>。</li>
+    <li><strong>音乐</strong>：<s>用哪种做法？</s> <strong>已选定：用 Suno</strong>（12 月 8 日）。营业曲 A、标题曲、商店和结算曲 Fumi 听过说可以；「营业曲 A 单独循环」Fumi 也听过了，说比 A、B 轮流好。Fumi 新选的<strong>「营业 C」剪好了</strong>，做了一版<strong>「A、C 轮流放」</strong>，<a href="#suno">就在下面，请 Fumi 和「A 单独循环」比一比</a>。</li>
     <li><strong>店名</strong>：<s>茶馆招牌上写什么？</s> <strong>已选定：清风茶馆</strong>（Fumi 自己起的）。游戏名还是《午后茶馆》。</li>
   </ol>
   <p class="note">小提示：图片点一下可以单独打开、放大看。手机横过来看，两张样机图会并排。</p>
 </div>
 
-<h2 id="loading">最新：加载画面（进游戏之前）</h2>
-<p>Fumi 说想在进标题画面之前有一个带进度条的画面。小克做了一版：背景是<strong>清风茶馆的门脸</strong>（以后标题画面也用这张），进度条是<strong>一段竹槽，茶从左往右慢慢盛满</strong>，上面的纸签写着现在在做什么、到百分之几。</p>
+<h2 id="loading">最新：加载画面（按 Fumi 的三条意见改了）</h2>
+<p>12 月 8 日 Fumi 在手机上试过以后说：技术上没问题，字的位置也对，但美术上想改三处。三处都改了：</p>
+<ul>
+  <li><strong>背景换成了 Astra 画的第三张</strong>（Fumi 选的；原来那张从门口看进去，屋里的结构有点问题）。</li>
+  <li><strong>窗户改成了纸窗</strong>，木头的窗格还是原来的样子。改之前、改之后的对比图在下面。</li>
+  <li><strong>招牌上的字换成了毛笔字</strong>，而且直接画进了图里，不再靠手机里的字体。所以 iPhone 上看到的，和这一页上的图一模一样。</li>
+</ul>
 <div class="card">
   <a class="go" href="../?slow=12">▶ 打开看看（故意放慢到 12 秒）</a>
   <p class="note">平时网快，这个画面一两秒就过去了，所以这个链接故意让它慢慢走 12 秒，方便看清楚。看完会停在一张「准备中」的画面上（背景是同一张图），那是游戏现在的样子。</p>
   <p class="note">在 iPhone 的 Safari 里打开，会先弹出「放到手机桌面」的说明：点「知道了」，进度条才开始走。手机要横过来看。</p>
   <strong>请 Fumi 看这几处：</strong>
   <ol>
-    <li>背景和竹槽进度条<strong>好不好看</strong>，和游戏的画风合不合。</li>
-    <li>招牌上的<strong>「清风茶馆」</strong>四个字：位置正不正？是什么字体？（小克想用楷体，但 iPhone 上实际显示成什么，小克在电脑上看不到。）</li>
-    <li>纸签上的字和百分比<strong>看不看得清</strong>。</li>
-    <li>手机横过来以后，左右有没有东西被灵动岛挡住，进度条有没有被最下面那条横杠挡住。</li>
+    <li><strong>招牌上的字</strong>：手机上是不是毛笔字了？下面有 6 个候选，喜欢哪一个？</li>
+    <li><strong>纸窗</strong>：看着像不像纸糊的窗？还有没有反光的感觉？</li>
+    <li>换了背景以后，整体<strong>好不好看</strong>；进度条和纸签有没有挡住不该挡的东西。</li>
   </ol>
-  <p class="note">这一版还没有《午后茶馆》的标题字（logo），打算做标题画面的时候再画。背景和进度条是 Astra 画的，各画了 3 张，小克各挑了 1 张。</p>
 </div>
 
-<h2 id="suno">最新：Suno 的音乐（新加了「营业曲 A 单独循环」）</h2>
-<p>Fumi 在 Suno 上做的四首曲子，小克剪好了。12 月 8 日 Fumi 听完说：营业曲 A、标题曲、商店和结算曲都好；<strong>营业曲 B 太热闹，要换一首</strong>；还想听听<strong>营业曲 A 自己一首循环</strong>是什么样。所以这里现在有两种营业曲的放法，可以对比着听：</p>
+<h3>窗户：改之前（左）和改之后（右）</h3>
+<figure>
+  <a href="windows_before_after.webp"><img src="windows_before_after.webp" width="1271" height="1008" alt="两扇窗改成纸窗之前和之后的对比" loading="lazy"></a>
+  <figcaption>上面一排是门左边的窗，下面一排是门右边的窗。窗格的格子数和位置都和原来一样。纸窗是请 Astra 在第三张图上改的：它改的时候把整张画别的地方也稍微重画了一点，所以小克<strong>只用了它窗格那两块</strong>，别的地方还是 Fumi 选的那张原图，没有动。木条是它照原样重画的，比原来整齐一点点。</figcaption>
+</figure>
+
+<h3 id="sign">招牌上的字：请 Fumi 挑一个</h3>
+<p>请 Astra 用毛笔写了三种字体，每种两张，一共 6 张。字是刻在木招牌上、描了金的样子。六张里的每一个字，小克和 Gemini 各自一笔一笔核对过：都是简体的「清风茶馆」，没有错字，没有多一笔少一笔。现在游戏里先用的是 <strong>3 号</strong>（行楷，最接近 Fumi 发来的「老舍茶馆」那种有笔势的字）。Fumi 喜欢别的，告诉小克几号就行。</p>
+<p class="note">供参考：Gemini 按「年纪大的人一眼好不好认」排了个顺序，最好认的是 6 号、5 号（笔画粗、横平竖直），其次 2 号、1 号，3 号和 4 号因为有一点连笔，排在最后。六张它都认为认得出、能用。好不好看还是 Fumi 说了算。</p>
+<div class="grid2">
+  <figure><a href="sign_1.webp"><img src="sign_1.webp" width="880" height="470" alt="招牌候选 1 号：楷书" loading="lazy"></a><figcaption><strong>1 号</strong> · 楷书（端正、厚实）</figcaption></figure>
+  <figure><a href="sign_2.webp"><img src="sign_2.webp" width="880" height="470" alt="招牌候选 2 号：楷书" loading="lazy"></a><figcaption><strong>2 号</strong> · 楷书（另一张）</figcaption></figure>
+  <figure><a href="sign_3.webp"><img src="sign_3.webp" width="880" height="470" alt="招牌候选 3 号：行楷" loading="lazy"></a><figcaption><strong>3 号</strong> · 行楷（有笔势）　← 现在用的</figcaption></figure>
+  <figure><a href="sign_4.webp"><img src="sign_4.webp" width="880" height="470" alt="招牌候选 4 号：行楷" loading="lazy"></a><figcaption><strong>4 号</strong> · 行楷（另一张，连笔多一点）</figcaption></figure>
+  <figure><a href="sign_5.webp"><img src="sign_5.webp" width="880" height="470" alt="招牌候选 5 号：隶书" loading="lazy"></a><figcaption><strong>5 号</strong> · 隶书（古朴、扁宽）</figcaption></figure>
+  <figure><a href="sign_6.webp"><img src="sign_6.webp" width="880" height="470" alt="招牌候选 6 号：隶书" loading="lazy"></a><figcaption><strong>6 号</strong> · 隶书（另一张）</figcaption></figure>
+</div>
+<p class="note">图片点一下可以放大。字是简体、从左往右读（妈妈一眼能认出来）；想要繁体，或者像老招牌那样从右往左，都可以重写。字的大小、金色的深浅也能调。</p>
+<p class="note">这一版还没有《午后茶馆》的标题字（logo），打算做标题画面的时候再做（可以用同样的办法）。背景、进度条、毛笔字都是 Astra 画的；怎么挑、怎么拼、怎么放进游戏是小克做的。</p>
+<h2 id="suno">最新：Suno 的音乐（新加了「营业曲 A、C 轮流放」）</h2>
+<p>Fumi 在 Suno 上做的曲子，小克剪好了。12 月 8 日 Fumi 说：营业曲 A 单独循环没问题，比 A、B 轮流放好；新选的「营业 C」也想试试。所以这里现在有三种营业曲的放法，可以对比着听：</p>
 <ul>
-  <li><strong>新做的：A 单独循环</strong>。前奏放一次，之后一圈 2 分 34 秒，一直循环。</li>
-  <li><strong>原来的：A、B 轮流放</strong>。B 还是原来那首（等 Fumi 的新候选来了再换）。</li>
+  <li><strong>新做的：A、C 轮流放</strong>。A 放完，停一口气，C 从头进来；C 放完，A 再从头进来。</li>
+  <li><strong>Fumi 听过说好的：A 单独循环</strong>。前奏放一次，之后一圈 2 分 34 秒，一直循环。</li>
+  <li><strong>原来的：A、B 轮流放</strong>。Fumi 觉得 B 太热闹；留在这里只是方便对比。</li>
 </ul>
 
 <div class="card" id="player">
   <p class="now"><span id="now" aria-live="polite">还没开始放。点下面任何一个带 ▶ 或 ⏩ 的按钮。</span><span id="clock" class="clock"></span></p>
   <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 
-  <h3 style="margin-top:0">新：营业曲 A 单独循环（前奏放一次，后面一直循环）</h3>
+  <h3 style="margin-top:0">新：营业曲 A 和 C 轮流放</h3>
+  <div class="btns">
+    <button type="button" data-act="biz" data-key="biz_c" data-partner="biz_c">▶ 从 C 开始，轮流放</button>
+    <button type="button" data-act="biz" data-key="biz_a" data-partner="biz_c">▶ 从 A 开始，轮流放</button>
+    <button type="button" class="jump" data-act="near" data-key="biz_a" data-partner="biz_c">⏩ 只听「A 接到 C」那一下</button>
+    <button type="button" class="jump" data-act="near" data-key="biz_c" data-partner="biz_c">⏩ 只听「C 接回 A」那一下</button>
+  </div>
+
+  <h3>营业曲 A 单独循环（前奏放一次，后面一直循环）</h3>
   <div class="btns">
     <button type="button" data-act="loop" data-key="biz_a_loop">▶ 从头放</button>
     <button type="button" class="jump" data-act="nearloop" data-key="biz_a_loop">⏩ 只听「循环回去」那一下</button>
   </div>
 
-  <h3>营业曲（A 和 B 轮流，B 以后要换）</h3>
+  <h3>原来的：营业曲 A 和 B 轮流放（B 太热闹，留着对比）</h3>
   <div class="btns">
     <button type="button" data-act="biz" data-key="biz_a">▶ 从 A 开始，轮流放</button>
     <button type="button" data-act="biz" data-key="biz_b">▶ 从 B 开始，轮流放</button>
@@ -208,6 +243,7 @@
     <p class="note">普通播放器只能一首一首单独听，不会自动轮流，也不会循环。</p>
     <p>营业曲 A（单独循环用的那一版）</p><audio controls preload="none" data-key="biz_a_loop" src="music_suno_biz_a_loop.mp3"></audio>
     <p>营业曲 A</p><audio controls preload="none" data-key="biz_a" src="music_suno_biz_a.mp3"></audio>
+    <p>营业曲 C（新）</p><audio controls preload="none" data-key="biz_c" src="music_suno_biz_c.mp3"></audio>
     <p>营业曲 B</p><audio controls preload="none" data-key="biz_b" src="music_suno_biz_b.mp3"></audio>
     <p>标题曲</p><audio controls preload="none" data-key="title" src="music_suno_title.mp3"></audio>
     <p>商店和结算曲</p><audio controls preload="none" data-key="rest" src="music_suno_rest.mp3"></audio>
@@ -217,18 +253,21 @@
 <div class="card">
   <strong>请 Fumi 听这几处：</strong>
   <ol>
-    <li><strong>「营业曲 A 单独循环」循环回去的那一下</strong>（点「⏩ 只听循环回去那一下」，大约 14 秒后就是）：琵琶独奏的最后，笛子吹两个音，带回主题。听不听得出「卡了一下」，或者觉得「这里被剪过」？</li>
-    <li><strong>一圈 2 分 34 秒，一直听下去腻不腻</strong>？一关大约 3 分钟，也就是一关里差不多正好听完一圈。</li>
-    <li><strong>A 单独循环</strong>和<strong>两首轮流放</strong>，Fumi 更喜欢哪一种？（等新的 B 来了，小克会把轮流放的那一版也换好，到时候再比也可以。）</li>
+    <li><strong>营业曲 C 配不配这间茶馆</strong>？会不会还像 B 那样觉得太热闹？量出来的结果要分开说：C 的声音没有 B 那么亮，细碎的快音只有 B 的一半；但是 C 的<strong>节奏是三首里最活跃的</strong>（听得清的音，C 每秒 3 个多，B 2 个多，A 不到 2 个），而且一直在响，很少静下来。所以 C 会不会也让 Fumi 觉得热闹，量不出来，要 Fumi 听了才知道。</li>
+    <li><strong>「A 接到 C」那一下</strong>（点「⏩ 只听 A 接到 C 那一下」，十几秒后就是）：A 放完到 C 进来，中间静了 1 秒多一点。觉得刚好，还是有点长？嫌长的话，小克可以让 C 早半拍进来。</li>
+    <li><strong>「C 接回 A」那一下</strong>：C 的最后一个音自己慢慢散掉，再停半秒，A 从头进来。听起来顺不顺？</li>
+    <li><strong>「A、C 轮流放」</strong>和<strong>「A 单独循环」</strong>，Fumi 更喜欢哪一种？轮流放的话，一关（大约 3 分钟）里会听到一首半；单独循环的话，一关差不多正好听完一圈。</li>
   </ol>
-  <p class="note">已经听过、Fumi 说可以的：营业曲 A、标题曲、商店和结算曲（12 月 8 日）。这三首没有再动。</p>
-  <p class="note">哪里不满意直接告诉小克，比如「循环回去那里有点突然」「想让前奏也一起循环」，都可以再调。</p>
+  <p class="note">已经听过、Fumi 说可以的：营业曲 A、营业曲 A 单独循环、标题曲、商店和结算曲（12 月 8 日）。这几首没有再动。</p>
+  <p class="note">哪里不满意直接告诉小克，比如「A 和 C 中间停得太久」「C 还是太吵」，都可以再调，也可以再换一首。</p>
 </div>
 
 <details>
   <summary>小克是怎么剪的</summary>
   <ul>
-    <li><strong>营业曲 A 单独循环</strong>（12 月 8 日新做）：这一版把整首 A 差不多都用上了。开头 21 秒的琵琶前奏只放一次；之后从主题进来的地方，一直到第二次琵琶独奏结束（2 分 55 秒），是一圈，2 分 34 秒；最后十来秒的尾声不用。循环回去的地方：琵琶独奏的最后一拍，换成前奏结尾那两个笛子的音，由它带回主题，就像原曲第一次进主题时一样。两位分析员各找了一批能接的地方，小克挑了 9 种做成片段，请 Gemini 蒙着答案听（里面混了 4 段「没剪过」和「故意剪坏」的，它都认对了）。这一种它打 1 分（0 分是完全听不出，5 分是一听就听出），是它的首选。</li>
+    <li><strong>营业曲 C</strong>（12 月 8 日新剪）：整首都用上了，2 分 01 秒。开头只剪掉不到半秒（原曲最开头有一个很轻的「咔哒」声和一小段沙沙声）；结尾停在最后一个和弦上，让它自己慢慢散掉，没有硬剪。两位分析员各自量了速度和小节线，一位复核员又用第三种办法重量了一遍，三边对得上：每分钟 104 拍，比 A（100 拍）快一点点；调子比 A 高五度，和原来的 B 一样。收在哪里，请 Gemini 蒙着答案听了五种，整首放完的这一种得了满分，小克故意剪坏的那一段它也认出来了。</li>
+    <li><strong>A 和 C 之间停多久</strong>：A 放完，C 在两拍之后进来（和 A 接 B 是同一条规矩），中间静 1.1 秒左右；C 放完再停半秒，A 进来，中间也是静 1.1 秒左右。老实说：「停多久最好」这件事，小克请 Gemini 蒙着答案听了两轮，它的答案前后对不上（同一种停顿放了两遍，它一遍打 1 分，一遍打 5 分），所以这次没有用它的结论，是按量出来的数字定的。这一处请 Fumi 自己听，觉得长了、短了都可以调。</li>
+    <li><strong>营业曲 A 单独循环</strong>（12 月 8 日做的）：这一版把整首 A 差不多都用上了。开头 21 秒的琵琶前奏只放一次；之后从主题进来的地方，一直到第二次琵琶独奏结束（2 分 55 秒），是一圈，2 分 34 秒；最后十来秒的尾声不用。循环回去的地方：琵琶独奏的最后一拍，换成前奏结尾那两个笛子的音，由它带回主题，就像原曲第一次进主题时一样。两位分析员各找了一批能接的地方，小克挑了 9 种做成片段，请 Gemini 蒙着答案听（里面混了 4 段「没剪过」和「故意剪坏」的，它都认对了）。这一种它打 1 分（0 分是完全听不出，5 分是一听就听出），是它的首选。</li>
     <li><strong>还有几个备选没放上来</strong>，Fumi 想听的话说一声：
       <br>一是只循环中间 1 分钟的一段。那个接缝 Gemini 完全听不出（0 分），但是一圈只有 1 分钟，主题也不会再回来，小克觉得听久了容易腻。
       <br>二是和现在同一个接法，但早一点（少放最后一小段琵琶独奏）就接回主题，一圈 2 分 22 秒。复核员量出来，这样接回去的那一下音量变化会小一些。如果 Fumi 觉得现在「循环回去那里有点突然」，就换它试试。这一种还没请 Gemini 听过。
@@ -238,10 +277,10 @@
     <li><strong>换歌留一口气</strong>：上一首的余音散了，下一首才进来。小克一开始让两首歌「踩着拍子」紧挨着接，请 Gemini 蒙着答案听了一遍，它说太挤；留一口气的接法，它打了满分。</li>
     <li><strong>标题曲</strong>：前 1 分 17 秒放一次，之后从主题再次进来的地方一直循环（一圈 51 秒）。小克原来选的循环点，Gemini 一听就听出来被剪过，所以换成了它听不出来的这一个。</li>
     <li><strong>商店和结算曲</strong>：前 1 分 06 秒放一次，之后循环（一圈 85 秒）。</li>
-    <li><strong>音量</strong>：四首调成差不多一样大声（B 稍微低一点点），只做了整体的大小调整，没有动曲子本身。</li>
+    <li><strong>音量</strong>：五首调成差不多一样大声（B 和 C 比较亮，稍微低一点点，在手机上听起来才和 A 一样响），只做了整体的大小调整，没有动曲子本身。</li>
     <li><strong>原曲里的两处小毛病没有用到</strong>：营业曲 B 在 2 分 18 秒有一处突兀的转折，标题曲在 2 分 30 秒有一处音量突然掉下去，都在剪掉的后半段里。</li>
   </ul>
-  <p class="note">分工：Gemini 负责「听」（小克听不见声音），先听了四首原曲，又蒙着答案听了三轮剪好的片段；两位分析员和一位复核员用程序量了每首歌的速度、小节线和段落（做「A 单独循环」时又请了两位分析员找循环点、一位复核员复核）；复查员检查了接缝、音量和这一页的播放按钮；剪在哪里、怎么接，是小克对照这些结果定的。最后好不好听，Fumi 说了算。</p>
+  <p class="note">分工：Gemini 负责「听」（小克听不见声音），先听了四首原曲，又蒙着答案听了三轮剪好的片段；两位分析员和一位复核员用程序量了每首歌的速度、小节线和段落（做「A 单独循环」时又请了两位分析员找循环点、一位复核员复核）；复查员检查了接缝、音量和这一页的播放按钮；剪在哪里、怎么接，是小克对照这些结果定的。这次新来的 C 也一样：两位分析员量，一位复核员核对，Gemini 听（先听原曲，再蒙着答案听了两轮片段），小克剪；小克为了 C 改了检查工具的两处地方，改动前后请人查了三轮，每一轮都是三位没参与修改的新复查员（两位挑毛病，一位逐条核实）：第一轮查出一处放得太宽，小克改了；第二轮查出没改到位，小克又改了一次；第三轮的结论是可以用了，同时也量出它仍然分不出几种「原曲自己带的小毛病」。所以检查通过不等于换歌的地方一定干净，那几秒还是要靠耳朵。最后好不好听，Fumi 说了算。</p>
 </details>
 
 <h2>最新：全部用 B 版的营业画面</h2>
@@ -408,7 +447,7 @@
 
 <div class="card">
   <h3 style="margin-top:0">Suno 的条款（之前查的）</h3>
-  <p><strong>12 月 5 日 Fumi 开通了 Pro</strong>，四首曲子都是 Pro 期间生成、下载的，可以用在游戏里。<a href="#suno">剪好的版本在页面上面</a>。</p>
+  <p><strong>12 月 5 日 Fumi 开通了 Pro</strong>，五首曲子（12 月 8 日新加的营业曲 C 也在内）都是 Pro 期间生成、下载的，可以用在游戏里。<a href="#suno">剪好的版本在页面上面</a>。</p>
   <p>小克读了 Suno 的条款和价格页（2026 年 12 月），要点是：</p>
   <ul>
     <li><strong>免费版不能用</strong>：免费版生成的歌只能个人、非商业用途，也不能下载。我们的游戏公开放在网上，不符合。</li>
@@ -435,7 +474,7 @@
 <footer>
   <p>分工：B 版的图（试画 1 张、样张 27 张）是 Astra（GPT-6.2 Astra，通过 Codex）画的；A 版的图、B 版的挑选和处理、样机图、作曲都是小克做的。</p>
   <p>音乐用到的音色：新版是 VCSL、VSCO 2 CE（都是 CC0，Versilian Studios）和 Pianobook 的 MDM Dizi 竹笛（Mića de Mijatović y Senić）；旧版是 FluidR3Mono（MIT 许可）。来源和许可都记在 CREDITS.md。</p>
-  <p>Suno 的四首曲子：Fumi 用小克写的提示词在 Suno（Pro 套餐）上生成、挑选、下载；Gemini 听；小克剪辑。</p>
+  <p>Suno 的五首曲子：Fumi 用小克写的提示词在 Suno（Pro 套餐）上生成、挑选、下载；Gemini 听；小克剪辑。</p>
   <p><a href="../">← 回到游戏</a></p>
 </footer>
 
@@ -448,7 +487,7 @@
 (function () {
   'use strict';
   var AC = window.AudioContext || window.webkitAudioContext;
-  var NAMES = { biz_a: '营业曲 A', biz_b: '营业曲 B', title: '标题曲', rest: '商店和结算曲', biz_a_loop: '营业曲 A（单独循环）' };
+  var NAMES = { biz_a: '营业曲 A', biz_b: '营业曲 B', biz_c: '营业曲 C', title: '标题曲', rest: '商店和结算曲', biz_a_loop: '营业曲 A（单独循环）' };
   var NEAR = 15;              // 「只听那一下」从接缝前面多少秒开始放
   var META_TIMEOUT = 60000;   // 说明文件、解码：超过这么多毫秒就放弃，免得一直干等
   var FILE_TIMEOUT = 180000;  // 一首曲子有两三 MB，网慢的时候要等久一点；点「停」随时可以不等
@@ -468,6 +507,7 @@
   var gain = null;          // 这一次播放用的音量节点（停的时候用它很快淡出，免得咔哒一声）
   var queue = [];           // 已经排好的声音 { key, node, vstart }，vstart = 这首歌「第 0 秒」对应的时刻
   var mode = '';            // 'biz' 轮流放 / 'loop' 循环
+  var partner = 'biz_b';    // 轮流放的时候，和营业曲 A 搭档的是哪一首（B 或 C；按钮上的 data-partner 说了算）
   var timer = 0;
   var startedAt = 0;
   var wantScreen = false;   // 现在要不要让屏幕常亮
@@ -481,7 +521,7 @@
     sec = Math.max(0, Math.floor(sec));
     return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
   }
-  function other(key) { return key === 'biz_a' ? 'biz_b' : 'biz_a'; }
+  function other(key) { return key === 'biz_a' ? partner : 'biz_a'; }
 
   function explain(e) {
     var m = e && e.message ? String(e.message) : '';
@@ -735,7 +775,7 @@
     }
   }
 
-  function run(act, key) {
+  function run(act, key, pairWith) {
     stopAll();
     if (act === 'stop') { say('停了。点带 ▶ 或 ⏩ 的按钮再放。'); return; }
     try { ensureContext(); } catch (e) { say('放不出来：' + explain(e) + '。可以用下面的普通播放器。'); return; }
@@ -744,9 +784,10 @@
     holdScreen();
     var mine = session;
     var isBiz = act === 'biz' || act === 'near';
-    var need = isBiz ? ['biz_a', 'biz_b'] : [key];
+    if (isBiz) partner = pairWith === 'biz_c' ? 'biz_c' : 'biz_b';
+    var need = isBiz ? ['biz_a', partner] : [key];
     wanted = need;
-    var what = isBiz ? '营业曲 A 和 B' : NAMES[key];
+    var what = isBiz ? '营业曲 A 和 ' + (partner === 'biz_c' ? 'C' : 'B') : NAMES[key];
     say('正在下载' + what + '，请等几秒…');
     setBusy(true);
     slowTimer = setTimeout(function () {
@@ -776,7 +817,7 @@
 
   for (var i = 0; i < buttons.length; i++) {
     buttons[i].addEventListener('click', function () {
-      run(this.getAttribute('data-act'), this.getAttribute('data-key'));
+      run(this.getAttribute('data-act'), this.getAttribute('data-key'), this.getAttribute('data-partner'));
     });
   }
 
@@ -810,7 +851,7 @@
 
   // 给自动检查用的小窗口（不影响页面）
   window.__sunoPlayer = { state: function () {
-    return { mode: mode, session: session, wake: !!wake,
+    return { mode: mode, session: session, wake: !!wake, partner: partner,
              ctx: ctx ? { state: ctx.state, rate: ctx.sampleRate, now: ctx.currentTime } : null,
              queue: queue.map(function (q) { return { key: q.key, vstart: q.vstart, silent: !q.node }; }),
              buffers: Object.keys(buffers), meta: meta };
