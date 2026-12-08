@@ -291,3 +291,71 @@ REFERENCE: Match the attached reference images exactly in art style: the same so
 
 STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
 ```
+---
+
+## 6. B5：门脸的窗户改成纸窗（2026-12-08）
+
+Fumi 试过加载画面以后提的：三张门脸的窗户看起来像会反光的玻璃（窗格里映着黄绿色的柳叶），想改成纸窗，木头的窗格不变。
+Fumi 同时选定用第三张门脸（`art_inbox/b4-1_bg_front_v3.png`）做背景，所以只改这一张。
+
+### B5-1　第三张门脸：两扇窗改成纸窗
+
+这是一次「改图」，不是重画：把原图交给画图工具，只改两扇窗里窗格后面的那一层，其余全部保持原样。
+参考图（也是要改的原图）：`art_inbox/b4-1_bg_front_v3.png`。
+
+```
+Edit the attached image. This is a small, local edit: keep the whole picture exactly as it is and change only one thing.
+
+WHAT TO CHANGE: the two wooden lattice windows on the front wall, one on each side of the door. At the moment the panes behind the wooden lattice look like shiny reflective glass, with yellow-green reflections of willow leaves in them. Replace that glassy surface with traditional Chinese paper windows: plain rice paper (xuan paper) pasted flat behind the lattice. The paper is opaque and completely matte, a soft warm off-white / pale cream (around #F4E9CF), with a very faint paper-fibre texture and gentle watercolor tone variation, slightly warmer and brighter where the afternoon sun from the upper left falls on it and slightly cooler in the shade of the eave. No reflections, no shine, no glass, no green, no leaves or scenery visible in or through the panes; nothing can be seen through the paper.
+
+WHAT MUST STAY EXACTLY THE SAME: every piece of the wooden lattice in those two windows (the outer frames, the vertical and horizontal bars, the small squares and the four-lobed flower shapes) keeps exactly the same shape, position, thickness, outline and wood color as in the attached image. Everything else in the picture is unchanged, in the same place and at the same size: the roof and eaves, the plaster walls and their leaf shadows, the red lanterns, the blank wooden signboard (it stays completely empty), the open double door and the room seen through it, the shelf of jars, the benches, the potted plants, the bamboo and willows, the bridge and canal, the stone paving, the sky, the light and all the colors. Do not add, remove, move or redraw anything else. Keep the same composition, the same framing and the same very wide 3:1 aspect ratio; do not crop.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+---
+
+## 7. B6：招牌上的毛笔字（2026-12-08）
+
+Fumi 试过加载画面以后提的：招牌上「清风茶馆」四个字显示得没问题，但字体太「电子」，想要更有中国味的字（参考：黑底金字的老茶馆招牌、刻字的木匾）；另外 iPhone 上显示出来的是普通的黑体，和电脑上不一样。
+小克的做法：这四个字不再由网页用字体来写，改成**一张图**，直接画在招牌上，这样每台手机上看到的都一模一样。
+请 Astra 用毛笔字写这四个字，白底黑字（只当作字形用）；颜色、刻字的效果、放到招牌上由小克来做。
+
+这是全项目唯一一处「画面里要有字」的图，所以不带通用风格那一段（那一段规定不许有字），也不带参考图。
+三种字体各写 2 张，一共 6 张，由 Fumi 挑。**字写错一笔就不能用**，小克和 Gemini 都要逐字核对。
+
+三条提示词只有 SCRIPT STYLE 一段不同，其余完全一样。
+
+### B6-1　楷书（端正、厚实）
+
+```
+A clean piece of Chinese brush calligraphy for a shop signboard. Exactly four simplified Chinese characters, written once, in one horizontal row, read from left to right:
+
+清风茶馆
+
+The four characters, in order: (1) 清: the three-dot water radical 氵 on the left and 青 on the right. (2) 风: the simplified form, an outer frame shaped like 几 with a small crossed 㐅 inside; NOT the traditional 風. (3) 茶: the grass radical 艹 on top, a wide 人 roof in the middle, and under it one short horizontal stroke, one vertical stroke with a small hook, and one small dot on each side. (4) 馆: the simplified food radical 饣 on the left and 官 on the right; NOT the traditional 館.
+
+SCRIPT STYLE: bold regular script (楷书, kaishu) in the manner of a traditional Chinese shop plaque: thick, full, steady brush strokes with rounded strength, upright and dignified, slightly plump, every stroke separate and clear, very easy to read at a glance.
+
+LAYOUT: the four characters are the same size and evenly spaced, with their centres on one level horizontal line. Together they fill about 80% of the width and about 60% of the height of a wide 4:1 canvas, with clean empty margin on all four sides. Nothing is cut off by the edges.
+
+RENDERING: solid pure black ink (#000000) on a perfectly flat, pure white background (#FFFFFF). Crisp, clean stroke edges with natural brush shapes (pressed starts, tapered ends), but no splashes, no ink drops, no dry-brush speckle and no grey wash. No paper texture, no shadow, no gradient, no border, no frame, no wooden board, no red seal, no signature, no small characters, no pinyin, no English, no other marks of any kind: only the four black characters on white.
+
+ACCURACY: every stroke of every character must be correct, standard and complete, exactly as a native Chinese reader would write these four simplified characters. Do not invent, merge, add or drop strokes. Do not use traditional or variant forms.
+```
+
+### B6-2　行楷（有笔势、亲切）
+
+和 B6-1 一样，只把 SCRIPT STYLE 一段换成：
+
+```
+SCRIPT STYLE: flowing semi-cursive regular script (行楷, xingkai), like a hand-written teahouse signboard: confident, lively brush strokes with a little linking movement between the strokes inside each character and a clear contrast of thick and thin, warm and friendly; but each character stays clearly legible to an ordinary reader, with no strokes left out, and the four characters are not joined to each other.
+```
+
+### B6-3　隶书（古朴、扁宽）
+
+和 B6-1 一样，只把 SCRIPT STYLE 一段换成：
+
+```
+SCRIPT STYLE: clerical script (隶书, lishu), like the name plaque of an old teahouse: wide, slightly flattened characters, strong level horizontal strokes with the classic flared "silkworm head and wild-goose tail" endings, calm, antique and steady, every character clearly legible to an ordinary reader.
+```

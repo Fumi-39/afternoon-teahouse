@@ -1,5 +1,6 @@
-// 里程碑 ②③ 的占位画面：茶馆的门脸（和加载画面是同一张图）、招牌上的店名、一句话
-// 加载画面淡出以后看到的就是这里，所以背景和招牌的位置要和 index.html 里的加载画面对齐。
+// 里程碑 ②③ 的占位画面：茶馆的门脸（和加载画面是同一张图）、一句话
+// 加载画面淡出以后看到的就是这里，所以背景的位置要和 index.html 里的加载画面对齐。
+// 招牌上「清风茶馆」四个毛笔字已经画在背景图里了（tools/sign_art.py），这里不用再写字。
 // ④ 起这里换成正式的标题画面（「开始」按钮等）。
 import Phaser from 'phaser';
 import frontUrl from '../assets/loading/front.webp';
@@ -8,13 +9,6 @@ import { bootArt, downloadTally, markBooted } from '../ui/boot';
 import { fontPx, safeAreaInGame } from '../ui/layout';
 
 const FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-// 招牌用楷体（手机上没有就退到宋体）；和 index.html 里 #bootSign 的写法一致
-const SIGN_FONT = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", "SimSun", serif';
-// 招牌正中在背景图里的位置（背景图 2408×860，量出来的）：比画面正中偏右 8、离上边 271
-const SIGN_DX = 8;
-const SIGN_Y = 271;
-const SIGN_SIZE = 50;
-const SIGN_SPACING = 15;
 
 const C = {
   skyTop: 0xf4e6c6,
@@ -22,8 +16,6 @@ const C = {
   paper: 0xfbf3e4,
   wood: 0x6b4226,
   ink: '#4a2e1c',
-  sign: '#f6dfa4',
-  signShadow: '#2b1a0e',
 };
 
 export class ComingSoonScene extends Phaser.Scene {
@@ -68,16 +60,6 @@ export class ComingSoonScene extends Phaser.Scene {
     if (this.textures.exists('front')) {
       // 背景图和画面一样高（860），左右居中，两边多出来的部分裁掉
       this.add.image(cx, h / 2, 'front');
-      this.add
-        .text(cx + SIGN_DX + SIGN_SPACING / 2, SIGN_Y, '清风茶馆', {
-          fontFamily: SIGN_FONT,
-          fontSize: `${SIGN_SIZE}px`,
-          fontStyle: 'bold',
-          color: C.sign,
-        })
-        .setOrigin(0.5)
-        .setLetterSpacing(SIGN_SPACING)
-        .setShadow(0, 2, C.signShadow, 8, false, true);
     } else {
       // 背景图没拿到（极少见）：退回一片午后的暖色，不让画面空着
       const bg = this.add.graphics();
@@ -88,7 +70,7 @@ export class ComingSoonScene extends Phaser.Scene {
 
     // 版本号放在左下角，避开灵动岛和底部横条
     const version = this.add
-      .text(safe.left, h - safe.bottom, '准备中 · v0.1.2', {
+      .text(safe.left, h - safe.bottom, '准备中 · v0.1.3', {
         fontFamily: FONT,
         fontSize: `${fontPx(16, canvas)}px`,
         color: C.ink,

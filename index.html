@@ -30,20 +30,18 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 
 /* ---------- 加载画面（进入标题画面之前）----------
    背景是茶馆的门脸（和以后的标题画面共用一张图），进度条是一段竹槽，茶从左往右慢慢盛满。
+   招牌上「清风茶馆」四个毛笔字直接画在背景图里（不靠手机上的字体），所以每台手机上看到的都一样。
    --s 是「背景图的 1 个像素在屏幕上有多大」：背景图 2408×860，按高度铺满；屏幕比 2.8:1 还宽时按宽度铺满。
-   招牌上的字、进度条的大小都跟着 --s 走，所以不管屏幕什么比例，字都正好落在招牌上。 */
+   进度条的大小跟着 --s 走，所以不管屏幕什么比例，进度条和背景的大小关系都不变。 */
 #boot{position:fixed;inset:0;z-index:10;overflow:hidden;background:linear-gradient(180deg,#f4e6c6 0,#efd6a6 46%,#e3bd8e 78%,#dcb68c 100%);--s:max(calc(100vh / 860),calc(100vw / 2408));container-type:size;transition:opacity .45s ease}
 /* 新一点的浏览器按这一层自己的大小来算（Safari 里工具栏展开、收起时更准）；老浏览器用上面按屏幕算的 */
 @supports (width:1cqh){#boot{--s:max(calc(100cqh / 860),calc(100cqw / 2408))}}
 #boot.out{opacity:0;pointer-events:none}
 .bootArt{position:absolute;left:50%;top:50%;width:calc(var(--s)*2408);height:calc(var(--s)*860);max-width:none;transform:translate(-50%,-50%)}
 /* 正式背景还没下载完时，先垫一张几百字节的模糊小图（tools/make_loading_art.py 生成，背景换了要重新贴） */
-#bootTiny{background:url(data:image/webp;base64,UklGRtwAAABXRUJQVlA4INAAAABwBQCdASoqAA8APsFSoEunpKMhqqwA8BgJZgCdMuN+J9ACL+c6MrPf+SQZMddPwAg+bdjAAP7EBAsSqkCqF9PhfZyXGw5gK/otn2KYXXouSChilR0agaQR4alQ4M9f5G70KAjVrnn/YHUmNKptK+E7J4rop7bZGbjvQ3l5b/ix2aiw+LYBJX2Fj0wOmcxwn1rCKSoTarEgCTas2QZNBvWig1a4SXv+g39ONZK0Bdr9hIMvqtk9sYJ3HlvWtQXHk5AcJQeeQ7WwucWhxuSs7AAA) 0 0/100% 100% no-repeat}
+#bootTiny{background:url(data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAABwBQCdASoqAA8APsFWpE0npKOiKqgA8BgJYgCdMtPnSn/ASJWWG9tauiBcHluhLyZ1n3YAAP7XG+7+dfnMqsByBoaAwHuLHFTVc0/ErOPMHGBA8AMYDpuH9Q5KAZPYDYEeuWExwbC7d6DXnGde9GGZSnKoPqmZMgyLIkgh8os3uJoHRZh0U5HODXAc6SstXPARkyMF8qirc+3rucPcHXyja8Jz/YtRRL0/1QQVCKgGoAB1YpmoY/fboC8f6+ZvDT+Kb6nIJh4hGdlvSAA=) 0 0/100% 100% no-repeat}
 #bootFront{opacity:0;transition:opacity .6s ease}
 #bootFront.ready{opacity:1}
-/* 招牌上的店名：图里的招牌是空白的，字由网页来写（位置是在背景图上量出来的） */
-#bootSign{position:absolute;left:calc(50% + var(--s)*8);top:calc(50% - var(--s)*159);transform:translate(-50%,-50%);padding-left:.3em;font:700 calc(var(--s)*50)/1 "Kaiti SC","STKaiti","KaiTi","Songti SC","STSong","SimSun",serif;letter-spacing:.3em;white-space:nowrap;color:#f6dfa4;text-shadow:0 calc(var(--s)*2) calc(var(--s)*1) #2b1a0e,0 0 calc(var(--s)*8) rgba(43,26,14,.75);opacity:0;transition:opacity .6s ease .15s}
-#bootFront.ready~#bootSign{opacity:1}
 #bootHud{position:absolute;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),8px) + 4px);display:flex;flex-direction:column;align-items:center;gap:calc(var(--s)*10)}
 /* 纸签：现在在做什么 + 百分之几（字不小于 17px） */
 #bootLabel{display:flex;align-items:baseline;gap:.5em;padding:.2em 1em .25em;border-radius:999px;background:rgba(251,243,228,.93);border:2px solid rgba(107,66,38,.5);box-shadow:0 2px 8px rgba(58,36,20,.28);color:var(--wood2);font-size:max(17px,calc(var(--s)*36));font-weight:700;line-height:1.35;white-space:nowrap}
@@ -112,7 +110,6 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 <div id="boot" role="progressbar" aria-label="正在打开午后茶馆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="bootArt" id="bootTiny"></div>
   <img class="bootArt" id="bootFront" src="/src/assets/loading/front.webp" alt="" draggable="false" decoding="async" onload="this.classList.add('ready')">
-  <div id="bootSign" aria-hidden="true">清风茶馆</div>
   <div id="bootHud">
     <div id="bootLabel"><span id="bootStage">正在开门……</span><span id="bootPct">0%</span></div>
     <div id="bootBar"><i class="empty"></i><i class="tea"></i></div>
