@@ -1,4 +1,4 @@
-"""从信号上核对 Suno 四首曲子剪得对不对（小克听不见声音，只能量）。
+"""从信号上核对 Suno 的几首曲子剪得对不对（小克听不见声音，只能量）。
 
 用法（用系统 Python，不要加 -I）：
     python music_src/suno/verify/run_verify.py                  # 全部检查，逐条打印 PASS / FAIL
@@ -40,6 +40,10 @@ AUTO_END = "<!-- AUTO:END -->"
 GRID = {
     "biz_a": {"anchor": 0.03, "bar": 2.4000},
     "biz_b": {"anchor": 0.50, "bar": 2.3759},
+    # biz_c（小克 2026-12-08 加）：两位分析员各自量的，见 music_src/out/suno/song_c/ 里两份报告。
+    # 一位量到第一条小节线 0.5634 秒、一小节 2.30700 秒，另一位 0.567 秒（±0.01）、2.30698 秒：
+    # 到全曲最后一条小节线（第 52 条）两位差 2.4 毫秒（120.5276 对 120.5300 秒）。
+    "biz_c": {"anchor": 0.563, "bar": 2.3070},
     "rest": {"anchor": 1.765, "bar": 2.66665},
     "title": {"anchor": None, "bar": 3.2000},
 }
@@ -90,6 +94,12 @@ SHORT_BUMP_FAIL_DB = 10.0    # 5.9：新的一路没有起音、却比旧的响�
 DEFAULT_SEAM_PAD_S = 0.25    # 计划、meta 里没写 seam_pad 时的值（和剪辑脚本的 SEAM_PAD 是同一个数）
 SHORT_XFADE_HARD_S = 0.001   # 2.3：短过渡不到这么多秒（包括 0）就等于硬切，FAIL（这套检查量淡入淡出最细用的就是 1 毫秒的窗）
 SHORT_XFADE_MIN_S = 0.005    # 2.3：短过渡不到这么多秒的没有试验过（第四轮的标定从 5 毫秒起），记 WARN
+# ---- 第五轮加的（2026-12-08，营业曲 C 进来以后；理由见 original_jump 旁边的注释）----
+OWN_MATCH_DB = 1.0           # 6.5：成品里这两个 100 毫秒的音量，和「原曲 × 增益」同一处各差不到这么多 dB，才算「原曲本来的起伏」
+                             #      （营业曲 C 那一处量到差 0.1 dB，三首成品整首扫下来最多差 0.4 dB；
+                             #       自测里对得上的最大差 0.9 dB、对不上的最小差 1.2 dB，把这个数夹在中间）
+OWN_FALL_EXTRA_S = 2.0       # 6.5：放行「原曲本来的起伏」之前，要在这一首自己的声音里找有没有突然变轻的地方。找的范围是
+                             #      6.5 看的那 12 秒（换歌点前后各 6 秒），两头再各多看这么多秒（见 check_handoff 的 (c)）
 
 
 # ================================================================ 记录结果
@@ -211,6 +221,117 @@ def grid_of(key: str, plan: dict | None = None) -> dict:
     if key in GRID:
         return GRID[key]
     return GRID.get(v.source_key(key, plan), {}) if plan else {}
+
+
+def handoff_pairs(plan_all: dict, songs: list) -> tuple:
+    """哪几首曲子会互相换歌。小克 2026-12-08 加（营业曲 C 进来以后）。
+
+    返回（[(上一首, 下一首), ...]，[写错的地方（文字）, ...]，[没有着落的 song, ...]，[写在 _solo 里、写对了的 song, ...]）。
+
+    原来的做法是「song 模式的曲子两两都查」。只有 A、B 两首时没问题；加了 C 以后，会多查出 B→C、C→B 两个方向，
+    可是游戏里从来不这样放（A 的搭档要么是 B、要么是 C），那两个方向的气口是凑巧算出来的数，报 FAIL 或 PASS 都没有意义。
+    所以计划里可以写一行 "_pairs"，说清楚哪几对是真的会轮流放的：
+        "_pairs": [["biz_a", "biz_b"], ["biz_a", "biz_c"]]
+    每一对查两个方向，先 x→y，再 y→x；编号 6a、6b、6c…… 照这个顺序排，所以老的 A↔B 还是 6a、6b。
+    没写 "_pairs" 的计划照旧：song 模式的曲子两两都查（顺序也和原来一样）。
+    写错的（不是两个名字、名字不是这份计划里的 song、自己和自己、同一对写了两遍）不查，由调用的地方报 FAIL（0.5）。
+
+    复查后改（卡 W10 的 A3）：写了 "_pairs" 以后，哪一首 song 不在任何一对里，换歌的检查就查不到它。原来只提醒一句（WARN），
+    少写一对、或者写成空列表时，6x 和 7.7 整组不见了，退出码还是 0。现在「没有搭档」由调用的地方报 FAIL，
+    除非计划里明说这一首不参加轮流放：
+        "_solo": ["名字", ...]
+    "_solo" 也要写对：是名字的列表，每个名字是这份计划里的 song，不能同时又写在某一对里，不重复；没写 "_pairs" 时不能单独写。
+    计划里只有一首 song 时没有「搭档」可言，不算。
+
+    第二轮复查后改（卡 W10 的 X4）：多返回一样东西，就是写在 _solo 里、写对了的那几首（原来由调用的地方自己倒推，
+    只有一首 song 时推不出来）；_pairs 写成了不是列表的东西时，_solo 照样看，写对了的那几首不再被说成「没有着落」。
+    """
+    if "_pairs" not in plan_all:
+        bad = ["写了 _solo 却没写 _pairs（没写 _pairs 时 song 两两都查，_solo 不起作用）"] if "_solo" in plan_all else []
+        return [(a, b) for a in songs for b in songs if a != b], bad, [], []
+    raw = plan_all["_pairs"]
+    pairs, bad, seen = [], [], set()
+    if not isinstance(raw, list):
+        bad.append(f"_pairs 应该是一个列表，现在是 {type(raw).__name__}")
+        raw = []
+    for item in raw:
+        if not (isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item)):
+            bad.append(f"{item!r} 不是两个曲子的名字")
+            continue
+        x, y = item
+        if x == y:
+            bad.append(f"{item!r} 是自己和自己")
+        elif x not in songs or y not in songs:
+            bad.append(f"{item!r} 里的 {[k for k in item if k not in songs]} 不是这份计划里的 song（或者 meta 里没有它）")
+        elif frozenset(item) in seen:
+            bad.append(f"{item!r} 这一对写了两遍")
+        else:
+            seen.add(frozenset(item))
+            pairs += [(x, y), (y, x)]
+    used = {k for pair in pairs for k in pair}
+    solo = []
+    if "_solo" in plan_all:
+        solo_raw = plan_all["_solo"]
+        if not (isinstance(solo_raw, list) and all(isinstance(x, str) for x in solo_raw)):
+            bad.append(f"_solo 应该是曲子名字的列表，现在是 {solo_raw!r}")
+        else:
+            for x in solo_raw:
+                if x not in songs:
+                    bad.append(f"_solo 里的 {x!r} 不是这份计划里的 song（或者 meta 里没有它）")
+                elif x in used:
+                    bad.append(f"_solo 里的 {x!r} 又写在 _pairs 的一对里（到底轮不轮流放，只能写一边）")
+                elif x in solo:
+                    bad.append(f"_solo 里的 {x!r} 写了两遍")
+                else:
+                    solo.append(x)
+    lonely = [k for k in songs if k not in used and k not in solo] if len(songs) >= 2 else []
+    return pairs, bad, lonely, solo
+
+
+def check_pairs(rep: Report, plan_all: dict, songs: list) -> list:
+    """0.5：计划里的 _pairs、_solo 写得对不对，每首 song 有没有着落。返回要查的换歌方向 [(上一首, 下一首), ...]。
+
+    复查后改（卡 W10 的 A3）：写了 _pairs 以后，没有搭档的 song 报 FAIL（原来只是 WARN），除非写在 "_solo" 里。
+    少写一对、或者把 _pairs 写成空列表时，换歌的检查会整组不见，不能让它悄悄通过。
+    还看不住的一种：少写的那一对，两首各自还有别的搭档（比如三首两两都轮流放，只写了两对）。那要和播放器的代码对，
+    现在只有试听页在轮流放（A 的搭档是 B 或 C），游戏本体里写轮流放的代码时，_pairs 要重新对一遍。
+    第二轮复查后改（卡 W10 的 Y2）：这一段原来写在 main() 里，自测只能整套重跑才碰得到，「写错」和「没有着落」又总是
+    一起出现，单独拿掉一半自测不会响。现在挪成一个函数，自测拿假计划直接测。
+    没写 _pairs 也没写错的老计划：两两都查，没有什么可核对的，不打印 0.5。
+    """
+    pairs, bad, lonely, solo = handoff_pairs(plan_all, songs)
+    if "_pairs" not in plan_all and not bad:
+        return pairs
+    if "_pairs" in plan_all:
+        listed = f"{len(pairs) // 2} 对：{'、'.join(f'{x}↔{y}' for x, y in pairs[::2]) or '无'}"
+    else:                                                  # 第二轮复查后改（X3）：这时方向不是一对一对排的，不能隔一个取一个来列
+        listed = f"没写 _pairs：song 两两都查（{len(pairs)} 个方向）"
+    rep.check("0.5", "all", "计划里的 _pairs（哪几首会轮流放）写得对，每首 song 都有着落",
+              listed
+              + (f"；写明不参加轮流放的（_solo）：{'、'.join(solo)}" if solo else "")
+              + (f"；写错的：{'；'.join(bad)}" if bad else "")
+              + (f"；没有着落的 song：{'、'.join(lonely)}" if lonely else ""),
+              "每一对是两首不同的 song，都在计划和 meta 里，不重复；每首 song 要么在某一对里，要么写在 _solo 里",
+              not bad and not lonely)
+    for k in lonely:
+        rep.check("0.5", k, "这首 song 写在 _pairs 的某一对里，或者写在 _solo 里（明说它不参加轮流放）",
+                  "都没有：换歌的检查（6、7.7）查不到它", "播放器会让它和别的曲子轮流放，就把那一对补进 _pairs；不会，就写进 _solo",
+                  False)
+    for k in solo:
+        rep.info("0.5", k, "这首 song 写在 _solo 里：不参加轮流放，换歌的检查（6、7.7）不查它", "计划的 _solo 里写明的")
+    return pairs
+
+
+def handoff_id(num: int) -> str:
+    """第 num 个换歌方向（从 1 数）的编号：6a、6b …… 6z，再往后是 6aa、6ab ……
+
+    复查后改（卡 W10 的 A6）：原来超过 26 个方向以后全部挤在「6z」上，报告里分不清是哪一对。
+    """
+    letters, text = "abcdefghijklmnopqrstuvwxyz", ""
+    while num > 0:
+        num, r = divmod(num - 1, len(letters))
+        text = letters[r] + text
+    return "6" + text
 
 
 def heard_join(plan: dict, meta: dict | None = None) -> tuple:
@@ -1765,7 +1886,7 @@ def check_mp3_fidelity(rep: Report, key: str, out: np.ndarray, dec: np.ndarray, 
               and extra_lead <= D_MAX_MS and extra_tail <= D_MAX_MS)
 
 
-# ================================================================ 检查 6：两首营业曲换歌
+# ================================================================ 检查 6：营业曲互相换歌
 
 def tail_fall(x: np.ndarray, span: float) -> dict:
     """一首歌收尾收得急不急：在它最后 span 秒里，任意相邻的两个 100 毫秒之间，音量最多降了多少 dB。
@@ -1790,8 +1911,77 @@ def tail_fall(x: np.ndarray, span: float) -> dict:
     return out
 
 
+def sudden_fall(x: np.ndarray, i0: int, i1: int) -> tuple:
+    """x 的第 i0～i1 个采样点这一段里，任意相邻的两个 100 毫秒之间，音量最多突然降了多少 dB。
+
+    返回（降了多少 dB, 那一处分界是第几个采样点）。第二轮复查后加（卡 W10 的 X1，用在 check_handoff 的 (c)）。
+    和 tail_fall 同一个量法：逐个采样点滑动着量，所以结果和 100 毫秒的格子正好怎么对齐没有关系。
+    两个 100 毫秒都要整个落在这一段里；前一个 100 毫秒已经低于 SILENCE_DB（本来就听不见了）的地方不算；
+    这一段不到 200 毫秒（放不下两个 100 毫秒）时量不了，返回 (0.0, i0)。
+    """
+    w = v.n(0.1)
+    i0, i1 = max(i0, 0), min(i1, len(x))
+    if i1 - i0 < 2 * w:
+        return 0.0, i0
+    c = np.concatenate([[0.0], np.cumsum(np.mean(np.square(x[i0:i1].astype(np.float64)), axis=1))])
+    lv = np.maximum(10.0 * np.log10(np.maximum((c[w:] - c[:-w]) / w, 1e-20)), -99.0)    # lv[i] = x[i0+i : i0+i+w] 的音量
+    drop = np.where(lv[:-w] >= SILENCE_DB, lv[:-w] - lv[w:], 0.0)                       # 第 i 对的分界在 i0 + i + w
+    k = int(np.argmax(drop))
+    return float(drop[k]), i0 + k + w
+
+
+def copied_span(lay: dict, f0: int, count: int) -> tuple | None:
+    """成品里从第 f0 个采样点起的 count 个采样点，整个落在计划里哪一段「原样照抄」的地方。
+
+    返回（这一段在成品里的起点, 终点, 在原曲里的起点），都是采样点；不是整个落在同一段里（碰到淡入、淡出、接缝）就返回 None。
+    """
+    return next(((o0, o1, s0) for o0, o1, s0 in lay["copies"] if o0 <= f0 and f0 + count <= o1), None)
+
+
+def original_jump(dec: np.ndarray, src: np.ndarray | None, lay: dict | None, gain: float, f0: int) -> tuple:
+    """成品（MP3 解码后）里从第 f0 个采样点起的两个 100 毫秒，是不是「原曲本来的起伏」。返回（是不是, 为什么）。
+
+    小克 2026-12-08 加（营业曲 C 进来以后）。C 的开头是「弹一个音、散掉、再弹一个音」：正拍之后 2 秒有一处
+    从 -35 dBFS 回到 -21 dBFS（+13.6 dB），超过了 6.5 的 12 dB。可是这一下是 Suno 原曲自己的起伏，
+    和换歌没有关系。6.5 要抓的是剪出来的毛病（硬切、断档、杂音），不是曲子自己的强弱。
+    这样的地方三首营业曲都有（卡 W10 复查时每 10 毫秒挪一次格子，整首扫过：C 21 处、A 5 处、B 2～3 处
+    （两位复查员数的不一样），全部是「突然变响」，没有一处是变轻）；A、B 以前没碰到，只是 100 毫秒的格子正好没有落在那上面。
+    要同时满足三条才算（缺一条就不算，照旧报）：
+      (1) 这两个 100 毫秒整个落在计划里「原样照抄」的同一段里：没有碰到淡入、淡出、接缝，也没有伸到文件外面；
+      (2) 读得到原曲；
+      (3) 这两个 100 毫秒各自的音量，和「原曲 × 增益」同一处的音量差 ≤ OWN_MATCH_DB：
+          也就是原曲在这里本来就是这样一轻一响。成品被弄坏了（杂音、断档、压低一截）的地方对不上，照旧报。
+    这个函数只管「和原曲对不对得上」，不管是变响还是变轻，也不管附近有没有别的毛病。原曲自己带的断档、压低一截、
+    响杂音也「和原曲对得上」：把它们挡在外面的是 check_handoff 的 (c)（只放行变响的；而且这一首附近不能有突然变轻的地方）。
+    src 是 int16 的原曲，dec 是浮点的成品，lay 是 layout() 的结果，gain 是增益（倍数）。
+    """
+    step = v.n(0.1)
+    if src is None:
+        return False, "读不到原曲"
+    if not lay:
+        return False, "推不出计划的布局"
+    if f0 < 0 or f0 + 2 * step > len(dec):
+        return False, "伸到文件外面了"
+    span = copied_span(lay, f0, 2 * step)
+    if span is None:
+        return False, "碰到了动过的地方（淡入、淡出或接缝）"
+    s = span[2] + (f0 - span[0])
+    if s < 0 or s + 2 * step > len(src):
+        return False, "原曲里没有这一段"
+    ref = src[s:s + 2 * step].astype(np.float64) / 32768.0 * gain
+    got = dec[f0:f0 + 2 * step].astype(np.float64)
+
+    def level(x: np.ndarray) -> float:
+        # 和 vlib.level_frames 同一个量法，同样在 -99 封底：原曲那一格是纯数字静音（全 0）、成品同一格是
+        # MP3 留下的一点点底噪（-110 dBFS 上下）时，两边都算 -99，对得上；不封底的话会差出 90 dB。
+        return max(10.0 * np.log10(max(float(np.mean(np.square(x))), 1e-20)), -99.0)
+
+    diff = max(abs(level(got[:step]) - level(ref[:step])), abs(level(got[step:]) - level(ref[step:])))
+    return diff <= OWN_MATCH_DB, f"和原曲同一处最多差 {diff:.1f} dB"
+
+
 def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, meta_all: dict,
-                  p_dec: np.ndarray, n_dec: np.ndarray) -> None:
+                  p_dec: np.ndarray, n_dec: np.ndarray, sources: dict | None = None) -> None:
     """照播放器的算法把下一首叠上去：下一首开始 = 上一首开始 + 上一首的 handoff - 下一首的 lead_in
 
     两种接法，各查各的（第三轮修：用采样点数来分，不再用浮点数的秒）：
@@ -1799,6 +1989,8 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
       重叠  ：meta 推出来两首重叠至少 1 个采样点。这时要求下一首的正拍踩在上一首的小节线上。
     哪怕只重叠 1 毫秒也按「重叠」查，6.1 多半会报错：这是有意的。两种接法之间没有「差不多算留气口」的中间状态，
     计划想留气口，就要让 meta 里的 handoff - lead_in ≥ 上一首的 duration（正好相等可以）。
+
+    sources：{曲子: int16 的原曲}，只有自测用（塞一份假的原曲进来）；平常不给，6.5 用到时自己从硬盘读。
     """
     pair = f"{prev}→{nxt}"
     mp, mn, pp = meta_all[prev], meta_all[nxt], plan_all[prev]
@@ -1923,7 +2115,7 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
     pw_p, pw_n = 10.0 ** (lp / 10.0), 10.0 ** (ln / 10.0)  # 每一格的功率（判断「这一下是谁变了」时用功率比，不用 dB）
     # 第三轮修（第二轮 M2）。小克 2026-12-07 的改法是：留气口时，只要是某一首「自己的变化」就一律不算突变。
     # 可是不重叠时每一格的总音量就是两首各自相加，任何突变都一定是某一首自己的，结果这一项什么都报不出来。
-    # 现在留气口时只有两种变化不算突变，其余照旧算：
+    # 现在留气口时只有两种变化不算突变，其余照旧算（第五轮又加了第三种 (c)「原曲本来的起伏」，见下面）：
     #   (a) 上一首的收尾：是上一首在变轻；发生在它最后（fade_out + TAIL_EXTRA_S）秒里；而且收得不急
     #       （tail_fall：这一段里任意相邻两个 100 毫秒之间最多降 FADE_STEP_MAX_DB，文件放完以后算静音）。
     #   (b) 下一首从静音里进来：是下一首在变响；发生在它开头 ENTRY_WINDOW_S 秒里；变响之前那一格低于 SILENCE_DB；
@@ -1935,7 +2127,81 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
     tail_from = len(p_dec) - v.n(fade + TAIL_EXTRA_S)      # 上一首的「收尾」从它的第几个采样点开始
     entry_peak = v.db(float(np.abs(n_dec[:v.n(0.005)]).max())) if len(n_dec) else -200.0
     entry_ok = entry_peak <= ENTRY_QUIET_DB
-    odd, expected, normal = [], [], []
+    # 第五轮加（小克 2026-12-08）：留气口时第三种不算突变的变化 —— 原曲本来的起伏（见 original_jump 的说明）。
+    #   (c) 四条都满足才算：是某一首自己在变响；另一首在这两个 100 毫秒里都没有声音（低于 SILENCE_DB）；这两个 100 毫秒
+    #       整个落在这一首「原样照抄」的地方，而且音量和「原曲 × 增益」同一处对得上；这一首自己在附近没有突然变轻的地方。
+    # 复查后改（卡 W10 的 A1，必须改的一条）：只放行变响（delta > 0），变轻的不放行。第一版不分升降，结果原曲自己带的
+    #   「压低一截」和低频的响杂音，只要落在换歌前后 6 秒里，6.5 就从 FAIL 变成 PASS（复查员照剪辑脚本的做法编码成 MP3
+    #   再解码试过）。曲子自己的起伏（弹一个音）只有变响的沿，音是慢慢散掉的；三首成品整首扫下来，超过 12 dB 的
+    #   自然突变 28 处全是变响，所以这样改不影响现有的成品。
+    # 第二轮复查后再改（卡 W10 的 X1，也是必须改的）：光「不放行变轻的」还不够。上一版想的是「那些毛病都带一个变轻的沿，
+    #   那个沿照旧会报」，这句话不成立：6.5 是按固定的 100 毫秒格子量的，压低一截的起点只要不正好在格子线上，变轻的那一下
+    #   就被摊进两格、每格都不到 12 dB，报不出来；只剩变响的那一下，又和原曲对得上，就被放行了（两位复查员各试了几百例：
+    #   格子上看得见的毛病里漏掉一成多，个别位置过半）。现在放行之前多查一条（下面的 own_fall）：在这一首自己的声音里、
+    #   这一下所在的那一段照抄的地方之内、6.5 看的这 12 秒再两头各加 OWN_FALL_EXTRA_S 秒的范围里，挪着格子量
+    #   （sudden_fall），只要有一处突然变轻超过 JUMP_DB，这一段里变响的就都不放行，原因写在「其他突变」那一条后面。
+    #   - 只量照抄的那一段：淡出里本来就有变轻得快的地方（营业曲 A 的收尾有一下 -19.6 dB），那归 (a) 管，不能算进来。
+    #   - 范围取整个检查范围、不只是这一下的前后一两秒：压低得久一些（好几秒）的也要看得见。
+    #   - 现在的成品离 12 dB 这条线还远：四个方向量到的最大值是 8.6 dB（营业曲 A 淡出之前）和 8.4 dB（B、C 的开头）。
+    #   改完以后仍然放得过去的（已知限度。下面的比例是第三轮复查密着扫出来的：两位各自造了十几万例、两万例，
+    #   说的都是「格子上本来看得见的毛病里，原曲也带着时放过去多少」。前三种光看音量分不出来，要靠耳朵）：
+    #   - 原曲自带的压低正好压在音乐本来在变响的地方：「压低的深度 − 那里本来变响的幅度」不超过 12 dB 就量不到。
+    #     三首里本来变响最多的是营业曲 A 的第一个音（0.14 秒，约 16 dB；它前面是静音，开头的压低没有「变轻」可量），
+    #     所以深到 25 dB 上下的都可能漏：压低 0.3 秒，15 dB 的漏一成多，20 dB 的约 4%，25 dB 的不到 1%，
+    #     30 dB 和整段断掉的不漏。漏得最集中的就是营业曲 A 开头的半秒，而 A 是两对里都有的下一首，试听时要留意；
+    #   - 原曲自带的 0.1～0.3 秒响杂音，后面紧跟着本来就响的音：回落不到 12 dB，和「弹一个音」一个样子（漏一成上下）；
+    #   - 慢慢轻下去再一下子回来、一下子响起来再慢慢轻回去：没有突然变轻的沿，和真的弹一个音分不出来，设计上就放行
+    #     （自测里的 sag、swell 就是这个形状）。这一类漏四成到八成多；
+    #   - 变轻的那一下落在量的范围之外（压低了很久才回来；实际量得到的是换歌点前后约 7.9 秒，最外面 0.1 秒量不到），
+    #     或者落在淡入、淡出、接缝里，或者紧挨着它们的 100 毫秒里（变轻的沿前后各要有一个完整的 100 毫秒落在照抄的
+    #     那一段里才量得到）。其中「照抄段最后 100 毫秒」这一条（第三轮的 X2：上一首淡出之前的一声响杂音，比音乐响
+    #     12～30 dB，回落的那一下被 (a) 当成正常的收尾）有现成的改法：下面 own_fall 的范围在照抄段结尾多伸一个 step。
+    #     两位复查员在内存里试过管用；这一版没有改（改判定要再请人查一轮），待办记在 AGENT_LOG 卡 W10 的第三轮；
+    #   - 原来就有、不是这几轮改出来的：0.1 秒的断档不在格子线上时，两个沿都被摊开，6.5 一直看不见
+    #     （全是 0 的断档另有 10.5 在查）。这一种不是量不到：不看格子、直接挪着量，九成以上看得见。这一版没有加，
+    #     因为营业曲 C 的 56 秒处自己就有一下 11.3 dB，离 12 dB 只差 0.7，要不要加以后再权衡。
+    #     同样原来就有的两处：只断一个声道几乎看不见（两个声道合起来量只差 3 dB）；下一首开头 0.5 秒里的深压低或断档，
+    #     就算只有成品坏，也会被 (b) 当成「从静音里进来」。
+    # 排在 (a)(b) 后面：(a)(b) 认的变化归它们；它们不认的开头、收尾的变化，落在照抄的地方并且和原曲对得上的，也归这一条
+    #   （硬切进来的开头不会：第一对 100 毫秒有一半在文件开始之前，不在照抄的地方）。
+    # 原曲和布局用到时才读，读不到就不算（照旧报）；没有放行的原因写在「其他突变」那一条后面（卡 W10 的 C2）。
+    # 已知的小毛病（卡 W10 的 C1，原来就有，不是这次改出来的）：6.5 的结果和 100 毫秒的格子落在哪里有关。营业曲 A 文件
+    #   开头的第一个音（-40 → -24 dBFS），在某一种格子相位下（下一首晚 60 毫秒进来）既不算「从静音里进来」（前一格不低于
+    #   -45 dBFS），又有一格压在淡入上、不算照抄，会报 FAIL。现在的计划不在那个相位上。格子落在下一首的哪里，只看
+    #   下一首自己的 lead_in（它的开头留多长），和上一首的 handoff_at 没有关系（第二轮复查 X2）：以后改营业曲 A 开头的剪法，
+    #   6.5 突然报「换歌点 -1.4 秒，下一首自己的变化」时，先想到这个。要根治，得让这一条在淡入那一段里拿
+    #   「原曲 × 增益 × 淡入曲线」来比。
+    src_cache, lay_cache, fall_cache = dict(sources or {}), {}, {}
+
+    def original(key: str, dec: np.ndarray, f0: int) -> tuple:
+        if key not in src_cache:
+            try:
+                src_cache[key] = v.read_wav_int16(v.src_wav(key, plan_all[key]))
+            except Exception:  # noqa: BLE001  读不到原曲：这一条不适用
+                src_cache[key] = None
+        if key not in lay_cache:
+            try:
+                lay_cache[key] = layout(plan_all[key], meta_all[key])
+            except Exception:  # noqa: BLE001  计划推不出布局：这一条不适用
+                lay_cache[key] = None
+        gain = 10.0 ** (meta_all[key].get("gain_db", 0.0) / 20.0)
+        return original_jump(dec, src_cache[key], lay_cache[key], gain, f0)
+
+    def own_fall(key: str, dec: np.ndarray, f0: int, shift: int) -> tuple:
+        """这一首自己在附近最多突然变轻多少 dB、那一处在换歌点前后几秒（范围和理由见上面 X1 那一段）。
+
+        只在 original() 认了以后才调用（这时布局一定推得出来，这两格也一定落在某一段照抄的地方里）。
+        f0 是这一首自己的第几个采样点；shift 是这一首的第 0 个采样点在上一首时间轴上的位置（上一首是 0，下一首是 off）。
+        同一首的同一段只量一次。
+        """
+        span = copied_span(lay_cache[key], f0, 2 * step)
+        if (key, span[0]) not in fall_cache:
+            extra = v.n(OWN_FALL_EXTRA_S)
+            drop, at = sudden_fall(dec, max(span[0], a - extra - shift), min(span[1], b + extra - shift))
+            fall_cache[(key, span[0])] = (drop, (at + shift - (a + centre * step)) / SR)
+        return fall_cache[(key, span[0])]
+
+    odd, expected, normal, own = [], [], [], []
     for k in range(len(lm) - 1):
         delta = lm[k + 1] - lm[k]
         if abs(delta) <= JUMP_DB or max(lm[k], lm[k + 1]) < SILENCE_DB:
@@ -1958,7 +2224,24 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
         if breath and not by_prev and delta > 0 and edge - off < v.n(ENTRY_WINDOW_S) and ln[k] < SILENCE_DB and entry_ok:
             normal.append(f"{delta:+.1f} dB（换歌点 {when:+.1f} 秒，下一首从静音里进来）")
             continue
-        odd.append(f"{delta:+.1f} dB（换歌点 {when:+.1f} 秒，{label}）")
+        why = ""
+        if breath and delta > 0:                           # (c) 只看变响的；变轻的不放行，也不用写原因
+            other = ln if by_prev else lp                  # 另一首在这两格里的音量
+            if max(other[k], other[k + 1]) >= SILENCE_DB:
+                why = "；不算原曲本来的起伏：另一首在这里还有声音"
+            else:
+                key, own_dec, shift = (prev, p_dec, 0) if by_prev else (nxt, n_dec, off)
+                f0 = a + k * step - shift                  # 这两格在这一首自己的文件里从第几个采样点起
+                same, reason = original(key, own_dec, f0)
+                if same:
+                    drop, where = own_fall(key, own_dec, f0, shift)
+                    if drop <= JUMP_DB:
+                        own.append(f"{delta:+.1f} dB（换歌点 {when:+.1f} 秒，{who}；它自己附近最多突然变轻 {drop:.1f} dB）")
+                        continue
+                    reason = (f"和原曲对得上，可是这一首自己在附近突然变轻过 {drop:.1f} dB（换歌点 {where:+.2f} 秒，挪着格子量的），"
+                              "像原曲自带的断档、压低一截或杂音")
+                why = f"；不算原曲本来的起伏：{reason}"
+        odd.append(f"{delta:+.1f} dB（换歌点 {when:+.1f} 秒，{label}{why}）")
     if breath:
         tail_text = (f"上一首最后 {fade + TAIL_EXTRA_S:.2f} 秒里相邻两个 100 毫秒之间最多降 {tail['drop']:.1f} dB"
                      + (f"（在结尾前 {tail['before_end'] * 1000:.0f} 毫秒：{tail['up']:.1f} → {tail['lo']:.1f} dBFS）" if tail["drop"] > 0 else "")
@@ -1969,12 +2252,18 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
         if not entry_ok and any("下一首自己的变化" in q for q in odd):
             odd.append(f"下一首不是从静音里进来的：文件最开头 5 毫秒的峰值 {entry_peak:.1f} dBFS（要 ≤ {ENTRY_QUIET_DB:.0f} dBFS）")
         rep.check(f"{cid}.5", pair,
-                  f"相邻两个 100 毫秒之间没有超过 {JUMP_DB:.0f} dB 的突变（下一首的正拍、上一首的收尾、下一首从静音里进来除外）",
+                  f"相邻两个 100 毫秒之间没有超过 {JUMP_DB:.0f} dB 的突变（下一首的正拍、上一首的收尾、下一首从静音里进来、原曲本来的起伏除外）",
                   f"正拍那一下：{'、'.join(expected) or '没有超过 12 dB'}；留气口时算正常的：{'、'.join(normal) or '无'}；"
+                  f"原曲本来的起伏（照抄的地方，和原曲对得上）：{'、'.join(own) or '无'}；"
                   f"{tail_text}；其他突变：{'、'.join(odd) or '无'}",
-                  f"其他突变：无。留气口时只有两种变化算正常：上一首最后（fade_out + {TAIL_EXTRA_S}）秒里变轻，"
+                  f"其他突变：无。留气口时只有三种变化算正常：上一首最后（fade_out + {TAIL_EXTRA_S}）秒里变轻，"
                   f"而且任意相邻两个 100 毫秒之间降 ≤ {FADE_STEP_MAX_DB:.0f} dB；下一首开头 {ENTRY_WINDOW_S} 秒里"
-                  f"从静音（< {SILENCE_DB:.0f} dBFS，文件最开头 5 毫秒峰值 ≤ {ENTRY_QUIET_DB:.0f} dBFS）变响", not odd)
+                  f"从静音（< {SILENCE_DB:.0f} dBFS，文件最开头 5 毫秒峰值 ≤ {ENTRY_QUIET_DB:.0f} dBFS）变响；"
+                  f"原曲本来的起伏（只算突然变响的：只有一首在响，这两个 100 毫秒落在它原样照抄的地方，"
+                  f"音量和原曲 × 增益各差 ≤ {OWN_MATCH_DB:g} dB；而且这一首在换歌点前后 {6 + OWN_FALL_EXTRA_S:g} 秒、"
+                  f"同一段照抄的地方里，挪着格子量也没有超过 {JUMP_DB:.0f} dB 的突然变轻。"
+                  "分不出来的几种见代码里 (c) 的说明：压得浅又正好压在变响的地方、响杂音后面紧跟着响的音、压低了很久才回来）",
+                  not odd)
     else:
         rep.check(f"{cid}.5", pair, f"相邻两个 100 毫秒之间没有超过 {JUMP_DB:.0f} dB 的突变（下一首的正拍除外）",
                   f"正拍那一下：{'、'.join(expected) or '没有超过 12 dB'}；其他突变：{'、'.join(odd) or '无'}",
@@ -2065,6 +2354,7 @@ def check_handoff(rep: Report, cid: str, prev: str, nxt: str, plan_all: dict, me
 # ================================================================ 检查 7：响度（MP3 编码以后）
 
 def check_loudness(rep: Report, keys: list, plan_all: dict, meta_all: dict, ffmpeg: str, dec_paths: dict) -> None:
+    """7.7（换歌时的响度落差）只算会轮流放的那几对，见 handoff_pairs。"""
     ends = {}
     for k in keys:
         plan, meta = plan_all[k], meta_all[k]
@@ -2111,13 +2401,10 @@ def check_loudness(rep: Report, keys: list, plan_all: dict, meta_all: dict, ffmp
                      f"前奏 {intro:.1f} LUFS，循环体 {body:.1f} LUFS，整个文件 {own_i:.1f} LUFS")
         del x
     songs = [k for k in keys if plan_all[k]["mode"] == "song"]
-    for prev in songs:
-        for nxt in songs:
-            if prev == nxt:
-                continue
-            diff = ends[nxt][0] - ends[prev][1]
-            rep.info("7.7", f"{prev}→{nxt}", "换歌时的响度落差：下一首头 10 秒 - 上一首尾 10 秒",
-                     f"{ends[nxt][0]:.1f} - ({ends[prev][1]:.1f}) = {diff:+.1f} LU")
+    for prev, nxt in handoff_pairs(plan_all, songs)[0]:
+        diff = ends[nxt][0] - ends[prev][1]
+        rep.info("7.7", f"{prev}→{nxt}", "换歌时的响度落差：下一首头 10 秒 - 上一首尾 10 秒",
+                 f"{ends[nxt][0]:.1f} - ({ends[prev][1]:.1f}) = {diff:+.1f} LU")
 
 
 # ================================================================ 写报告
@@ -2151,7 +2438,7 @@ def write_report(rep: Report, plan_hash: str, meta_hash: str, exit_code: int) ->
         else:
             text = text.rstrip("\n") + "\n\n" + section + "\n"
     else:
-        text = "# Suno 四首曲子：信号层面的核对\n\n" + section + "\n"
+        text = "# Suno 的几首曲子：信号层面的核对\n\n" + section + "\n"
     REPORT_PATH.write_text(text, encoding="utf-8", newline="\n")
     print(f"报告的自动生成段已写进 {v.rel(REPORT_PATH)}", flush=True)
 
@@ -2173,7 +2460,7 @@ def guard(rep: Report, cid: str, track: str, fn, *args):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="核对 Suno 四首曲子的剪辑（信号层面）")
+    ap = argparse.ArgumentParser(description="核对 Suno 几首曲子的剪辑（信号层面）")
     ap.add_argument("--write-report", action="store_true", help="把结果表格写进 verify_signal.md 的自动生成段")
     ap.add_argument("--plan", type=Path, default=v.PLAN_PATH, help="换一份计划文件（只在自测时用）")
     ap.add_argument("--meta", type=Path, default=v.META_PATH, help="换一份 meta 文件（只在自测时用）")
@@ -2264,18 +2551,15 @@ def main() -> int:
                 guard(rep, "9", k, check_loop_continuity, rep, k, out, meta, plan)
             del src, out, d, d_raw
 
-        # 两首营业曲互相换歌（用 MP3 解码后的声音，照播放器的算法叠）
+        # 营业曲互相换歌（用 MP3 解码后的声音，照播放器的算法叠）。
+        # 小克 2026-12-08 改：只查会轮流放的那几对（计划里的 "_pairs"；没写就和原来一样两两都查），见 handoff_pairs。
         songs = [k for k in keys if plan_all[k]["mode"] == "song"]
-        loaded = {k: v.read_wav(dec[k]).astype(np.float32) for k in songs}
-        num = 0
-        for prev in songs:
-            for nxt in songs:
-                if prev == nxt:
-                    continue
-                num += 1
-                cid = f"6{'abcdefgh'[min(num, 8) - 1]}"
-                guard(rep, cid, f"{prev}→{nxt}", check_handoff, rep, cid, prev, nxt, plan_all, meta_all,
-                      loaded[prev], loaded[nxt])
+        pairs = check_pairs(rep, plan_all, songs)          # 0.5：_pairs、_solo 写得对不对（说明见 check_pairs）
+        loaded ={k: v.read_wav(dec[k]).astype(np.float32) for k in {k for pair in pairs for k in pair}}
+        for num, (prev, nxt) in enumerate(pairs, 1):
+            cid = handoff_id(num)
+            guard(rep, cid, f"{prev}→{nxt}", check_handoff, rep, cid, prev, nxt, plan_all, meta_all,
+                  loaded[prev], loaded[nxt])
         del loaded
 
         guard(rep, "7", "all", check_loudness, rep, keys, plan_all, meta_all, ffmpeg, dec)

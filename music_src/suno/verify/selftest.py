@@ -1,6 +1,6 @@
 """检查「检查工具」自己：故意弄坏一些东西，看 run_verify.py 抓不抓得到。
 
-一个永远报 PASS 的检查工具没有用。这里分八段：
+一个永远报 PASS 的检查工具没有用。这里分九段：
   A. 循环曲（rest）：在内存里把剪好的声音弄坏（加咔哒声、挖一段静音、把接缝改坏、去掉交叉过渡……），
      直接调用 run_verify.py 里的检查函数，看对应的那一条有没有变成 FAIL。
   A2. 淡入淡出的形状（淡出最长的那首营业曲）：淡出中途突然轻一截、换成直线，2.2 要报 FAIL。
@@ -9,6 +9,15 @@
   C. 换歌，现在的接法（留气口）：气口太长、正拍不在 meta 说的地方、上一首结尾有杂音 / 断档 / 被硬砍、
      下一首硬切进来……看 6.1、6.4、6.5、6.6 报不报。最后几条（「复查后补的」）各看住修理里的一处细节：
      把那一处退回去或者把门槛放松，那一条的结果就会变。
+     第五轮加（营业曲 C 进来以后）：6.5 的第三种正常变化「原曲本来的起伏」。原曲自己突然变响的地方不该报，
+     成品被弄坏的地方照样要报：在内存里造一份假的原曲来测，再直接调用 original_jump 测它的几个条件；
+     计划里写了别的轮流放的搭档（A↔C）时，没弄坏的那几对也各跑一遍。
+     复查后改（卡 W10）：只放行变响，原曲自己带的「压低一截」是反例；补了复查员指出没有用例看着的地方
+     （两格各自都要比、读不到原曲、另一首只在一格里有声音、上一首那一边、增益、几处范围保护）。
+     第二轮复查后改（卡 W10 的 X1）：放行之前，这一首自己在附近不能有突然变轻的地方（挪着格子量）。原曲自带的压低一截，
+     起点在格子里挪 10～90 毫秒各造一次，每一次都要报（上一版只在格子线上造了一例，漏掉的相位看不出来）；
+     压得浅的、压得久的、上一首那一边的、变轻的那一下落在检查范围两头之外一点的，各有一条；12 dB 的门槛两边各夹一条；
+     淡出不算在里面（营业曲 A 淡出之前的起伏照样放行）；另外直接调用 sudden_fall 测它的范围和边界。
   D. 换歌，重叠的接法：现在的计划不重叠，这一支代码平时走不到。这里在内存里把 handoff 挪回上一首收尾的
      小节线（第一轮的接法），先看没弄坏时 6.1、6.2、6.3 都过，再弄坏看它们报不报。
   E. 把 meta 抄一份到系统临时文件夹并改错（循环点偏 0.5 秒、lead_in 偏几十毫秒、响度写错、真峰值写错……），
@@ -16,9 +25,9 @@
      顺便核对几条「不该是 FAIL、也不该是空的 PASS」的结果（9.6 title 是 WARN，不重叠时 6.3 是 INFO），
      以及整套流程里短过渡的循环曲走短过渡分支、其余循环曲走老分支，每首循环曲的 9.x 都真的查了
      （写了 source 的那一首也在内：它的小节格子是借原曲的，以前这里把它悄悄跳过了）。
-  E2. 计划里的 source（第四轮收尾加）：抄一份只有两首曲子的计划到系统临时文件夹，一首的 source 写错名字，
-     另一首的 source 那一首不在计划里（原曲文件在），用 --plan 再整套跑一遍：前一首 0.3、0.4 报 FAIL、脚本不能停在半路，
-     后一首 0.3 要过、9.x 照查。
+  E2. 计划里的 source（第四轮收尾加）：抄一份只有三首曲子的计划到系统临时文件夹（两首 song、一首循环曲），一首 song 的
+     source 写错名字，循环曲的 source 那一首不在计划里（原曲文件在），用 --plan 再整套跑一遍：前一首 0.3、0.4 报 FAIL、
+     脚本不能停在半路，后一首 0.3 要过、9.x 照查。
   F. 短过渡的循环曲（biz_a_loop，循环前的过渡只有 20 毫秒，等于「一刀切」；第四轮加，排在 E 前面跑）：
      检查 5 这时不查 5.1～5.6，改查 5.7～5.10。在内存里用 build_suno.py 的 render_loop 按改过的计划重做
      （循环点挪到响处、挪到一个起音之后、新的一路没有起音、接到安静处、过渡改长改短……），直接调用 check_xfade，
@@ -27,6 +36,13 @@
      短过渡由 2.3 逐个采样点核对（过渡写成 0、硬切冒充过渡、换成直线过渡都要报，照算法做的 5～99 毫秒不能误报）；
      新的一路接进更安静的地方 5.9 要报 FAIL；同一段声音换一种写法（循环点往后挪、seam_pad 加长），9.3、9.4、9.8、9.5 的读数要一样；
      没有小节格子的曲子 9.1、9.5、9.6 要写「查不了」；还有几条专门对着「把判断逻辑改坏」的用例。
+  G. 哪几首会轮流放（计划里的 "_pairs"，小克 2026-12-08 加，营业曲 C 进来以后）：直接调用 handoff_pairs，
+     看没写 _pairs 时是不是和原来一样两两都查、写了以后是不是只查写出来的那几对、写错的各种样子是不是都认得出来。
+     复查后加（卡 W10）：不参加轮流放的 song 要写进 "_solo"，没写的算「没有搭档」；换歌方向的编号不重复。
+     第二轮复查后加：0.5 那一段从 main() 里挪成了 check_pairs，这里拿假计划直接测它打印的每一行
+     （只有写错、只有没着落、两样都有、都没有、_solo 写对、写了 _solo 没写 _pairs、正好两首、只有一首）。
+     整套流程里的表现放在 E、E2 里顺便查：E 看换歌的那几行（6x、7.7）是不是正好是会轮流放的那几对、编号对不对；
+     E2 的假计划里有两首 song、写了一对其中一个名字不存在，看 0.5 报不报 FAIL、那一对是不是不查、没有搭档的两首是不是各报一条 FAIL。
 仓库里的文件一个都不改。临时的声音文件放系统临时文件夹，跑完就删。
 
 用法：
@@ -330,9 +346,9 @@ def part_handoff(plan_all: dict, meta_all: dict, tmp: Path, ffmpeg: str) -> None
     noise = (0.5 * rng.standard_normal((v.n(0.1), 2))).astype(np.float32)     # 100 毫秒很响的杂音（约 -6 dBFS）
 
     def handoff(prev: str, nxt: str, p_dec: np.ndarray, n_dec: np.ndarray, meta: dict | None = None,
-                plan: dict | None = None, cid: str = "6a") -> rv.Report:
+                plan: dict | None = None, cid: str = "6a", sources: dict | None = None) -> rv.Report:
         rep = rv.Report(quiet=True)
-        rv.check_handoff(rep, cid, prev, nxt, plan or plan_all, meta or meta_all, p_dec, n_dec)
+        rv.check_handoff(rep, cid, prev, nxt, plan or plan_all, meta or meta_all, p_dec, n_dec, sources)
         return rep
 
     def what_of(rep: rv.Report, cid: str) -> str:
@@ -477,6 +493,365 @@ def part_handoff(plan_all: dict, meta_all: dict, tmp: Path, ffmpeg: str) -> None
         expect(f"上一首结尾前 2.0 秒起突然轻 35 dB（在收尾的范围里面，但比每 100 毫秒 {rv.FADE_STEP_MAX_DB:.0f} dB 的上限急）",
                handoff(b, a, x, da, cid="6b"), ["6b.5"])
 
+    # ---------------- 第五轮加（小克 2026-12-08，营业曲 C 进来以后）：6.5 的第三种正常变化「原曲本来的起伏」
+    # 营业曲 C 的原曲开头自己有一处突然变响（+13.6 dB：弹一个音、散掉、再弹一个音），不是剪出来的，6.5 不该报；
+    # 成品被弄坏的地方照样要报。这里在内存里造：让一首歌「1 秒里慢慢轻下去 20 dB，再突然回来」（只有一个变响的沿，
+    # 和真的起音一个样子），成品（MP3 解码后）和一份假的原曲各造一次。造在同一处、造得一样，就等于「原曲本来就是这样」。
+    # 复查后改（卡 W10）：第一版造的是「压低 0.3 秒」，那其实是断档的样子，不该放行（A1）。现在它是反例；
+    # 另外补了复查员指出没有用例看着的地方（A2、B1～B5、B7），每一条后面写着它看住的是哪一处。
+    own_none = "原曲本来的起伏（照抄的地方，和原曲对得上）：无"
+    step = v.n(0.1)
+    sag_n = v.n(1.0) + step
+
+    def put(x: np.ndarray, i0: int, part: np.ndarray) -> np.ndarray:
+        """抄一份 x，把从 i0 起的一段换成 part（原曲是 int16，换进去之前四舍五入）"""
+        y = x.copy()
+        y[i0:i0 + len(part)] = to_int16(part) if x.dtype == np.int16 else part.astype(x.dtype)
+        return y
+
+    def sag(x: np.ndarray, i1: int, down: float) -> np.ndarray:
+        """第 i1 个采样点之前慢慢轻下去（1 秒里按 dB 匀速轻到 -down，再保持 0.1 秒），到 i1 突然回来"""
+        shape = np.concatenate([np.linspace(0.0, -down, sag_n - step, endpoint=False), np.full(step, -down)])
+        return put(x, i1 - sag_n, x[i1 - sag_n:i1].astype(np.float64) * (10 ** (shape / 20))[:, None])
+
+    def swell(x: np.ndarray, i0: int, up: float) -> np.ndarray:
+        """第 i0 个采样点突然响 up dB，保持 0.1 秒，再用 1 秒按 dB 匀速回到原来的音量（也只有一个变响的沿）"""
+        shape = np.concatenate([np.full(step, up), np.linspace(up, 0.0, sag_n - step, endpoint=False)])
+        return put(x, i0, x[i0:i0 + sag_n].astype(np.float64) * (10 ** (shape / 20))[:, None])
+
+    def dip(x: np.ndarray, i0: int, i1: int, down: float) -> np.ndarray:
+        """i0～i1 这一段整个压低 down dB（两头都是硬的：一个变轻的沿、一个变响的沿）"""
+        return put(x, i0, x[i0:i1].astype(np.float64) * 10 ** (-down / 20))
+
+    def spot(key: str, i1: int) -> int | None:
+        """成品第 i1 个采样点的前 1.4 秒到后 0.3 秒都在同一段「原样照抄」的地方时，返回它在原曲里是第几个采样点"""
+        lay = rv.layout(plan_all[key], meta_all[key])
+        sp = next(((o0, o1, s0) for o0, o1, s0 in lay["copies"] if o0 <= i1 - v.n(1.4) and i1 + v.n(0.3) <= o1), None)
+        return None if sp is None else sp[2] + (i1 - sp[0])
+
+    h_b = meta_all[b]["handoff"]
+    f1 = v.n(meta_all[a]["lead_in"] + 3.0) + v.n(0.3)      # 下一首（a）里「突然回来」的那一点：换歌点之后 3.3 秒，在 100 毫秒的格子线上
+    e1 = v.n(h_b - 6.0) + 13 * step                        # 上一首（b）里「突然回来」的那一点：换歌点之前 4.7 秒，也在格子线上
+    s1, sb = spot(a, f1), spot(b, e1)
+    tail_from = len(db_) - v.n(plan_all[b].get("fade_out", 0.0) + rv.TAIL_EXTRA_S)
+    ready = s1 is not None and sb is not None and e1 + step <= tail_from
+    if not ready:
+        record(False, f"{a} 正拍之后 3.3 秒、或者 {b} 换歌点之前 4.7 秒那里不在原样照抄的地方（或者已经进了收尾），"
+                      "「原曲本来的起伏」这几条测不了（请更新自测）")
+    else:
+        src_a = v.read_wav_int16(v.src_wav(a, plan_all[a]))
+        src_b = v.read_wav_int16(v.src_wav(b, plan_all[b]))
+        bent = sag(da, f1, 20.0)                           # 成品：下一首正拍之后 3.3 秒突然变响 20 dB
+
+        def m_of(rep: rv.Report) -> str:
+            return measured_of(rep, "6b.5")
+
+        rep = handoff(b, a, db_, bent, cid="6b", sources={a: sag(src_a, s1, 20.0)})
+        expect_status("下一首正拍之后 3.3 秒突然变响 20 dB（之前 1 秒慢慢轻下去），原曲同一处也一样（原曲本来的起伏）",
+                      rep, {"6b.5": "PASS"}, no_fail=True)
+        record(own_none not in m_of(rep) and "秒，下一首；它自己附近最多突然变轻" in m_of(rep),
+               f"这一处记在「原曲本来的起伏」里，写着是下一首的、它自己附近最多突然变轻多少（量到的：……{m_of(rep)[40:170]}……）")
+        # 只有成品变了（原曲没有）：前一格比原曲轻 20 dB、后一格和原曲一样。看住「两格都要比」的前一半
+        # （只比后一格、或者比的两格整体后移一格，这一条就不报了）
+        rep = handoff(b, a, db_, bent, cid="6b")
+        expect("同一处突然变响 20 dB，可是原曲那里没有（是成品被弄坏了）", rep, ["6b.5"])
+        record("不算原曲本来的起伏：和原曲同一处最多差" in m_of(rep),
+               f"没有放行的原因写在那一条后面（量到的：……{m_of(rep)[-130:]}）")
+        # 1 dB 的门槛夹在这两条中间：差 1.5 dB 不算，差 0.5 dB 算（门槛放松到 1.5 以上、收紧到 0.5 以下，各有一条会变）
+        expect(f"同一处成品轻下去 20 dB、原曲只轻下去 18.5 dB（差 1.5 dB，超过 {rv.OWN_MATCH_DB:g} dB：对不上）",
+               handoff(b, a, db_, bent, cid="6b", sources={a: sag(src_a, s1, 18.5)}), ["6b.5"])
+        expect_status(f"同一处成品轻下去 20 dB、原曲轻下去 19.5 dB（差 0.5 dB，在 {rv.OWN_MATCH_DB:g} dB 以内：对得上）",
+                      handoff(b, a, db_, bent, cid="6b", sources={a: sag(src_a, s1, 19.5)}), {"6b.5": "PASS"})
+        # 对照（不看住新代码，只是确认假的原曲本身不会惹出报错）：成品没动，只有假的原曲变了
+        rep = handoff(b, a, db_, da, cid="6b", sources={a: sag(src_a, s1, 20.0)})
+        expect_status("对照：成品没动，只有假的原曲那里变了（成品里没有突变，不该报）", rep, {"6b.5": "PASS"}, no_fail=True)
+        record(own_none in m_of(rep), "对照：成品里没有突变时，「原曲本来的起伏」那一栏是「无」")
+
+        # A1：只放行变响。原曲同一处也「压低 0.3 秒」（断档的样子）时，变轻的那个沿照样要报，后面不带「不算」的原因。
+        # 第二轮复查后改（卡 W10 的 X1）：变响的那个沿虽然和原曲对得上，现在也不放行了（这一首自己在附近突然变轻过），原因写在后面。
+        fell = "不算原曲本来的起伏：和原曲对得上，可是这一首自己在附近突然变轻过"
+        n03 = v.n(0.3)
+        rep = handoff(b, a, db_, dip(da, f1 - n03, f1, 20.0), cid="6b", sources={a: dip(src_a, s1 - n03, s1, 20.0)})
+        expect("下一首正拍之后 3 秒有 0.3 秒压低 20 dB，原曲同一处也一样（原曲自己带的断档：两个沿都不放行）", rep, ["6b.5"])
+        record(own_none in m_of(rep) and "下一首自己的变化）" in m_of(rep) and f"下一首自己的变化；{fell}" in m_of(rep),
+               "压低 0.3 秒时，「原曲本来的起伏」那一栏是「无」；变轻的沿记在「其他突变」里、后面不带原因；"
+               "变响的沿也记在「其他突变」里、原因写的是这一首自己在附近突然变轻过")
+        # B1：只有后一格和原曲对不上。从 3.3 秒起成品一直比原曲响 20 dB：前一格和原曲一样，后一格对不上
+        # （只比前一格、或者比的两格整体前移一格，这一条就不报了）
+        loud = da.copy()
+        loud[f1:] *= 10.0
+        expect("下一首从正拍之后 3.3 秒起一直响 20 dB（原曲没有：前一格和原曲一样，后一格对不上）",
+               handoff(b, a, db_, loud, cid="6b"), ["6b.5"])
+        # B2：读不到原曲、推不出布局时不放行（check_handoff 这一层的两个出错分支）
+        p2 = copy.deepcopy(plan_all)
+        p2[a]["source"] = "selftest_no_such_track"
+        rep = handoff(b, a, db_, bent, plan=p2, cid="6b")
+        expect("原曲本来的起伏，可是下一首的原曲读不到（计划里的 source 写成一首不存在的曲子）", rep, ["6b.5"])
+        record("读不到原曲" in m_of(rep) and "推不出计划的布局" not in m_of(rep), "读不到原曲时，报告里写明了是读不到原曲")
+        p3 = copy.deepcopy(plan_all)
+        del p3[a]["segments"]
+        rep = handoff(b, a, db_, bent, plan=p3, cid="6b", sources={a: sag(src_a, s1, 20.0)})
+        expect("原曲本来的起伏，可是下一首的计划推不出布局（segments 没了）", rep, ["6b.5"])
+        record("推不出计划的布局" in m_of(rep) and "读不到原曲" not in m_of(rep),
+               "推不出布局时，报告里写的是推不出布局（第二轮复查 X4：原来和「读不到原曲」并成一句，分不清是哪一种）")
+        # B7：增益要取这一首自己的（不依赖营业曲 C 的真数据）。meta 里多写 3 dB，假的原曲整体轻 3 dB，两样正好抵消
+        m = copy.deepcopy(meta_all)
+        m[a]["gain_db"] = meta_all[a].get("gain_db", 0.0) + 3.0
+        quiet_src = to_int16(sag(src_a, s1, 20.0).astype(np.float32) * np.float32(10 ** (-3.0 / 20)))
+        expect_status("meta 里下一首的增益多写 3 dB、假的原曲整体轻 3 dB（两样抵消，照样对得上）",
+                      handoff(b, a, db_, bent, m, cid="6b", sources={a: quiet_src}), {"6b.5": "PASS"})
+        del quiet_src
+
+        # 另一首在这两格里都要没有声音（低于 SILENCE_DB）才算：上一首放完以后还垫着一层杂音时，
+        # 杂音轻到 -60 dBFS（听不见）照样算原曲的起伏；响到 -40 dBFS（听得见，两首叠着）就不算，照旧报。
+        def with_floor(level_db: float, t0: float | None = None, t1: float | None = None) -> np.ndarray:
+            """上一首后面接上静音，再垫一层杂音：从它结尾前 2 秒（或换歌点 t0 秒）垫到换歌点之后 6.5 秒（或 t1 秒）。
+
+            杂音后面留 3 秒静音，免得「上一首收尾太急」也来报错（那样光看 FAIL 分不出是哪一条在起作用）。
+            """
+            x2 = np.concatenate([db_, np.zeros((max(v.n(h_b + 9.5) - len(db_), 0), 2), dtype=np.float32)])
+            i2 = len(db_) - v.n(2.0) if t0 is None else v.n(h_b + t0)
+            i3 = v.n(h_b + 6.5) if t1 is None else v.n(h_b + t1)
+            x2[i2:i3] += (10 ** (level_db / 20) * rng.standard_normal((i3 - i2, 2))).astype(np.float32)
+            return x2
+
+        fake_a = sag(src_a, s1, 20.0)
+        rep = handoff(b, a, with_floor(-60.0), bent, cid="6b", sources={a: fake_a})
+        expect_status("原曲本来的起伏，上一首放完以后垫着 -60 dBFS 的杂音（听不见，照样算）", rep, {"6b.5": "PASS"})
+        record(own_none not in m_of(rep), "垫着 -60 dBFS 的杂音时，这一处照样记在「原曲本来的起伏」里")
+        # B3：杂音只垫在两格中的一格也不算（把「两格里响的那一格」换成「轻的那一格」、或者只看其中一格，下面总有一条不报）
+        for name, t0, t1 in (("两格都垫着", None, None),
+                             ("只垫到变响之前（前一格有，后一格没有）", 1.3, 3.3),
+                             ("只垫在变响之后 0.3 秒（前一格没有，后一格有）", 3.3, 3.6)):
+            rep = handoff(b, a, with_floor(-40.0, t0, t1), bent, cid="6b", sources={a: fake_a})
+            expect(f"原曲本来的起伏，可是上一首放完以后还垫着 -40 dBFS 的杂音（{name}）：另一首有声音，不算", rep, ["6b.5"])
+            record(own_none in m_of(rep) and "下一首自己的变化；不算原曲本来的起伏：另一首在这里还有声音" in m_of(rep)
+                   and "收尾太急" not in m_of(rep),
+                   f"杂音{name}时，这一处没有记进「原曲本来的起伏」，记在「其他突变」里，原因写的是另一首还有声音")
+        del fake_a
+
+        # B5：上一首那一边。上一首在换歌点之前 4.7 秒（照抄的地方，还没到收尾）突然变响 20 dB，原曲同一处也一样 → 放行；
+        # 只有成品变了 → 照样报。（上一首那一边永远不放行，或者位置、增益、布局取成下一首的，第一条就不过。
+        # 「原曲读成下一首的」这一种看不住：假的原曲是直接塞进去的，不经过读硬盘那一步。）
+        bent_b = sag(db_, e1, 20.0)
+        rep = handoff(b, a, bent_b, da, cid="6b", sources={b: sag(src_b, sb, 20.0)})
+        expect_status("上一首在换歌点之前 4.7 秒突然变响 20 dB，原曲同一处也一样（原曲本来的起伏，上一首那一边）",
+                      rep, {"6b.5": "PASS"}, no_fail=True)
+        record(own_none not in m_of(rep) and "秒，上一首；它自己附近最多突然变轻" in m_of(rep),
+               f"这一处记在「原曲本来的起伏」里，写着是上一首的（量到的：……{m_of(rep)[40:170]}……）")
+        expect("上一首同一处突然变响 20 dB，可是原曲那里没有（是成品被弄坏了）", handoff(b, a, bent_b, da, cid="6b"), ["6b.5"])
+        # 上一首那一边「只有后一格对不上」：突然响 20 dB、再慢慢回来。变响之前的两格都和原曲一样，
+        # 所以比的两格整体前移一格、或者只比前一格，这一条就不报了（第一遍改坏试验里这一种没抓到，补的）
+        expect("上一首从换歌点之前 4.7 秒起突然响 20 dB、再用 1 秒慢慢回到原来的音量（原曲没有：前一格和原曲一样，后一格对不上）",
+               handoff(b, a, swell(db_, e1, 20.0), da, cid="6b"), ["6b.5"])
+
+        # ---------------- 第二轮复查后加（卡 W10 的 X1、Y1、Z1）：放行之前，这一首自己在附近不能有突然变轻的地方。
+        # 6.5 是按固定的 100 毫秒格子量的：原曲自带的「压低一截」起点不在格子线上时，变轻的那一下被摊进两格、报不出来，
+        # 只剩变响的那一下，又和原曲对得上。上一版在好几个相位上把它放了过去；自测那时只在格子线上造了一例（上面的 A1），看不出来。
+        lay_a, lay_b = rv.layout(plan_all[a], meta_all[a]), rv.layout(plan_all[b], meta_all[b])
+        a0 = v.n(h_b - 6.0)                                # 6.5 看的 12 秒，从上一首（b）的这个采样点开始
+        roomy = (rv.copied_span(lay_a, f1 - v.n(3.0), v.n(7.5)) is not None            # 下一首：3.3 秒处的前 3 秒到后 4.5 秒
+                 and rv.copied_span(lay_b, a0 - v.n(1.1), e1 + n03 - (a0 - v.n(1.1))) is not None)   # 上一首：范围开始前 1.1 秒起
+        if not roomy:
+            record(False, f"{a} 正拍之后 0.3～7.8 秒、或者 {b} 换歌点之前 7.1～4.4 秒不在同一段原样照抄的地方，"
+                          "「附近突然变轻过」这几条测不了（请更新自测）")
+        else:
+            def sweep(name: str, side: str, build) -> None:
+                """同一种毛病，起点在格子里往后挪 10～90 毫秒各造一次（成品和假的原曲造得一样）：9 次都要报 6b.5。
+                build(x, i1) 在 x 里造出「到第 i1 个采样点回来」的毛病。"""
+                marks, caught = "", 0
+                for ms in range(10, 100, 10):
+                    d = v.n(ms / 1000.0)
+                    if side == "next":
+                        rep = handoff(b, a, db_, build(da, f1 + d), cid="6b", sources={a: build(src_a, s1 + d)})
+                    else:
+                        rep = handoff(b, a, build(db_, e1 + d), da, cid="6b", sources={b: build(src_b, sb + d)})
+                    marks += "F" if any(r["id"] == "6b.5" and r["status"] == "FAIL" for r in rep.rows) else "P"
+                    caught += fell in m_of(rep)
+                record(marks == "F" * 9 and caught > 0,
+                       f"弄坏：{name}，起点在 100 毫秒的格子里往后挪 10～90 毫秒 → 9 次都应该报 6b.5，实际 {marks}"
+                       f"（F 报了，P 放过了）；其中 {caught} 次的原因里写着「这一首自己在附近突然变轻过」")
+
+            sweep("下一首正拍之后 3 秒起压低 20 dB、0.3 秒，原曲同一处也一样", "next", lambda x, i1: dip(x, i1 - n03, i1, 20.0))
+            sweep("上一首在换歌点之前 5 秒起压低 20 dB、0.3 秒，原曲同一处也一样", "prev", lambda x, i1: dip(x, i1 - n03, i1, 20.0))
+            # 压得浅一些（Y1：只有很深的才不放行的话，这一条会漏）；压得久一些（范围只看这一下前后一两秒的话，这一条会漏）
+            sweep("下一首正拍之后 3 秒起压低 15 dB、0.3 秒（浅一些），原曲同一处也一样", "next", lambda x, i1: dip(x, i1 - n03, i1, 15.0))
+            sweep("下一首正拍之后 0.3 秒起压低 20 dB、压了 3 秒才回来，原曲同一处也一样", "next",
+                  lambda x, i1: dip(x, i1 - v.n(3.0), i1, 20.0))
+
+            # Y1：上一首那一边、压在格子线上的断档（两个沿在格子上都看得见）。「上一首变轻的也放行」的话这一条就不报了
+            rep = handoff(b, a, dip(db_, e1 - n03, e1, 20.0), da, cid="6b", sources={b: dip(src_b, sb - n03, sb, 20.0)})
+            expect("上一首在换歌点之前 5.0 秒起有 0.3 秒压低 20 dB，原曲同一处也一样（上一首那一边：两个沿都不放行）", rep, ["6b.5"])
+            record(own_none in m_of(rep) and "上一首自己的变化）" in m_of(rep) and f"上一首自己的变化；{fell}" in m_of(rep),
+                   "上一首那一边压低 0.3 秒时，变轻的沿记在「其他突变」里、后面不带原因；变响的沿也在「其他突变」里、"
+                   "原因写的是这一首自己在附近突然变轻过")
+
+            # 范围的两头各多看 OWN_FALL_EXTRA_S（2 秒）。变轻的那一下在 6.5 看的 12 秒之外、多看的 2 秒之内：
+            # 格子上根本看不见它，只看得见范围里面变响的那一下。两头各一条（少看了哪一头，哪一条就不报了）
+            i_out, i_in = a0 - v.n(1.0) + v.n(0.01), a0 + 3 * step
+            rep = handoff(b, a, dip(db_, i_out, i_in, 20.0), da, cid="6b",
+                          sources={b: dip(src_b, sb + (i_out - e1), sb + (i_in - e1), 20.0)})
+            expect("上一首从检查范围开始之前 1 秒起压低 20 dB，到范围里面 0.3 秒处才回来（变轻的那一下在 12 秒之外、多看的 2 秒之内）",
+                   rep, ["6b.5"])
+            record(fell in m_of(rep), "这一条是「这一首自己在附近突然变轻过」拦下来的（开头那一头多看的 2 秒）")
+            i_up = f1 + 25 * step                          # 换歌点之后 5.8 秒（格子线上），离范围的结尾 0.2 秒
+            i_down = i_up + v.n(0.7) + v.n(0.01)           # 范围结尾之后 0.51 秒
+
+            def hump(x: np.ndarray, i2: int, i3: int) -> np.ndarray:
+                """到 i2 突然回来（之前 1 秒慢慢轻下去），到 i3 又突然轻 20 dB（再用 1 秒慢慢回来）：都不超过原来的音量，不会削顶"""
+                return swell(sag(x, i2, 20.0), i3, -20.0)
+
+            rep = handoff(b, a, db_, hump(da, i_up, i_down), cid="6b",
+                          sources={a: hump(src_a, s1 + (i_up - f1), s1 + (i_down - f1))})
+            expect("下一首在换歌点之后 5.8 秒突然变响 20 dB，0.7 秒以后（范围之外 0.5 秒）又突然轻回去，原曲同一处也一样", rep, ["6b.5"])
+            record(fell in m_of(rep), "这一条是「这一首自己在附近突然变轻过」拦下来的（结尾那一头多看的 2 秒）")
+
+            # 12 dB 的门槛夹在下面两条中间：上面放行的那一例（原曲本来的起伏）之后 1 秒、不在格子线上的地方，再突然轻一截
+            # （保持 0.1 秒，再用 1 秒慢慢回来；在格子上摊成两格，看不出来）。挪着格子量不到 12 dB 的照样放行，超过的不放行。
+            j = f1 + v.n(1.0) + v.n(0.01)
+
+            def local_fall(depth: float) -> float:
+                return rv.sudden_fall(swell(bent, j, -depth), j - 2 * step, j + 2 * step)[0]
+
+            under = next((float(q) for q in np.arange(6.0, 18.01, 0.25) if 11.2 <= local_fall(q) <= 11.8), None)
+            over = next((float(q) for q in np.arange(6.0, 18.01, 0.25) if 12.2 <= local_fall(q) <= 12.8), None)
+            if under is None or over is None:
+                record(False, "造不出挪着格子量正好是 11.2～11.8 dB、12.2～12.8 dB 的突然变轻，12 dB 的门槛这两条测不了（请更新自测）")
+            else:
+                rep = handoff(b, a, db_, swell(bent, j, -under), cid="6b",
+                              sources={a: swell(sag(src_a, s1, 20.0), s1 + (j - f1), -under)})
+                expect_status(f"原曲本来的起伏之后 1 秒又突然轻 {under:g} dB（挪着格子量 {local_fall(under):.1f} dB，不到 12 dB）：照样放行",
+                              rep, {"6b.5": "PASS"}, no_fail=True)
+                got = re.search(r"它自己附近最多突然变轻 ([\d.]+) dB", m_of(rep))
+                record(got is not None and 11.1 <= float(got.group(1)) <= 11.9,
+                       f"报告里写着它自己附近最多突然变轻 {got.group(1) if got else '（没写）'} dB（应该在 11.2～11.8 上下）")
+                rep = handoff(b, a, db_, swell(bent, j, -over), cid="6b",
+                              sources={a: swell(sag(src_a, s1, 20.0), s1 + (j - f1), -over)})
+                expect(f"同一处突然轻 {over:g} dB（挪着格子量 {local_fall(over):.1f} dB，超过 12 dB）：不放行", rep, ["6b.5"])
+                got = re.search(r"突然变轻过 ([\d.]+) dB（换歌点 ([+-][\d.]+) 秒", m_of(rep))
+                record(got is not None and 12.1 <= float(got.group(1)) <= 12.9 and abs(float(got.group(2)) - 4.31) <= 0.03,
+                       f"报告里写着突然变轻过 {got.group(1) if got else '（没写）'} dB、在换歌点 {got.group(2) if got else '?'} 秒"
+                       "（应该是 12.2～12.8 dB 上下、+4.31 秒）")
+
+        # Z1：只量照抄的那一段，淡出不算。营业曲当上一首时，淡出里本来就有变轻得快的地方（那归「上一首收尾」管）：
+        # 淡出之前不到半秒的地方有一处原曲本来的起伏，照样要放行（连淡出一起量的话，这一条会被冤枉成 FAIL）。
+        tail_a = len(da) - v.n(plan_all[a].get("fade_out", 0.0) + rv.TAIL_EXTRA_S)
+        ia = next((i for i in (v.n(meta_all[a]["handoff"] - 6.0) + q * step for q in range(59, 0, -1)) if i + step <= tail_a), None)
+        sa = None if ia is None else spot(a, ia)
+        fade_drop = rv.sudden_fall(da, tail_a, len(da))[0]
+        if sa is None or len(da) - ia > v.n(1.0) or fade_drop <= rv.JUMP_DB or overlap_samples(meta_all, a, b) > 0:
+            record(False, f"{a} 的收尾里没有超过 {rv.JUMP_DB:.0f} dB 的突然变轻（量到 {fade_drop:.1f} dB），或者淡出之前 1 秒里"
+                          "找不到一处照抄的地方，「淡出不算」这一条测不了（请更新自测）")
+        else:
+            rep = handoff(a, b, sag(da, ia, 20.0), db_, sources={a: sag(src_a, sa, 20.0)})
+            expect_status(f"上一首在结尾前 {(len(da) - ia) / SR:.2f} 秒突然变响 20 dB（原曲同一处也一样），紧跟着是它自己的淡出"
+                          f"（淡出里有一下降 {fade_drop:.1f} dB）：淡出不算在「附近突然变轻过」里，照样放行",
+                          rep, {"6a.5": "PASS"}, no_fail=True)
+            record("秒，上一首；它自己附近最多突然变轻" in measured_of(rep, "6a.5"), "这一处记在「原曲本来的起伏」里，写着是上一首的")
+        del src_b, bent_b
+
+    # 直接调用 original_jump：一段 1 秒的杂音，后半轻 20 dB，当作原曲；成品 = 原曲 × 0.5
+    fake = 0.1 * rng.standard_normal((v.n(1.0), 2))
+    fake[v.n(0.5):] *= 0.1
+    fake16 = to_int16(fake * 32768.0)
+    made = (fake16.astype(np.float64) / 32768.0 * 0.5).astype(np.float32)
+    lay1 = {"copies": [(0, v.n(0.8), 0)], "edits": [], "total": len(made)}
+    shifted = np.concatenate([np.zeros((v.n(0.2), 2), dtype=np.float32), made[:v.n(0.8)]])   # 成品开头多 0.2 秒别的东西
+    lay2 = {"copies": [(v.n(0.2), v.n(1.0), 0)], "edits": [], "total": len(shifted)}
+    lay3 = {"copies": [(v.n(0.2), v.n(1.0), v.n(0.1))], "edits": [], "total": len(shifted)}     # 原曲的位置写错 0.1 秒
+    lay4 = {"copies": [(v.n(0.3), v.n(1.0), v.n(0.3))], "edits": [], "total": len(made)}        # 照抄的一段从 0.3 秒才开始
+    half = made.copy()                                     # 只有后一格比原曲轻 20 dB（前一格和原曲一样）
+    half[v.n(0.5):v.n(0.6)] *= 0.1
+    # 封底：原曲的后一格是纯数字静音，成品同一格是 -110 dBFS 的底噪（两边都算 -99，对得上）；
+    # 原曲的后一格 -60 dBFS、成品同一格 -80 dBFS（差 20 dB，对不上：封底抬到 -45 就看不出来了）
+    zero16 = fake16.copy()
+    zero16[v.n(0.5):v.n(0.6)] = 0
+    hiss = (zero16.astype(np.float64) / 32768.0 * 0.5).astype(np.float32)
+    hiss[v.n(0.5):v.n(0.6)] = (10 ** (-110 / 20) * rng.standard_normal((step, 2))).astype(np.float32)
+    low16 = put(fake16, v.n(0.5), 10 ** (-60 / 20) / 0.5 * 32768.0 * rng.standard_normal((step, 2)))
+    lower = (low16.astype(np.float64) / 32768.0 * 0.5).astype(np.float32)
+    lower[v.n(0.5):v.n(0.6)] *= 0.1
+    cases = [
+        ("两格都在照抄的地方、和原曲对得上", rv.original_jump(made, fake16, lay1, 0.5, v.n(0.4)), True, "最多差 0.0 dB"),
+        ("后一格伸出了照抄的那一段（碰到动过的地方）", rv.original_jump(made, fake16, lay1, 0.5, v.n(0.65)), False, "动过的地方"),
+        ("两格正好贴着照抄那一段的结尾（没有伸出去）", rv.original_jump(made, fake16, lay1, 0.5, v.n(0.8) - 2 * step), True, ""),
+        ("再往后 1 个采样点（伸出去 1 个采样点）", rv.original_jump(made, fake16, lay1, 0.5, v.n(0.8) - 2 * step + 1), False, "动过的地方"),
+        ("前一格的前半在照抄的那一段之前（照抄从 0.3 秒开始，两格是 0.25～0.45 秒）",
+         rv.original_jump(made, fake16, lay4, 0.5, v.n(0.25)), False, "动过的地方"),
+        # 第二轮复查后加（Y5）：开头这一头也卡到 1 个采样点（原来只有结尾那一头卡到了）
+        ("两格正好从照抄那一段的开头起（0.3～0.5 秒）", rv.original_jump(made, fake16, lay4, 0.5, v.n(0.3)), True, "最多差 0.0 dB"),
+        ("再往前 1 个采样点（前一格有 1 个采样点在照抄的那一段之前）",
+         rv.original_jump(made, fake16, lay4, 0.5, v.n(0.3) - 1), False, "动过的地方"),
+        ("从文件开头之前算起", rv.original_jump(made, fake16, lay1, 0.5, -1), False, "伸到文件外面"),
+        ("成品被截短到 0.55 秒（原曲还是 1 秒），两格是 0.4～0.6 秒",
+         rv.original_jump(made[:v.n(0.55)], fake16, lay1, 0.5, v.n(0.4)), False, "伸到文件外面"),
+        ("原曲被截短到 0.55 秒（成品还是 1 秒），两格是 0.4～0.6 秒",
+         rv.original_jump(made, fake16[:v.n(0.55)], lay1, 0.5, v.n(0.4)), False, "原曲里没有这一段"),
+        ("没有原曲", rv.original_jump(made, None, lay1, 0.5, v.n(0.4)), False, "读不到原曲"),
+        ("没有布局", rv.original_jump(made, fake16, None, 0.5, v.n(0.4)), False, "推不出计划的布局"),
+        ("增益差 2 dB（成品比原曲 × 增益轻 2 dB）", rv.original_jump(made, fake16, lay1, 0.5 * 10 ** (2 / 20), v.n(0.4)), False, "最多差 2.0 dB"),
+        ("增益差 0.5 dB", rv.original_jump(made, fake16, lay1, 0.5 * 10 ** (0.5 / 20), v.n(0.4)), True, "最多差 0.5 dB"),
+        # 1 dB 的门槛夹在下面两条中间（这里是直接算的，没有 MP3 的误差，夹得比上面换歌的那两条紧）
+        ("增益差 0.9 dB（在 1 dB 以内）", rv.original_jump(made, fake16, lay1, 0.5 * 10 ** (0.9 / 20), v.n(0.4)), True, "最多差 0.9 dB"),
+        ("增益差 1.2 dB（超过 1 dB）", rv.original_jump(made, fake16, lay1, 0.5 * 10 ** (1.2 / 20), v.n(0.4)), False, "最多差 1.2 dB"),
+        ("只有后一格比原曲轻 20 dB（前一格和原曲一样）", rv.original_jump(half, fake16, lay1, 0.5, v.n(0.4)), False, "最多差 20.0 dB"),
+        ("成品开头多 0.2 秒别的东西，布局里写对了原曲的位置", rv.original_jump(shifted, fake16, lay2, 0.5, v.n(0.6)), True, ""),
+        ("同上，但布局里原曲的位置写错 0.1 秒（和原曲对不上）", rv.original_jump(shifted, fake16, lay3, 0.5, v.n(0.6)), False, "最多差"),
+        ("原曲的后一格是纯数字静音，成品同一格是 -110 dBFS 的底噪（都算没有声音）", rv.original_jump(hiss, zero16, lay1, 0.5, v.n(0.4)), True, ""),
+        ("原曲的后一格 -60 dBFS，成品同一格 -80 dBFS（差 20 dB）", rv.original_jump(lower, low16, lay1, 0.5, v.n(0.4)), False, "最多差 20.0 dB"),
+    ]
+    for name, got, want, why in cases:
+        record(bool(got[0]) == want and why in got[1],
+               f"original_jump：{name} → 应该{'算' if want else '不算'}原曲本来的起伏"
+               + (f"、原因里写着「{why}」" if why else "") + f"，实际{'算' if got[0] else '不算'}（{got[1]}）")
+    # 第二轮复查后改（X4）：读不到原曲、推不出布局原来并成一句「读不到原曲或推不出计划的布局」，现在各写各的
+    why_src, why_lay = rv.original_jump(made, None, lay1, 0.5, v.n(0.4))[1], rv.original_jump(made, fake16, None, 0.5, v.n(0.4))[1]
+    record(why_src == "读不到原曲" and why_lay == "推不出计划的布局",
+           f"original_jump：没有原曲、没有布局，原因各写各的，实际「{why_src}」「{why_lay}」")
+
+    # 第二轮复查后加：直接调用 sudden_fall（挪着格子量「突然变轻」）。一段 2 秒的杂音（-20 dBFS），从 1 秒多一点起轻 20 dB
+    w = step
+    pos = v.n(1.0) + 123
+    flat = 0.1 * rng.standard_normal((v.n(2.0), 2))
+    down = flat.copy()
+    down[pos:] *= 0.1
+    up2 = flat.copy()
+    up2[pos:] *= 10.0
+    falls = [
+        # (说明, 结果, 应该量到大约多少 dB, 分界应该在第几个采样点（None = 不管）)
+        ("整段都量", rv.sudden_fall(down, 0, len(down)), 20.0, pos),
+        ("范围写到文件外面（自动收回来）", rv.sudden_fall(down, -5000, len(down) + 5000), 20.0, pos),
+        ("范围到变轻之后正好 100 毫秒为止（后一个 100 毫秒刚好放得下）", rv.sudden_fall(down, 0, pos + w), 20.0, pos),
+        ("范围到变轻的那一点为止（后一个 100 毫秒放不进去）", rv.sudden_fall(down, 0, pos), 0.0, None),
+        ("范围从变轻之前正好 100 毫秒起（前一个 100 毫秒刚好放得下）", rv.sudden_fall(down, pos - w, len(down)), 20.0, pos),
+        ("范围从变轻的那一点起（前一个 100 毫秒放不进去）", rv.sudden_fall(down, pos, len(down)), 0.0, None),
+        ("变响 20 dB 不算变轻", rv.sudden_fall(up2, 0, len(up2)), 0.0, None),
+        ("本来就听不见的地方（-50 dBFS 再轻 20 dB）不算", rv.sudden_fall(down * 10 ** (-30 / 20), 0, len(down)), 0.0, None),
+        ("刚好听得见的地方（-40 dBFS 再轻 20 dB）算", rv.sudden_fall(down * 10 ** (-20 / 20), 0, len(down)), 20.0, pos),
+    ]
+    for name, got, want_db, want_at in falls:
+        ok = abs(got[0] - want_db) <= 0.8 and (want_at is None or abs(got[1] - want_at) <= v.n(0.005))
+        record(ok, f"sudden_fall：{name} → 应该量到大约 {want_db:g} dB" + (f"、分界在第 {want_at} 个采样点上下" if want_at else "")
+               + f"，实际 {got[0]:.1f} dB、第 {got[1]} 个采样点")
+    short = rv.sudden_fall(down, pos - w + 1, pos + w)
+    record(short == (0.0, pos - w + 1), f"sudden_fall：范围不到 200 毫秒（差 1 个采样点）→ 量不了，返回 (0.0, 起点)，实际 {short}")
+    exact = rv.sudden_fall(down, pos - w, pos + w)
+    record(abs(exact[0] - 20.0) <= 0.8 and exact[1] == pos, f"sudden_fall：范围正好 200 毫秒 → 量得到这一对，实际 {exact[0]:.1f} dB、第 {exact[1]} 个采样点")
+
+    # 计划里别的会轮流放的搭档（a↔b 上面查过了）：没弄坏的时候都要过。营业曲 C 接在 A 后面的那一处，
+    # 就是靠「原曲本来的起伏」才过的（C 的原曲正拍之后 2 秒自己有一处 +13.6 dB）。
+    extra = [pr for pr in rv.handoff_pairs(plan_all, songs)[0] if set(pr) != {a, b}] if "_pairs" in plan_all else []
+    for k2 in sorted({k3 for pr in extra for k3 in pr} - set(decs)):
+        p = tmp / f"{k2}_selftest.wav"
+        v.decode_mp3(ffmpeg, v.PUBLIC / meta_all[k2]["file"], p)
+        decs[k2] = v.read_wav(p).astype(np.float32)
+    for prev, nxt in extra:
+        if overlap_samples(meta_all, prev, nxt) > 0:
+            record(False, f"{prev}→{nxt} 现在是重叠的接法，这一条是按「留气口」写的（请更新自测）")
+            continue
+        expect_status(f"没弄坏的时候换歌（{prev}→{nxt}，计划的 _pairs 里写的另一对）", handoff(prev, nxt, decs[prev], decs[nxt], cid="6x"),
+                      {"6x.1": "PASS", "6x.3": "INFO", "6x.4": "PASS", "6x.5": "PASS", "6x.6": "PASS"}, no_fail=True)
+
     # ---------------- D. 重叠的接法（现在的计划走不到这一支，在内存里造一份）
     print("\n---- D. 换歌，重叠的接法（在内存里把 handoff 挪回上一首收尾的小节线）", flush=True)
     variant = overlapped_variant(plan_all, meta_all, [a, b])
@@ -494,6 +869,11 @@ def part_handoff(plan_all: dict, meta_all: dict, tmp: Path, ffmpeg: str) -> None
     i0 = len(x) - v.n(3.0)
     x[i0:i0 + len(noise)] += noise
     expect("重叠的接法：上一首结尾前 3 秒冒出响杂音", handoff(b, a, x, da, m1, p1), ["6a.5"])
+    # 第五轮加：「原曲本来的起伏」只在留气口的接法里放行。重叠的接法现在没有在用，照旧「除了正拍那一下，别的突变都算」；
+    # 以后真要用重叠的接法，再连同这一条一起改。
+    if ready:
+        rep = handoff(b, a, db_, bent, m1, p1, sources={a: sag(src_a, s1, 20.0)})
+        expect("重叠的接法：下一首正拍之后 3.3 秒有一处原曲本来的起伏（重叠的接法不放行，照旧报）", rep, ["6a.5"])
 
 
 # ================================================================ E. meta 写错，整套重跑
@@ -514,8 +894,8 @@ def run_whole(*args: str) -> tuple:
 
 def part_source(plan_all: dict, meta_all: dict, tmp: Path) -> None:
     """收尾加（R4A-06、R4A-07）：main() 里处理 source 的那几步（0.3、读原曲、借小节格子），以前一条自测都没有"""
-    print("\n---- E2. 计划里的 source：抄一份只有两首曲子的计划到系统临时文件夹（一首的 source 写错名字，"
-          "另一首的 source 那一首不在计划里），整套检查再跑一遍（约 1 分钟）", flush=True)
+    print("\n---- E2. 计划里的 source：抄一份只有三首曲子的计划到系统临时文件夹（一首 song 的 source 写错名字，"
+          "一首循环曲的 source 那一首不在计划里，再加一首完好的 song），整套检查再跑一遍（约 1 分钟）", flush=True)
     keys = [k for k in plan_all if not k.startswith("_")]
     with_source = [k for k in keys if v.source_key(k, plan_all[k]) != k]
     if not with_source:
@@ -530,6 +910,15 @@ def part_source(plan_all: dict, meta_all: dict, tmp: Path) -> None:
     wrong = others[0]
     ghost = "selftest_no_such_track"                       # 没有这一首，也没有它的原曲文件
     plan2 = {wrong: dict(plan_all[wrong], source=ghost), k: plan_all[k]}        # origin 故意不放进来
+    # 小克 2026-12-08 加：一对里有一个不存在的名字（见这一段最后一条）。
+    # 复查后改（卡 W10 的 A3、B6、B8）：不存在的名字写在一对的第一个（原来永远在第二个）；假计划里再放一首完好的 song，
+    # 这样「写错的那一对不查」才有意义（原来只有一首 song，本来就没有可查的），也顺便看「没有搭档」是不是报 FAIL。
+    third = next((q for q in others[1:] if plan_all[q]["mode"] == "song"), None) if plan_all[wrong]["mode"] == "song" else None
+    if third is None:
+        record(False, f"计划里除了 {origin} 找不到两首 song 了，_pairs 写错的那一条测不了（请更新自测）")
+        return
+    plan2[third] = plan_all[third]
+    plan2["_pairs"] = [[ghost, wrong]]
     path = tmp / "plan_source.json"
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(plan2, f, ensure_ascii=False, indent=2)
@@ -550,6 +939,20 @@ def part_source(plan_all: dict, meta_all: dict, tmp: Path) -> None:
     rows = {i: status(k, i) for i in ("9.5", "9.6")}
     record(got == {"0.3": "PASS", "0.4": None, "1.3": "PASS", "9.1": "PASS", "9.2": "PASS"} and None not in rows.values(),
            f"{k} 的 source（{origin}）不在这份计划里、原曲文件在：0.3 过，这一首照常核对，小节格子借得到，实际 {got}，{rows}")
+    # 小克 2026-12-08 加：假计划的 "_pairs" 里有一个不存在的名字。0.5 要报 FAIL，那一对不查：计划里明明有两首 song
+    # （wrong 和 third），可是没有任何换歌的行。脚本不能因此停在半路（上面核对过有合计）。
+    # 复查后改（卡 W10 的 A3）：两首 song 都没有搭档，各报一条 FAIL（原来只是 WARN），合起来的那一行里也写着。
+    got = {"all": status("all", "0.5"), wrong: status(wrong, "0.5"), third: status(third, "0.5")}
+    handoff_rows = sorted({t for (t, _cid) in seen if "→" in t})
+    # 第二轮复查后改（Y7）：「点了名」原来只看整行里有没有这两个名字，而前面「写错的：」那一截里本来就有 wrong 的名字，
+    # 等于没查。现在只在「没有着落的 song：」后面那一截里找；「写错的：」那一截里要有那个不存在的名字。
+    lines = [ln for _, ln in seen.get(("all", "0.5"), [])]
+    tail = lines[0].split("没有着落的 song：", 1)[1].split("  [门槛", 1)[0] if lines and "没有着落的 song：" in lines[0] else ""
+    named = sorted(tail.split("、")) == sorted([wrong, third])
+    told = bool(lines) and ghost in lines[0].split("写错的：", 1)[-1].split("；没有着落的 song", 1)[0] and "写错的：" in lines[0]
+    record(got == {"all": "FAIL", wrong: "FAIL", third: "FAIL"} and not handoff_rows and named and told,
+           f"_pairs 里写了一个不存在的名字：0.5 报 FAIL，{wrong}、{third} 没有搭档各报一条 FAIL（合起来的那一行里点了这两首的名、"
+           f"也写着哪一对写错了），没有任何换歌的行，实际 {got}，换歌的行 {handoff_rows}，没有着落的那一截「{tail}」，写错的那一截里有 {ghost}：{told}")
 
 
 def part_meta(plan_all: dict, meta_all: dict, tmp: Path) -> None:
@@ -596,6 +999,23 @@ def part_meta(plan_all: dict, meta_all: dict, tmp: Path) -> None:
         missing = [w for w in want if status(*w) != "FAIL"]
         record(not missing, f"meta 写错：{name} → 应该报错 {[f'{t} {i}' for t, i in want]}"
                + ("，都抓到了" if not missing else f"，没抓到 {[f'{t} {i}' for t, i in missing]}"))
+
+    # 小克 2026-12-08 加：换歌的检查（6x、7.7）只查会轮流放的那几对，不多也不少。
+    # 把 main() 里的 handoff_pairs 换回「两两都查」，或者 7.7 忘了跟着改，这一条就不过（计划里有三首 song、只写了两对时）。
+    pairs, bad_pairs, _lonely, _solo = rv.handoff_pairs(plan_all, songs)
+    want_rows = sorted(f"{x}→{y}" for x, y in pairs)
+    rows6 = sorted({t for (t, cid) in seen if "→" in t and cid.startswith("6")})
+    rows77 = sorted({t for (t, cid) in seen if cid == "7.7"})
+    record(not bad_pairs and rows6 == want_rows and rows77 == want_rows,
+           f"整套流程里换歌的行正好是会轮流放的那几对 {want_rows}：检查 6 实际 {rows6}，7.7 实际 {rows77}"
+           + (f"；计划里的 _pairs 写错了：{bad_pairs}" if bad_pairs else ""))
+    # 复查后加（卡 W10 的 B8）：每个方向各有自己的编号，照 _pairs 的顺序是 6a、6b、6c……，不重复
+    # （原来只钉了 6a、6b 两个，第三、四个方向的编号写错了看不出来）
+    want_ids = {f"{x}→{y}": [rv.handoff_id(i)] for i, (x, y) in enumerate(pairs, 1)}
+    got_ids = {t: sorted({cid.split(".")[0] for (t2, cid) in seen if t2 == t and cid.startswith("6")}) for t in want_ids}
+    record(got_ids == want_ids, f"整套流程里换歌的编号照 _pairs 的顺序排、不重复 {want_ids}：实际 {got_ids}")
+    if "_pairs" in plan_all:
+        record(status("all", "0.5") == "PASS", f"计划里的 _pairs 写得对：0.5 是 PASS，实际 {status('all', '0.5')}")
 
     # 下面几条和 meta 改没改无关（按计划和声音算的），顺便核对它们的结果
     # 收尾改（R4A-06、R4A-07）：格子用 rv.grid_of 取。原来写的是 rv.GRID.get(k)，写了 source 的曲子（biz_a_loop）自己没登记格子，
@@ -1016,6 +1436,131 @@ def run_part(name: str, fn, *args) -> None:
         record(False, f"{name} 段没跑完（自测本身出错）：{type(exc).__name__}: {exc}")
 
 
+# ================================================================ G. 哪几首会轮流放（_pairs）
+
+def part_pairs(plan_all: dict) -> None:
+    print("\n---- G. 哪几首会轮流放（计划里的 _pairs、_solo）：直接调用 handoff_pairs 和 check_pairs", flush=True)
+    s3 = ["x", "y", "z"]
+
+    def got(plan: dict, songs: list | None = None) -> tuple:
+        """（要查的方向, 写错的地方, 没有着落的 song, 写在 _solo 里的 song）"""
+        return rv.handoff_pairs(plan, s3 if songs is None else songs)
+
+    record(got({}, ["x", "y"]) == ([("x", "y"), ("y", "x")], [], [], []),
+           f"没写 _pairs、两首 song：查 x→y、y→x（和原来一样），实际 {got({}, ['x', 'y'])}")
+    record(got({}) == ([("x", "y"), ("x", "z"), ("y", "x"), ("y", "z"), ("z", "x"), ("z", "y")], [], [], []),
+           f"没写 _pairs、三首 song：两两都查，顺序和原来的两层循环一样，实际 {got({})[0]}")
+    two = {"_pairs": [["x", "y"], ["x", "z"]]}
+    record(got(two) == ([("x", "y"), ("y", "x"), ("x", "z"), ("z", "x")], [], [], []),
+           f"写了 x↔y、x↔z：只查这两对的四个方向（先 x→y、y→x，所以老的一对还是 6a、6b），不查 y↔z，实际 {got(two)}")
+    one = {"_pairs": [["x", "z"]]}
+    record(got(one) == ([("x", "z"), ("z", "x")], [], ["y"], []), f"只写了 x↔z：y 算没有搭档，实际 {got(one)}")
+    record(got({"_pairs": []}) == ([], [], s3, []), f"_pairs 是空的：一对都不查，三首都算没有搭档，实际 {got({'_pairs': []})}")
+    # 第二轮复查后加（Y4）：正好两首 song 的时候（「至少两首才谈得上搭档」这个边界，原来只有三首和一首的用例）
+    record(got({"_pairs": []}, ["x", "y"]) == ([], [], ["x", "y"], []),
+           f"正好两首 song、_pairs 是空的：两首都算没有搭档，实际 {got({'_pairs': []}, ['x', 'y'])}")
+    record(got({"_pairs": "x,y"}, ["x", "y"])[0] == [] and len(got({"_pairs": "x,y"}, ["x", "y"])[1]) == 1
+           and got({"_pairs": "x,y"}, ["x", "y"])[2:] == (["x", "y"], []),
+           f"正好两首 song、_pairs 不是列表：算一处写错，两首都算没有搭档，实际 {got({'_pairs': 'x,y'}, ['x', 'y'])}")
+    # 复查后改（卡 W10 的 B6）：写错的名字原来永远排在一对的第二个，「只查第二个名字」的改法看不出来；
+    # 每一项现在连「谁没有搭档」一起核对（写错的那一对里的名字不算有搭档）。
+    wrongs = (("不是列表", "x,y", [], s3),
+              ("一项不是列表", ["xy"], [], s3),
+              ("一对里有三个名字", [["x", "y", "z"]], [], s3),
+              ("名字不是字符串", [["x", 1]], [], s3),
+              ("第二个名字不是这份计划里的 song", [["x", "w"]], [], s3),
+              ("第一个名字不是这份计划里的 song", [["w", "x"]], [], s3),
+              ("自己和自己", [["x", "x"]], [], s3),
+              ("同一对写了两遍（第二遍反过来写）", [["x", "y"], ["y", "x"]], [("x", "y"), ("y", "x")], ["z"]),
+              ("一对写对、一对写错", [["x", "y"], ["z", "w"]], [("x", "y"), ("y", "x")], ["z"]))
+    for name, raw, want_pairs, want_lonely in wrongs:
+        pairs, bad, lonely, solo = got({"_pairs": raw})
+        record(len(bad) == 1 and pairs == want_pairs and lonely == want_lonely and solo == [],
+               f"_pairs 写错：{name} → 应该认出 1 处写错、只查 {want_pairs}、没有搭档的 {want_lonely}，"
+               f"实际写错的 {bad}，查 {pairs}，没有搭档的 {lonely}")
+    # 复查后加（卡 W10 的 A3）：不参加轮流放的 song 要写进 "_solo"，写了才不算「没有搭档」
+    xz = [("x", "z"), ("z", "x")]
+    # 第二轮复查后改（X4）：每一项连「写在 _solo 里、写对了的」一起核对（最后一个）；加了最后两项
+    solos = (("y 写在 _solo 里：不算没有搭档", {"_pairs": [["x", "z"]], "_solo": ["y"]}, s3, (xz, 0, [], ["y"])),
+             ("_pairs 是空的、三首都写在 _solo 里：都不算", {"_pairs": [], "_solo": ["x", "y", "z"]}, s3, ([], 0, [], s3)),
+             ("_solo 是空的：y 照样算没有搭档", {"_pairs": [["x", "z"]], "_solo": []}, s3, (xz, 0, ["y"], [])),
+             ("_solo 不是列表", {"_pairs": [["x", "z"]], "_solo": "y"}, s3, (xz, 1, ["y"], [])),
+             ("_solo 里的名字不是字符串", {"_pairs": [["x", "z"]], "_solo": [1]}, s3, (xz, 1, ["y"], [])),
+             ("_solo 里的名字不是这份计划里的 song", {"_pairs": [["x", "z"]], "_solo": ["w"]}, s3, (xz, 1, ["y"], [])),
+             ("_solo 里的名字又写在一对里", {"_pairs": [["x", "z"]], "_solo": ["y", "x"]}, s3, (xz, 1, [], ["y"])),
+             ("_solo 里同一个名字写了两遍", {"_pairs": [["x", "z"]], "_solo": ["y", "y"]}, s3, (xz, 1, [], ["y"])),
+             ("写了 _solo 却没写 _pairs（两两都查，算一处写错）", {"_solo": ["y"]}, ["x", "y"], ([("x", "y"), ("y", "x")], 1, [], [])),
+             ("计划里只有一首 song、_pairs 是空的：没有搭档可言，不算", {"_pairs": []}, ["x"], ([], 0, [], [])),
+             ("计划里只有一首 song、_pairs 不是列表：算一处写错，不另外算没有搭档", {"_pairs": "x"}, ["x"], ([], 1, [], [])),
+             ("_pairs 不是列表、y 写在 _solo 里：y 不算没有着落（另外两首算）", {"_pairs": "x,z", "_solo": ["y"]}, s3, ([], 1, ["x", "z"], ["y"])),
+             ("计划里只有一首 song、_pairs 是空的、它写在 _solo 里：照样记下来", {"_pairs": [], "_solo": ["x"]}, ["x"], ([], 0, [], ["x"])))
+    for name, plan, songs_, (want_pairs, want_bad, want_lonely, want_solo) in solos:
+        pairs, bad, lonely, solo = got(plan, songs_)
+        record(pairs == want_pairs and len(bad) == want_bad and lonely == want_lonely and solo == want_solo,
+               f"_solo：{name} → 应该查 {want_pairs}、{want_bad} 处写错、没有搭档的 {want_lonely}、写在 _solo 里的 {want_solo}，"
+               f"实际查 {pairs}，写错的 {bad}，没有搭档的 {lonely}，写在 _solo 里的 {solo}")
+
+    # 第二轮复查后加（Y2、Y3、Y7、X3）：0.5 这一段从 main() 里挪成了 check_pairs，这里拿假计划直接测它打印出来的每一行。
+    # 「写错」和「没有着落」各自单独出现时，合起来的那一行都要 FAIL（原来只有两样一起出现的用例，拿掉一半看不出来）。
+    def rows_of(plan: dict, songs: list | None = None) -> tuple:
+        """（要查的方向, 合起来那一行的 (结果, 量到的文字) 列表, {song: 它自己那一行的结果}, 0.5 一共几行）"""
+        rep = rv.Report(quiet=True)
+        pairs = rv.check_pairs(rep, plan, s3 if songs is None else songs)
+        rows = [r for r in rep.rows if r["id"] == "0.5"]
+        return (pairs, [(r["status"], r["measured"]) for r in rows if r["track"] == "all"],
+                {r["track"]: r["status"] for r in rows if r["track"] != "all"}, len(rows))
+
+    def tail_of(text: str, mark: str) -> str:
+        """text 里 mark 后面那一截（到下一个分号为止）"""
+        return text.split(mark, 1)[1].split("；", 1)[0] if mark in text else ""
+
+    pairs, whole, each, count = rows_of(two)
+    record(pairs == got(two)[0] and whole == [("PASS", "2 对：x↔y、x↔z")] and each == {} and count == 1,
+           f"check_pairs：写对了（x↔y、x↔z）→ 合起来一行 PASS、写着是哪两对，没有别的行，实际 {whole}，{each}")
+    pairs, whole, each, count = rows_of({"_pairs": [["x", "y"], ["y", "z"], ["z", "w"]]})
+    record(len(pairs) == 4 and len(whole) == 1 and whole[0][0] == "FAIL" and "'w'" in tail_of(whole[0][1], "写错的：")
+           and "没有着落的 song" not in whole[0][1] and each == {} and count == 1,
+           f"check_pairs：只有写错（多写了一对不存在的，三首歌各自都有搭档）→ 合起来那一行 FAIL、点出写错的那一对，"
+           f"没有单首歌的行，写对的两对照查，实际 {whole}，{each}，查 {pairs}")
+    pairs, whole, each, count = rows_of(one)
+    record(len(whole) == 1 and whole[0][0] == "FAIL" and tail_of(whole[0][1], "没有着落的 song：") == "y"
+           and "写错的" not in whole[0][1] and each == {"y": "FAIL"} and count == 2,
+           f"check_pairs：只有没着落（只写了 x↔z）→ 合起来那一行 FAIL、点名 y，y 自己一行 FAIL，实际 {whole}，{each}")
+    pairs, whole, each, count = rows_of({"_pairs": [["w", "x"]]})
+    record(pairs == [] and len(whole) == 1 and whole[0][0] == "FAIL" and "'w'" in tail_of(whole[0][1], "写错的：")
+           and tail_of(whole[0][1], "没有着落的 song：") == "x、y、z" and each == {"x": "FAIL", "y": "FAIL", "z": "FAIL"} and count == 4,
+           f"check_pairs：写错、没着落两样都有 → 合起来那一行 FAIL，两样都写着，三首歌各一行 FAIL，实际 {whole}，{each}")
+    pairs, whole, each, count = rows_of({"_pairs": [["x", "z"]], "_solo": ["y"]})
+    record(pairs == xz and len(whole) == 1 and whole[0][0] == "PASS" and tail_of(whole[0][1], "写明不参加轮流放的（_solo）：") == "y"
+           and each == {"y": "INFO"} and count == 2,
+           f"check_pairs：y 写在 _solo 里 → 合起来那一行 PASS、写着 y 不参加轮流放，y 自己一行 INFO（不是 FAIL），实际 {whole}，{each}")
+    for songs_, want_n in ((["x", "y"], 2), (s3, 6)):
+        pairs, whole, each, count = rows_of({"_solo": ["y"]}, songs_)
+        record(len(pairs) == want_n and len(whole) == 1 and whole[0][0] == "FAIL"
+               and whole[0][1].startswith(f"没写 _pairs：song 两两都查（{want_n} 个方向）") and "对：" not in whole[0][1]
+               and "写了 _solo 却没写 _pairs" in tail_of(whole[0][1], "写错的：") and each == {} and count == 1,
+               f"check_pairs：{len(songs_)} 首 song、写了 _solo 没写 _pairs → 0.5 FAIL，照样两两都查（{want_n} 个方向），"
+               f"那一行不再列「N 对」，实际 {whole}，查 {len(pairs)} 个方向")
+    pairs, whole, each, count = rows_of({})
+    record(len(pairs) == 6 and count == 0, f"check_pairs：没写 _pairs 也没写 _solo 的老计划 → 两两都查，不打印 0.5，实际查 {len(pairs)} 个方向、0.5 有 {count} 行")
+    pairs, whole, each, count = rows_of({"_pairs": []}, ["x", "y"])
+    record(pairs == [] and [s for s, _ in whole] == ["FAIL"] and each == {"x": "FAIL", "y": "FAIL"},
+           f"check_pairs：正好两首 song、_pairs 是空的 → 0.5 FAIL，两首各一行 FAIL，实际 {whole}，{each}")
+    pairs, whole, each, count = rows_of({"_pairs": [], "_solo": ["x"]}, ["x"])
+    record(pairs == [] and [s for s, _ in whole] == ["PASS"] and each == {"x": "INFO"},
+           f"check_pairs：只有一首 song、它写在 _solo 里 → 0.5 PASS，它自己一行 INFO，实际 {whole}，{each}")
+    # 复查后加（卡 W10 的 A6）：换歌方向的编号不重复（原来超过 26 个以后都叫 6z）
+    ids = [rv.handoff_id(i) for i in range(1, 761)]
+    record(ids[:4] == ["6a", "6b", "6c", "6d"] and ids[25] == "6z" and ids[26:28] == ["6aa", "6ab"] and ids[701] == "6zz"
+           and ids[702] == "6aaa" and len(set(ids)) == len(ids),
+           f"换歌方向的编号：前四个 {ids[:4]}，第 26、27、28 个 {ids[25:28]}，第 702、703 个 {ids[701:703]}，"
+           f"760 个里不重复的有 {len(set(ids))} 个")
+    songs = [k for k in plan_all if not k.startswith("_") and plan_all[k]["mode"] == "song"]
+    pairs, bad, lonely, _solo = rv.handoff_pairs(plan_all, songs)
+    record(not bad, f"现在的计划：_pairs 没有写错的地方（会轮流放的 {[f'{x}↔{y}' for x, y in pairs[::2]]}"
+           + (f"，没有搭档的 {lonely}" if lonely else "") + f"），实际写错的 {bad}")
+
+
 def main() -> int:
     plan_all = json.loads(v.PLAN_PATH.read_text(encoding="utf-8"))
     meta_all = json.loads(v.META_PATH.read_text(encoding="utf-8"))
@@ -1026,6 +1571,7 @@ def main() -> int:
         run_part("B", part_pulse, plan_all, meta_all)
         run_part("C、D", part_handoff, plan_all, meta_all, Path(tmp), ffmpeg)
         run_part("F", part_short_xfade, plan_all, meta_all)
+        run_part("G", part_pairs, plan_all)
         if "--quick" not in sys.argv:
             run_part("E", part_meta, plan_all, meta_all, Path(tmp))
             run_part("E2", part_source, plan_all, meta_all, Path(tmp))
