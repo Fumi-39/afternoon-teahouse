@@ -61,5 +61,17 @@
     "true_peak": -4.4,
     "bytes": 2875244,
     "hash": "bf6c0dff"
+  },
+  "biz_c": {
+    "file": "music_suno_biz_c.mp3",
+    "mode": "song",
+    "duration": 120.63,
+    "lead_in": 0.193,
+    "handoff": 122.752,
+    "gain_db": -1.3,
+    "lufs": -16.5,
+    "true_peak": -4.3,
+    "bytes": 2099420,
+    "hash": "6cf52637"
   }
 }

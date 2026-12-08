@@ -14,6 +14,15 @@ g4（同一天第二轮，卡 G4）：
 g5（2026-12-08，卡 G5）：
     python music_src/suno/make_checks.py g5 <输出文件夹> <答案文件.json>
     cNN.mp3           营业曲 A 单独循环：几种循环点接回去的地方，加没剪过的和故意剪坏的对照
+g8（2026-12-08，卡 G8）：营业曲 A 和新来的营业曲 C 轮流放
+    python music_src/suno/make_checks.py g8 <输出文件夹> <答案文件.json>
+    ac/gNN.mp3        A 收尾 → C 进来，只差中间留白的长短
+    vol/vNN.mp3       先一段 A、停一下、再一段 C，只差 C 的音量（混着一个「后一段也是 A」的对照）
+    end/eNN.mp3       C 在不同的地方结束 → A 进来（混着一个故意剪在乐句中间的对照）
+    ca/bNN.mp3        C 整首放完 → A 进来，只差中间等多久
+g8b（同一天，卡 G8 的补测）：g8 的 ac 那一组，打分和实际的留白长短对不上，重做一次
+    python music_src/suno/make_checks.py g8b <输出文件夹> <答案文件.json>
+    pNN.mp3           A 收尾 → C 进来。四种留白，每种做两个片段（截的位置不一样），看两次打分一不一样
 
 文件名是打乱顺序的编号，听的人不知道哪个是哪个。答案文件只给小克看，
 必须放在输出文件夹外面（脚本会检查）。
@@ -252,8 +261,134 @@ def make_g5(mk: Maker, out_dir: Path) -> dict:
     return mk.write(out_dir, "c", items, rng)
 
 
+# ---- g8：营业曲 A 和营业曲 C 轮流放（2026-12-08，AGENT_LOG 卡 G8）
+# A 用的是现在的剪法（和 BASE 里一样）。C 是做这批片段时打算用的剪法：整首用完，
+# 开头从 0.37 秒起（前面只有很轻的高频杂音），结尾在 121.00 秒（最后一个和弦自己散掉，再淡 1 秒）。
+# 时间点是两位分析员量的（music_src/out/suno/song_c/），小节线 = 0.563 + 2.3070 × 第几条。
+G8_C = {"mode": "song", "segments": [[0.37, 121.00]], "fade_in": 0.03, "fade_out": 1.00,
+        "downbeat": 0.563, "handoff_at": 121.00, "lufs": -17.0}
+G8_A_LINE = 100.83          # A 收尾的那条小节线（原曲里的秒数）
+G8_A_BEAT = 0.6             # A 的一拍
+# A→C：C 的第一个正拍落在 A 收尾小节线之后几拍（按 A 的拍子）。C 的弱起只有 0.19 秒，比 B（0.40 秒）短
+G8_AC_BEATS = (1, 1.5, 2, 3, 4)
+# 音量：C 整首的响度目标（A 是 -16）
+G8_C_LUFS = (-16.0, -16.5, -17.0, -18.0)
+# C 在哪里结束：（给小克看的说明，结束的秒数，淡出多少秒，A 在 C 放完之后多少秒开始，是不是对照）
+G8_ENDS = (
+    ("整首用完：最后一个和弦自己散掉（121.00，淡出 1.0 秒），A 紧接着开始", 121.00, 1.00, 0.0, "candidate"),
+    ("用到第 48 条小节线前（110.69，淡出 0.25 秒）：最后一次主题收在主音上，尾声不用（分析员甲的中间候选第一名）", 110.69, 0.25, 0.6, "candidate"),
+    ("用到第 40 条小节线前（92.80，淡出 0.45 秒）：间奏收在主和弦上，后面「一拍重音加留白」的四小节和尾声不用（Gemini 提的 1:32.5）", 92.80, 0.45, 0.6, "candidate"),
+    ("用到第 32 条小节线前（74.36，淡出 0.25 秒）：主题再现收在主和弦上，后面的间奏都不用（Gemini 提的 1:14.5，它的首选）", 74.36, 0.25, 0.6, "candidate"),
+    ("对照：故意停在乐句中间（60.00，淡出 0.30 秒）", 60.00, 0.30, 0.6, "control_bad"),
+)
+# C→A（整首用完）：A 的文件在 C 的文件放完之后多少秒开始。-0.45 的那一种把 C 的尾巴收短到 120.55 秒
+G8_CA_WAITS = (-0.45, 0.0, 0.6, 1.2, 1.8)
+
+
+def make_g8(mk: Maker, out_dir: Path) -> dict:
+    rng = random.Random(81208)
+    a_x, a_meta = mk.song("biz_a", handoff_at=G8_A_LINE)        # handoff 记在收尾的小节线上，留白用 extra_gap 加
+    c_src = bs.load("biz_c")
+    name = "chk_biz_c"
+    try:
+        _, made = bs.make("biz_c", G8_C, mk.ffmpeg, name=name)
+    finally:
+        (bs.SRC_DIR / f"{name}.wav").unlink(missing_ok=True)
+    c_gain = 10 ** (made["gain_db"] / 20)                         # C 调到 -17 LUFS 要乘的倍数
+
+    def c_song(level: float = G8_C["lufs"], **change) -> tuple:
+        x, meta = bs.render_song(c_src, {**G8_C, **change})
+        return x * c_gain * 10 ** ((level - G8_C["lufs"]) / 20), meta
+
+    c_x, c_meta = c_song()
+    key = {}
+
+    # ---- A → C：留白的长短
+    items = []
+    for beats in G8_AC_BEATS:
+        gap = beats * G8_A_BEAT
+        before, after = rng.uniform(15, 20), rng.uniform(11, 14)
+        clip, at = mix_handoff(a_x, a_meta, c_x, c_meta, gap, before, after)
+        c_start = a_meta["handoff"] + gap - c_meta["lead_in"]      # C 的文件从 A 的第几秒开始
+        items.append({"label": f"C 的正拍在 A 收尾小节线之后 {beats} 拍（{gap:.1f} 秒）", "beats": beats,
+                      "file_gap": round(c_start - a_meta["duration"], 3), "c_downbeat_at": round(at, 2), "clip": clip})
+    for fname, item in mk.write(out_dir / "ac", "g", items, rng).items():
+        key[f"ac/{fname}"] = item
+
+    # ---- 音量：15 秒 A 的主题，停 0.8 秒，15 秒 C 的主题（打击乐进来以后的那一段）
+    def part(x: np.ndarray, t_file: float, seconds: float = 15.0) -> np.ndarray:
+        return bs.fade_edges(x[bs.n(t_file):bs.n(t_file + seconds)], 0.15, 0.4)
+
+    a_part = part(a_x, 21.63 - 0.85)                               # A：主题 A1 从头
+    pause = np.zeros((bs.n(0.8), 2))
+    items = []
+    for level in G8_C_LUFS:
+        x, _ = c_song(level)
+        items.append({"label": f"前 A（-16 LUFS），后 C（整首调到 {level} LUFS）", "kind": "candidate", "c_lufs": level,
+                      "second_starts_at": 15.8, "clip": np.concatenate([a_part, pause, part(x, 19.023 - 0.37)])})
+    items.append({"label": "对照：前后都是 A（后一段是 A 的 B 段，从原曲 60.03 秒起），音量没动", "kind": "control_same",
+                  "second_starts_at": 15.8, "clip": np.concatenate([a_part, pause, part(a_x, 60.03 - 0.85)])})
+    for fname, item in mk.write(out_dir / "vol", "v", items, rng).items():
+        key[f"vol/{fname}"] = item
+
+    # ---- C 在哪里结束 → A
+    items = []
+    for label, end, fade, wait, kind in G8_ENDS:
+        x, meta = c_song(segments=[[0.37, end]], fade_out=fade, handoff_at=end)
+        before, after = rng.uniform(16, 21), rng.uniform(10, 13)
+        # A 的文件在 C 放完之后 wait 秒开始：mix_handoff 里 A 的开始 = handoff - lead_in + extra_gap
+        clip, at = mix_handoff(x, meta, a_x, a_meta, a_meta["lead_in"] + wait, before, after)
+        items.append({"label": label, "kind": kind, "c_ends_at": round(before, 2), "a_starts_at": round(before + wait, 2),
+                      "a_downbeat_at": round(at, 2), "clip": clip})
+    for fname, item in mk.write(out_dir / "end", "e", items, rng).items():
+        key[f"end/{fname}"] = item
+
+    # ---- C 整首放完 → A：等多久
+    items = []
+    for wait in G8_CA_WAITS:
+        x, meta = (c_x, c_meta) if wait >= 0 else c_song(segments=[[0.37, 121.00 + wait]], fade_out=0.80, handoff_at=121.00 + wait)
+        before, after = rng.uniform(16, 21), rng.uniform(10, 13)
+        clip, at = mix_handoff(x, meta, a_x, a_meta, a_meta["lead_in"] + max(wait, 0.0), before, after)
+        label = (f"C 整首放完（121.00），A 在 {wait:.1f} 秒之后开始" if wait >= 0
+                 else f"C 的尾巴收短到 {121.00 + wait:.2f} 秒（淡出 0.8 秒），A 紧接着开始")
+        items.append({"label": label, "wait": wait, "a_starts_at": round(before + max(wait, 0.0), 2),
+                      "a_downbeat_at": round(at, 2), "clip": clip})
+    for fname, item in mk.write(out_dir / "ca", "b", items, rng).items():
+        key[f"ca/{fname}"] = item
+    return key
+
+
+# g8b：留白（拍）。每种做两个片段。C 的音量用做这批片段时打算采用的 -16.5 LUFS
+G8B_BEATS = (1, 1.5, 2, 3)
+G8B_C_LUFS = -16.5
+
+
+def make_g8b(mk: Maker, out_dir: Path) -> dict:
+    """g8 的 ac 那一组重做：每种留白两个片段。同一种留白两次打分差得远，就说明这位听众分不出这么小的差别"""
+    rng = random.Random(81209)
+    a_x, a_meta = mk.song("biz_a", handoff_at=G8_A_LINE)
+    plan = {**G8_C, "lufs": G8B_C_LUFS}
+    name = "chk_biz_c"
+    try:
+        c_x, made = bs.make("biz_c", plan, mk.ffmpeg, name=name)      # 已经调到 -16.5 LUFS
+    finally:
+        (bs.SRC_DIR / f"{name}.wav").unlink(missing_ok=True)
+    items = []
+    for beats in G8B_BEATS:
+        gap = beats * G8_A_BEAT
+        for copy in (1, 2):
+            before, after = rng.uniform(13, 21), rng.uniform(10, 14)
+            clip, at = mix_handoff(a_x, a_meta, c_x, made, gap, before, after)
+            c_start = a_meta["handoff"] + gap - made["lead_in"]
+            items.append({"label": f"C 的正拍在 A 收尾小节线之后 {beats} 拍（{gap:.1f} 秒），第 {copy} 个",
+                          "beats": beats, "file_gap": round(c_start - a_meta["duration"], 3),
+                          "a_ends_at": round(before + a_meta["duration"] - a_meta["handoff"], 2),
+                          "c_first_sound_at": round(at - made["lead_in"] + 0.04, 2), "c_downbeat_at": round(at, 2), "clip": clip})
+    return mk.write(out_dir, "p", items, rng)
+
+
 def main() -> int:
-    makers = {"g3": make_g3, "g4": make_g4, "g5": make_g5}
+    makers = {"g3": make_g3, "g4": make_g4, "g5": make_g5, "g8": make_g8, "g8b": make_g8b}
     if len(sys.argv) != 4 or sys.argv[1] not in makers:
         print(__doc__)
         return 1
