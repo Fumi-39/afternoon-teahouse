@@ -1,0 +1,265 @@
+// 柜台：三个茶罐、水壶、茶盘（两个泡茶的位子）、出餐托盘（三格）、小木桶。
+// 茶盘、托盘上放的东西每帧照着规则的状态画（sync），这样不会和规则对不上；动画（冲水、冒热气、闪光、飞）另外加。
+import Phaser from 'phaser';
+import type { DayState, Spot, TeaId } from '../../game/rules/types';
+import { teaTexture } from '../../game/images';
+import { COLOR, text } from '../../ui/widgets';
+import { COUNTER_TOP, type DayLayout } from './dayLayout';
+
+export const TEAS: TeaId[] = ['green', 'red', 'chrysanthemum'];
+const TEA_LABEL: Record<TeaId, string> = { green: '绿茶', red: '红茶', chrysanthemum: '菊花' };
+const CANISTER_TEX: Record<TeaId, string> = { green: 'canister_green', red: 'canister_red', chrysanthemum: 'canister_chrys' };
+
+/** 拿起来的东西抬高多少 */
+const LIFT = 16;
+
+export type CounterHit =
+  | { type: 'canister'; tea: TeaId }
+  | { type: 'kettle' }
+  | { type: 'brew'; index: number }
+  | { type: 'serve'; index: number }
+  | { type: 'bucket' };
+
+export class CounterView {
+  private readonly scene: Phaser.Scene;
+  private readonly L: DayLayout;
+  readonly canisters: Phaser.GameObjects.Image[] = [];
+  readonly kettle: Phaser.GameObjects.Image;
+  readonly bucket: Phaser.GameObjects.Image;
+  private readonly brewDry: Phaser.GameObjects.Image[] = [];
+  private readonly brewDone: Phaser.GameObjects.Image[] = [];
+  private readonly serveImg: Phaser.GameObjects.Image[] = [];
+  private readonly glow: Phaser.GameObjects.Image;
+  /** 这一格有东西正飞过来（落地前先不画） */
+  private readonly serveHiddenUntil: number[] = [];
+  private readonly brewHiddenUntil: number[] = [];
+  private nextSteam: number[] = [];
+
+  constructor(scene: Phaser.Scene, L: DayLayout) {
+    this.scene = scene;
+    this.L = L;
+    const s = L.s;
+    const D = 40;
+
+    TEAS.forEach((tea, i) => {
+      const img = scene.add.image(L.canisterX[i], L.baseY, CANISTER_TEX[tea]).setOrigin(0.5, 1).setScale(s).setDepth(D);
+      this.canisters.push(img);
+      // 茶罐下面写名字（不只靠颜色认）
+      text(scene, L.canisterX[i], L.baseY + 2, TEA_LABEL[tea], 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
+        .setOrigin(0.5, 0)
+        .setDepth(D);
+    });
+    this.kettle = scene.add.image(L.kettleX, L.baseY, 'kettle').setOrigin(0.5, 1).setScale(s).setDepth(D);
+    scene.add.image(L.teaTrayX, L.baseY, 'tray_tea').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
+    scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
+    this.bucket = scene.add.image(L.bucketX, L.baseY, 'bucket').setOrigin(0.5, 1).setScale(s).setDepth(D);
+
+    // 选中时东西后面的一团暖光
+    this.glow = scene.add.image(0, 0, 'glow').setDepth(D + 4).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+    scene.tweens.add({ targets: this.glow, alpha: { from: 0.55, to: 0.95 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    for (let i = 0; i < L.brewX.length; i++) {
+      this.brewDry.push(scene.add.image(L.brewX[i], L.brewY, 'tea_green_dry').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
+      this.brewDone.push(scene.add.image(L.brewX[i], L.brewY, 'tea_green').setOrigin(0.5, 1).setScale(s).setDepth(D + 6).setVisible(false));
+      this.brewHiddenUntil.push(0);
+      this.nextSteam.push(0);
+    }
+    for (let i = 0; i < L.serveX.length; i++) {
+      this.serveImg.push(scene.add.image(L.serveX[i], L.serveY, 'tea_green').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
+      this.serveHiddenUntil.push(0);
+    }
+  }
+
+  /** 每帧：照着规则的状态画茶盘和托盘；selected 是玩家拿起来的那一样 */
+  sync(state: DayState, brewMs: number, selected: Spot | null): void {
+    const now = this.scene.time.now;
+    const L = this.L;
+    let glowAt: { x: number; y: number; h: number } | null = null;
+
+    state.brew.forEach((slot, i) => {
+      const dry = this.brewDry[i];
+      const done = this.brewDone[i];
+      const isSel = selected?.at === 'brew' && selected.index === i;
+      const y = L.brewY - (isSel ? LIFT : 0);
+      if (slot.phase === 'empty' || !slot.tea || now < this.brewHiddenUntil[i]) {
+        dry.setVisible(false);
+        done.setVisible(false);
+        return;
+      }
+      dry.setTexture(teaTexture(slot.tea, false)).setVisible(slot.phase !== 'ready').setY(y);
+      done.setTexture(teaTexture(slot.tea, true)).setY(y);
+      if (slot.phase === 'leaves') done.setVisible(false);
+      else if (slot.phase === 'brewing') done.setVisible(true).setAlpha(Math.min(1, slot.elapsedMs / Math.max(1, brewMs)));
+      else done.setVisible(true).setAlpha(1);
+      // 泡着、泡好了都冒热气
+      if ((slot.phase === 'brewing' || slot.phase === 'ready') && now >= this.nextSteam[i]) {
+        this.nextSteam[i] = now + 520;
+        this.steam(L.brewX[i], y - done.displayHeight * 0.85);
+      }
+      if (isSel) glowAt = { x: L.brewX[i], y: y - done.displayHeight / 2, h: done.displayHeight };
+    });
+
+    state.serve.forEach((item, i) => {
+      const img = this.serveImg[i];
+      const isSel = selected?.at === 'serve' && selected.index === i;
+      if (!item || now < this.serveHiddenUntil[i]) {
+        img.setVisible(false);
+        return;
+      }
+      const y = L.serveY - (isSel ? LIFT : 0);
+      img.setTexture(teaTexture(item, true)).setVisible(true).setY(y);
+      if (isSel) glowAt = { x: L.serveX[i], y: y - img.displayHeight / 2, h: img.displayHeight };
+    });
+
+    const g = glowAt as { x: number; y: number; h: number } | null;
+    if (g) {
+      this.glow.setVisible(true).setPosition(g.x, g.y).setDisplaySize(g.h * 1.9, g.h * 1.9);
+    } else {
+      this.glow.setVisible(false);
+    }
+  }
+
+  /** 一样东西（茶盘或托盘上）的中心位置 */
+  spotPos(spot: Spot): { x: number; y: number } {
+    const L = this.L;
+    if (spot.at === 'brew') return { x: L.brewX[spot.index], y: L.brewY - 50 * L.s };
+    return { x: L.serveX[spot.index], y: L.serveY - 50 * L.s };
+  }
+
+  /** 这一格先别画（东西正在飞过来），ms 后再画 */
+  hideServe(index: number, ms: number): void {
+    this.serveHiddenUntil[index] = this.scene.time.now + ms;
+  }
+
+  hideBrew(index: number, ms: number): void {
+    this.brewHiddenUntil[index] = this.scene.time.now + ms;
+  }
+
+  /** 点到了柜台上的哪一样（每样都是一整条竖着的范围，点偏一点也算） */
+  hitTest(x: number, y: number): CounterHit | null {
+    const L = this.L;
+    if (y < COUNTER_TOP - 70) return null;
+    const half = (60 * L.s);
+    for (let i = 0; i < TEAS.length; i++) {
+      if (Math.abs(x - L.canisterX[i]) <= half) return { type: 'canister', tea: TEAS[i] };
+    }
+    const inR = (r: [number, number]) => x >= r[0] && x <= r[1];
+    if (inR(L.hit.kettle)) return { type: 'kettle' };
+    for (let i = 0; i < L.hit.brew.length; i++) if (inR(L.hit.brew[i])) return { type: 'brew', index: i };
+    for (let i = 0; i < L.hit.serve.length; i++) if (inR(L.hit.serve[i])) return { type: 'serve', index: i };
+    if (inR(L.hit.bucket)) return { type: 'bucket' };
+    return null;
+  }
+
+  // ---------------- 动画 ----------------
+
+  /** 点茶罐：罐子跳一下，一小撮茶叶飞到茶盘上 */
+  canisterHop(tea: TeaId, toSlot: number | null): void {
+    const i = TEAS.indexOf(tea);
+    const can = this.canisters[i];
+    this.scene.tweens.killTweensOf(can);
+    can.setY(this.L.baseY);
+    this.scene.tweens.add({ targets: can, y: this.L.baseY - 14, duration: 110, yoyo: true, ease: 'Quad.out' });
+    if (toSlot === null) return;
+    const from = { x: can.x, y: this.L.baseY - can.displayHeight * 0.8 };
+    const to = { x: this.L.brewX[toSlot], y: this.L.brewY - 40 * this.L.s };
+    this.hideBrew(toSlot, 300);
+    this.fly(teaTexture(tea, false), from, to, 300, 0.45 * this.L.s, this.L.s, () => {
+      const img = this.brewDry[toSlot];
+      img.setScale(this.L.s * 0.7);
+      this.scene.tweens.add({ targets: img, scale: this.L.s, duration: 200, ease: 'Back.out' });
+    });
+  }
+
+  /** 水壶歪一下倒水 */
+  pour(slots: number[]): void {
+    const k = this.kettle;
+    this.scene.tweens.killTweensOf(k);
+    k.setAngle(0);
+    this.scene.tweens.add({ targets: k, angle: 22, duration: 220, yoyo: true, hold: 380, ease: 'Quad.out' });
+    // 水花：几颗小亮点落进茶里
+    for (const i of slots) {
+      for (let n = 0; n < 4; n++) {
+        this.scene.time.delayedCall(140 + n * 70, () => this.sparkle(this.L.brewX[i] + (n - 1.5) * 10, this.L.brewY - 70 * this.L.s, 0.45));
+      }
+    }
+  }
+
+  /** 点了水壶但没有茶叶：水壶摇一摇 */
+  nudge(target: Phaser.GameObjects.Image): void {
+    this.scene.tweens.killTweensOf(target);
+    target.setAngle(0);
+    this.scene.tweens.add({ targets: target, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => target.setAngle(0) });
+  }
+
+  bucketHop(): void {
+    const b = this.bucket;
+    this.scene.tweens.killTweensOf(b);
+    b.setScale(this.L.s);
+    this.scene.tweens.add({ targets: b, scaleX: this.L.s * 1.12, scaleY: this.L.s * 0.9, duration: 120, yoyo: true, ease: 'Quad.out' });
+  }
+
+  /** 泡好了：闪一下 */
+  readyFlash(slot: number): void {
+    const p = { x: this.L.brewX[slot], y: this.L.brewY - 60 * this.L.s };
+    this.sparkle(p.x - 30, p.y - 20, 0.9);
+    this.scene.time.delayedCall(120, () => this.sparkle(p.x + 28, p.y - 36, 0.7));
+    this.scene.time.delayedCall(240, () => this.sparkle(p.x, p.y + 6, 0.6));
+  }
+
+  /** 一样东西沿着弧线飞过去 */
+  fly(
+    tex: string,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    ms: number,
+    scaleFrom: number,
+    scaleTo: number,
+    onLand?: () => void,
+    arc = 90,
+  ): Phaser.GameObjects.Image {
+    const img = this.scene.add.image(from.x, from.y, tex).setDepth(60).setScale(scaleFrom);
+    this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: ms,
+      ease: 'Sine.inOut',
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(Math.PI * t) * arc);
+        img.setScale(scaleFrom + (scaleTo - scaleFrom) * t);
+      },
+      onComplete: () => {
+        img.destroy();
+        onLand?.();
+      },
+    });
+    return img;
+  }
+
+  steam(x: number, y: number): void {
+    const img = this.scene.add.image(x + Phaser.Math.Between(-10, 10), y, 'steam').setDepth(47).setAlpha(0).setScale(0.7 * this.L.s);
+    this.scene.tweens.add({
+      targets: img,
+      y: y - 50,
+      alpha: { from: 0.85, to: 0 },
+      scale: 1.0 * this.L.s,
+      duration: 1500,
+      ease: 'Sine.out',
+      onComplete: () => img.destroy(),
+    });
+  }
+
+  sparkle(x: number, y: number, scale: number): void {
+    const img = this.scene.add.image(x, y, 'sparkle').setDepth(62).setScale(0).setAngle(Phaser.Math.Between(-20, 20));
+    this.scene.tweens.add({
+      targets: img,
+      scale: { from: 0, to: scale },
+      alpha: { from: 1, to: 0 },
+      angle: '+=60',
+      duration: 520,
+      ease: 'Quad.out',
+      onComplete: () => img.destroy(),
+    });
+  }
+}

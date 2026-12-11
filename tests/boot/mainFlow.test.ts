@@ -182,7 +182,7 @@ async function openPage(t: TestLike, setup: Setup = {}) {
       flow.startedAfter.push(Date.now() - startedAt);
       if (setup.startThrows) throw new Error('启动时出错');
       if (setup.draws === false) return;
-      win.__teahouseBoot.finish(); // 第一个画面画好了（真的游戏里是 ComingSoonScene 调 markBooted）
+      win.__teahouseBoot.finish(); // 第一个画面画好了（真的游戏里是 TitleScene 调 markBooted）
     },
   };
   const page = {
@@ -253,7 +253,8 @@ async function openPage(t: TestLike, setup: Setup = {}) {
   return page;
 }
 
-const once = { setupGuides: 1, register: 1, onUpdateAvailable: 1, imported: 1, startGame: 1 };
+// ④ 起入口不再订阅「有新版本」（不自动换版），改由标题画面订阅、显示「有新版本，点一下更新」
+const once = { setupGuides: 1, register: 1, onUpdateAvailable: 0, imported: 1, startGame: 1 };
 
 test('正常：下载清单里的文件，启动游戏，加载画面收场', async t => {
   const page = await openPage(t);

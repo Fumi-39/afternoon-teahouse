@@ -16,7 +16,7 @@
 | `public/icons/*`（临时图标） | 小克用代码画（`art_src/icon_placeholder.py`） | 项目自有 |
 | 引导页里的图标（手机、锁、分享、箭头） | 小克手写的 SVG，写在 `index.html` 里 | 项目自有 |
 | 风格样张 A 版（`art_src/a/`，样张页 `public/samples/`） | 小克用代码画（SVG） | 项目自有 |
-| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`，参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者。正式采用前小克会再核对一次最新条款 |
+| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`、`c6*`，参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」，以及游戏里 `src/assets/day/` 的全部图：店堂、柜台、茶具、茶、客人、按钮、纸签、小手、热气、花瓣、标题字） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者。正式采用前小克会再核对一次最新条款 |
 
 样张页里的图只是给 Fumi 挑风格用的，风格定下来以后会从网站上撤掉。
 
@@ -30,6 +30,8 @@
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
+| 游戏里的全部音效（`src/assets/sfx/*.mp3`，18 个） | 小克的帮手用代码合成（`tools/make_sfx.py`），没有用任何录音或外部素材 | 项目自有 |
+| 游戏里的四首音乐（`src/assets/later/music/`：营业曲 A、营业曲 C、标题曲、商店和结算曲） | Fumi 用 Suno 生成，小克剪辑，见下面「Suno」一节 | 见下面「Suno」一节 |
 | 营业曲 30 秒试听（`music_src/demo_business.py`，样张页 `music_a_business.mp3`） | 小克作曲（用代码写乐谱），用下面的 FluidR3Mono 演奏 | 项目自有 |
 | 营业曲 30 秒试听 · REAPER 新音色版（`music_src/reaper/build_business_reaper.py`，样张页 `music_b_business_reaper.mp3`） | 同一首曲子，小克通过 REAPER 桥接在 REAPER 里编曲、混音，用下面的民乐和管弦录音演奏 | 项目自有 |
 

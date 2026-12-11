@@ -1,0 +1,192 @@
+import { BACKUP_KEY, CORRUPT_KEY, SAVE_KEY, SAVE_VERSION } from './types.ts';
+import type {
+  DayOutcome, DayRecord, LoadOutcome, Migrations, SaveData, SaveStore, StorageLike,
+} from './types.ts';
+
+export const MIGRATIONS: Migrations = {};
+const MAX_SEEN = 500;
+
+export function defaultSave(): SaveData {
+  return {
+    version: SAVE_VERSION,
+    wallet: 0,
+    days: {},
+    settings: { relaxed: true, musicVolume: 0.6, sfxVolume: 0.8 },
+    seen: [],
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function wholeAmount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+}
+
+function volume(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
+}
+
+function isNonnegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function isStarCount(value: unknown): value is DayRecord['bestStars'] {
+  return isNonnegativeInteger(value) && value <= 3;
+}
+
+function sanitize(value: unknown): SaveData {
+  const clean = defaultSave();
+  if (!isRecord(value)) return clean;
+
+  clean.wallet = wholeAmount(value.wallet);
+  if (isRecord(value.days)) {
+    for (const [day, record] of Object.entries(value.days)) {
+      if (!/^[1-9]\d*$/.test(day) || !isRecord(record)) continue;
+      const { bestStars, bestTotal, plays } = record;
+      if (isStarCount(bestStars) && isNonnegativeInteger(bestTotal) && isNonnegativeInteger(plays)) {
+        clean.days[day] = { bestStars, bestTotal, plays };
+      }
+    }
+  }
+  if (isRecord(value.settings)) {
+    const { relaxed, musicVolume, sfxVolume } = value.settings;
+    if (typeof relaxed === 'boolean') clean.settings.relaxed = relaxed;
+    clean.settings.musicVolume = volume(musicVolume, clean.settings.musicVolume);
+    clean.settings.sfxVolume = volume(sfxVolume, clean.settings.sfxVolume);
+  }
+  if (Array.isArray(value.seen)) {
+    const ids = value.seen.filter((id): id is string => typeof id === 'string');
+    clean.seen = [...new Set(ids)].slice(-MAX_SEEN);
+  }
+  return clean;
+}
+
+function decode(raw: string, migrations: Migrations): { data: SaveData; status: 'ok' | 'migrated' } | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return null;
+    const version = parsed.version;
+    if (!isNonnegativeInteger(version) || version === 0) return null;
+
+    let record = parsed;
+    for (let from = version; from < SAVE_VERSION; from++) {
+      const migrate = migrations[from];
+      if (typeof migrate !== 'function') return null;
+      const next = migrate(record);
+      if (!isRecord(next)) return null;
+      record = { ...next, version: from + 1 };
+    }
+    return { data: sanitize(record), status: version < SAVE_VERSION ? 'migrated' : 'ok' };
+  } catch {
+    return null;
+  }
+}
+
+function browserStorage(): StorageLike | null {
+  try {
+    return globalThis.window?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function keepCorrupt(storage: StorageLike, raw: string): void {
+  try {
+    storage.setItem(CORRUPT_KEY, raw);
+  } catch {
+    // 即使没有空间保留坏档，也要继续尝试备份。
+  }
+}
+
+export function createSaveStore(
+  storage: StorageLike | null = browserStorage(),
+  migrations: Migrations = MIGRATIONS,
+): SaveStore {
+  let lastLoad: LoadOutcome = 'fresh';
+  return {
+    get lastLoad() { return lastLoad; },
+
+    load() {
+      if (!storage || lastLoad === 'unavailable') {
+        lastLoad = 'unavailable';
+        return defaultSave();
+      }
+      try {
+        const main = storage.getItem(SAVE_KEY);
+        if (main !== null) {
+          const decoded = decode(main, migrations);
+          if (decoded) {
+            lastLoad = decoded.status;
+            return decoded.data;
+          }
+          keepCorrupt(storage, main);
+        }
+
+        const backup = storage.getItem(BACKUP_KEY);
+        if (backup !== null) {
+          const decoded = decode(backup, migrations);
+          if (decoded) {
+            lastLoad = 'recovered';
+            return decoded.data;
+          }
+          if (main === null) keepCorrupt(storage, backup);
+        }
+        lastLoad = main === null && backup === null ? 'fresh' : 'corrupt';
+      } catch {
+        lastLoad = 'unavailable';
+      }
+      return defaultSave();
+    },
+
+    save(data) {
+      if (!storage || lastLoad === 'unavailable') return false;
+      try {
+        const raw = JSON.stringify(sanitize(data));
+        const previous = storage.getItem(SAVE_KEY);
+        if (previous !== null && decode(previous, migrations)) {
+          storage.setItem(BACKUP_KEY, previous);
+        }
+        storage.setItem(SAVE_KEY, raw);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    reset() {
+      for (const key of [SAVE_KEY, BACKUP_KEY]) {
+        try {
+          storage?.removeItem(key);
+        } catch {
+          // 主档和备份分别删除，其中一个失败时仍尝试另一个。
+        }
+      }
+      return defaultSave();
+    },
+  };
+}
+
+export function applyDayOutcome(data: SaveData, outcome: DayOutcome): SaveData {
+  const total = wholeAmount(outcome.total);
+  const day = String(outcome.day);
+  const previous = data.days[day];
+  return {
+    ...data,
+    wallet: Math.min(Number.MAX_VALUE, data.wallet + total),
+    days: {
+      ...data.days,
+      [day]: {
+        bestStars: previous && previous.bestStars > outcome.stars ? previous.bestStars : outcome.stars,
+        bestTotal: Math.max(previous?.bestTotal ?? 0, total),
+        plays: (previous?.plays ?? 0) + 1,
+      },
+    },
+  };
+}
+
+export function markSeen(data: SaveData, id: string): SaveData {
+  const seen = data.seen.includes(id) ? data.seen : [...data.seen, id];
+  return { ...data, seen: seen.slice(-MAX_SEEN) };
+}

@@ -1,0 +1,78 @@
+// 营业时客人头上的气泡里说的话、开门前的小对话、教学和提示的文字。
+// 奶奶的台词来自 docs/dialogue/grandma.md（Fumi 2026-12-05 看过）；
+// 上班小哥的台词由 Gemini 起草（卡 G10），小克改过（AGENT_LOG.md）。
+// 规矩：气泡里每句不超过 12 个字（标点也算）；同一种情况随机挑一句，连着两次不重复。
+import type { CustomerKind } from '../game/rules/types.ts';
+
+export type LineSituation = 'enter' | 'impatient' | 'happy' | 'bye' | 'angry';
+
+export const LINES: Record<CustomerKind, Record<LineSituation, string[]>> = {
+  grandma: {
+    enter: ['小满，奶奶来坐坐。', '店里真亮堂，蛮好蛮好。', '逛完老街，进来歇歇脚。', '老远就闻着茶香过来啦。'],
+    impatient: ['小满呀，还要等一会儿吗？', '回头还要买菜，快好了吧？', '奶奶伸长脖子等着呢。'],
+    happy: ['蛮好蛮好，热乎又顺口。', '真香呀，还是这个老味道！', '手艺真好，不输你外婆！', '谢谢囡囡，真舒坦。'],
+    bye: ['蛮好蛮好，下回再来坐。', '吃好喝好，替我问外婆好！', '歇好了，记得按时吃饭呀。'],
+    angry: ['看你正忙，奶奶下回再来。', '家里快开饭了，改天再喝。', '没关系，奶奶明天再过来。'],
+  },
+  worker: {
+    enter: ['早呀小满，我来报到啦！', '门外就闻到茶香啦！', '离上班还早，进来坐一下。', '老板把店打理得真清爽！', '顺路拐进来，讨杯茶喝！'],
+    impatient: ['再不走，怕是要迟到啦。', '小满，我的茶快好了吧？', '一会儿要开会，有点赶呀。', '哎呀，看表都快到点啦！'],
+    happy: ['哇，一端上来就香得很！', '小满泡茶就是有一手！', '来得正好，谢谢老板啦！', '这茶汤看着就透亮！', '喝上这口，上班都有劲！'],
+    bye: ['钱放桌上了，不用找啦！', '多付了点，给小满捧个场！', '喝得真舒坦，上班去啦！', '老板再见，明天还来喝！', '回头把同事也带来尝尝！'],
+    angry: ['要迟到了，我只能先走啦。', '可惜没喝上，明天早点来！', '小满，我得赶紧去上班了。', '快开会了，改天再来喝！', '今天太赶了，周末再来坐！'],
+  },
+};
+
+const lastPicked = new Map<string, number>();
+
+/** 随机挑一句，和这种情况上一次挑的不一样 */
+export function pickLine(kind: CustomerKind, situation: LineSituation): string {
+  const list = LINES[kind][situation];
+  const key = `${kind}:${situation}`;
+  const last = lastPicked.get(key) ?? -1;
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+  lastPicked.set(key, i);
+  return list[i];
+}
+
+/** 开门前的小对话（第 1 天：开张第一天）。每句不超过 24 个字 */
+export interface StoryLine {
+  who: '奶奶' | '小满';
+  text: string;
+}
+
+export const STORY: Record<number, StoryLine[]> = {
+  1: [
+    { who: '奶奶', text: '清风茶馆又开张啦，蛮好蛮好，我头一个来！' },
+    { who: '小满', text: '奶奶快请坐！刚接手茶馆，我还有点紧张呢。' },
+    { who: '奶奶', text: '囡囡别紧张，老街坊都惦记着这口热茶呀。' },
+    { who: '小满', text: '听您这么说我踏实多了，我这就给您泡茶去！' },
+  ],
+};
+
+/** 第 1 天的教学，一步一句 */
+export const TUTORIAL = {
+  canister: '奶奶要一杯绿茶。先点一下绿茶罐，放茶叶。',
+  kettle: '再点一下水壶，冲上热水。',
+  brewing: '茶要泡一会儿，稍等一下……',
+  pick: '茶泡好了，自己放到了出餐台上。点一下这杯茶。',
+  give: '再点一下奶奶，把茶端过去。',
+  tips: '奶奶付了茶钱，还给了小费！\n头上的小茶杯越多，小费越多。',
+  bucket: '泡错了的茶，点一下它，\n再点小木桶就能倒掉，不扣钱。',
+  pause: '累了就点右上角的「暂停」，\n那里也能开关「轻松模式」。',
+};
+
+/** 第一次碰到某件事时的提示（每个只提示一次） */
+export const HINTS = {
+  red: '红茶在中间这个罐子里。',
+  chrysanthemum: '菊花茶在右边这个罐子里。',
+  brewFull: '茶盘放满了，等茶泡好了再放。',
+  kettleIdle: '先点茶罐放茶叶，再点水壶。',
+  counterFull: '出餐台满了，先把茶端给客人吧。',
+  notWanted: '这位客人点的不是这个，看看气泡里的图。',
+  pickFirst: '先点一下做好的茶，再点客人。',
+  bucketFirst: '先点一下要倒掉的茶，再点小木桶。',
+  notReady: '这杯还在泡，等它泡好。',
+  combo: '一位接一位，在茶杯掉之前上齐，就有连击奖励！',
+};

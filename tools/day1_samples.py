@@ -1,0 +1,116 @@
+"""
+样张页用：把第 1 天每样东西的三张候选拼成一张对比图，放进 public/samples/day1/。
+红框圈出的是游戏里现在用的那一张（和 tools/day1_art.py 里选的一致）。
+只读 art_inbox/ 里的原图，不改它们。
+
+用法：python tools/day1_samples.py
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+INBOX = ROOT / "art_inbox"
+OUT = ROOT / "public" / "samples" / "day1"
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import day1_art  # noqa: E402
+
+# （输出名、原图的前缀、每张的显示高度）。三张候选是 <前缀>_v1/v2/v3.png
+GROUPS = [
+    ("canisters", "c6a-1_canisters", 220),
+    ("kettle", "c6a-2_kettle", 260),
+    ("tea_tray", "c6a-3_tea_tray", 150),
+    ("serve_tray", "c6a-4_serve_tray", 150),
+    ("bucket", "c6a-5_bucket", 260),
+    ("red_tea", "c6a-6_red_tea_pair", 220),
+    ("chrys_tea", "c6a-7_chrys_tea_pair", 220),
+    ("green_tea_dry", "c6a-8_green_tea_dry", 260),
+    ("table", "c6a-9_tea_table", 200),
+    ("grandma_walk", "c6b-2_grandma_walk", 360),
+    ("grandma_impatient", "c6b-3_grandma_impatient", 360),
+    ("grandma_angry", "c6b-4_grandma_angry", 360),
+    ("worker_wait", "c6b-1_worker_wait", 360),
+    ("worker_walk", "c6b2-1_worker_walk", 360),
+    ("worker_happy", "c6b2-2_worker_happy", 360),
+    ("worker_impatient", "c6b2-3_worker_impatient", 360),
+    ("worker_angry", "c6b2-4_worker_angry", 360),
+    ("panel", "c6c-1_paper_panel", 200),
+    ("hand", "c6c-2_hand", 220),
+    ("steam", "c6c-3_steam", 360),
+    ("petal_sparkle", "c6c-4_petal_sparkle", 200),
+    ("title", "c6c-5_title_xingkai", 130),
+]
+
+PAPER = (243, 230, 207)
+INK = (74, 46, 28)
+RED = (184, 53, 42)
+MAX_W = 1400
+
+
+def chosen_versions() -> dict[str, int]:
+    """day1_art.py 里每个前缀选的是第几张"""
+    picks: dict[str, int] = {}
+    srcs = [src for src, _, _ in day1_art.JOBS] + [day1_art.TITLE_SRC]
+    for src in srcs:
+        m = re.match(r"(.+)_v(\d)\.png$", src)
+        if m:
+            picks[m.group(1)] = int(m.group(2))
+    return picks
+
+
+def tight(im: Image.Image) -> Image.Image:
+    """透明的图裁掉四周的空白，三张放在一起大小才好比"""
+    if im.mode == "RGBA":
+        box = im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+        if box:
+            return im.crop(box)
+    return im
+
+
+def sheet(prefix: str, cell_h: int, pick: int) -> Image.Image:
+    font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
+    tiles = []
+    for v in (1, 2, 3):
+        im = tight(Image.open(INBOX / f"{prefix}_v{v}.png").convert("RGBA"))
+        s = cell_h / im.height
+        tiles.append(im.resize((max(1, round(im.width * s)), cell_h), Image.LANCZOS))
+    pad, top, frame = 24, 52, 5
+    w = sum(t.width for t in tiles) + pad * 4
+    h = cell_h + top + pad
+    out = Image.new("RGB", (w, h), PAPER)
+    d = ImageDraw.Draw(out)
+    x = pad
+    for v, t in zip((1, 2, 3), tiles):
+        out.paste(t, (x, top), t)
+        d.text((x, 8), f"{v} 号", fill=INK, font=font)
+        if v == pick:
+            d.rounded_rectangle(
+                [x - 12, top - 10, x + t.width + 12, top + cell_h + 10], radius=14, outline=RED, width=frame
+            )
+        x += t.width + pad
+    if out.width > MAX_W:
+        out = out.resize((MAX_W, round(out.height * MAX_W / out.width)), Image.LANCZOS)
+    return out
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    picks = chosen_versions()
+    total = 0
+    for name, prefix, cell_h in GROUPS:
+        pick = picks.get(prefix, 0)
+        im = sheet(prefix, cell_h, pick)
+        path = OUT / f"{name}.webp"
+        im.save(path, "WEBP", quality=80, method=6)
+        total += path.stat().st_size
+        print(f"{name}: 选的是 {pick} 号，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
+    print(f"一共 {total / 1024:.0f}KB")
+
+
+if __name__ == "__main__":
+    main()

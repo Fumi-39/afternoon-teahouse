@@ -16,12 +16,8 @@ setupGuides();
 // 第一次来：等第一次要用的文件都下载完再登记，免得它在后台存离线缓存时和加载器抢网速。
 const hasWorker = 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null;
 if (hasWorker) void pwa.register();
-pwa.onUpdateAvailable(() => {
-  // ④ 起改成在标题画面显示「有新版本，点一下更新」。
-  // 在那之前游戏里还没有进度可丢，有新版本就直接换上并刷新：
-  // 这样旧版离线外壳把 samples/ 样张页错换成游戏首页时，刷新一次就能看到样张页（小克在 ③ 加）
-  pwa.applyUpdate();
-});
+// 有新版本时不再自动换上（④ 起游戏里有进度了）：标题画面显示「有新版本，点一下更新」，
+// 由 TitleScene 订阅（订阅晚了也不要紧：已经在等着的新版本，订阅时会马上通知一次）
 
 // 页面上一次从后台（切到别的 App、锁屏）回到前台的时刻，告诉加载器用。
 // iPhone 把页面放到后台时计时器是冻住的，一回来就都到点了；加载器靠这个时刻知道「刚回来，不算卡住」。

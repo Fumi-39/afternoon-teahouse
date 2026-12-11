@@ -14,6 +14,11 @@ const files = {
 };
 type Worker = ReturnType<Browser['worker']>;
 
+function assertNoAssetWrites(browser: Browser) {
+  // 弱网补装失败会单独保存退避时间，这些请求不会写入该版的游戏文件缓存。
+  assert.deepEqual(browser.caches.writes.filter(write => write.cache !== v1 + '-retry'), []);
+}
+
 async function read(worker: Worker, request: Request) {
   const event = worker.fetch(request);
   assert.ok(event.response, '应该拦截此请求');
@@ -40,6 +45,18 @@ async function beforeDeadline<T>(task: Promise<T>, message: string) {
     return await Promise.race([task, timeout]);
   } finally {
     clearTimeout(timer!);
+  }
+}
+
+async function status(worker: Worker) {
+  const { port1, port2 } = new MessageChannel();
+  try {
+    const reply = new Promise<unknown>(resolve => { port1.onmessage = event => resolve(event.data); });
+    await worker.message({ type: 'STATUS' }, [port2]);
+    return await beforeDeadline(reply, 'STATUS 没有收到回复');
+  } finally {
+    port1.close();
+    port2.close();
   }
 }
 
@@ -143,7 +160,9 @@ test('安装中遇到 500 保留装好的文件，重试只补缺项', async () 
 test('启用时只清掉茶馆的旧缓存并接管页面，收到 SKIP_WAITING 才跳过等待', async () => {
   const browser = new Browser();
   for (const name of ['xxl-v1', v1, v2]) await browser.caches.open(name);
+  browser.publish(files);
   const worker = browser.worker(v2, files);
+  await worker.install();
   await worker.activate();
   assert.deepEqual((await browser.caches.keys()).sort(), [v2, 'xxl-v1'].sort());
   assert.equal(browser.claims, 1);
@@ -216,7 +235,7 @@ test('缓存缺失时页面在流关闭前拿到原请求的响应，前台读�
     stream?.close();
   }
   await event.done();
-  assert.deepEqual(browser.caches.writes, []);
+  assertNoAssetWrites(browser);
 });
 
 test('旧版在新版尚未装完时联网打开，再断网仍能加载相配的首页和入口脚本', async () => {
@@ -291,7 +310,7 @@ test('缓存被清空时在线打开首页，把网络响应交给页面并保�
   assert.deepEqual(browser.caches.writes, []);
 });
 
-test('网站已经换版时补装不写错误文件，从补装结束起 60 秒以内不重试', async () => {
+test('网站已经换版时补装不写错误文件，从补装结束起 30 秒以内不重试', async () => {
   const { browser, worker } = await installed();
   await browser.caches.delete(v1);
   const started = Promise.withResolvers<void>();
@@ -309,22 +328,22 @@ test('网站已经换版时补装不写错误文件，从补装结束起 60 秒�
   try {
     assert.equal(await (await first.response).text(), '所有文件都已更新');
     await beforeDeadline(started.promise, '旧版本未发起补装');
-    browser.now += 70_000;
+    browser.advance(15_000);
   } finally {
     release.resolve();
   }
   await first.done();
   assert.deepEqual(await browser.contents(v1), {});
-  assert.deepEqual(browser.caches.writes, []);
+  assertNoAssetWrites(browser);
   browser.clearLog();
-  browser.now += 59_999;
+  browser.advance(29_999);
   assert.equal(await read(worker, home), '所有文件都已更新');
   assert.deepEqual(browser.network, [{ url: home.url, cache: 'default' }]);
-  browser.now += 2;
   browser.clearLog();
+  browser.advance(1);
   await read(worker, home);
   assert.ok(browser.network.some(call => call.url === url('index.html') && call.cache === 'reload'));
-  assert.deepEqual(browser.caches.writes, []);
+  assertNoAssetWrites(browser);
 });
 
 test('升级自日期加 Git 哈希的线上版本时，按网址复用 Vary: Origin 的旧响应', async () => {
@@ -397,6 +416,7 @@ test('安装不会自己跳过等待，要等页面发 SKIP_WAITING', async () =
 test('已经装全的缓存再装一次，不联网也不重写', async () => {
   const { browser, worker } = await installed();
   await worker.install();
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true }, '没有后台素材时也算装全');
   assert.deepEqual(browser.network, []);
   assert.deepEqual(browser.caches.writes, []);
 });
@@ -493,7 +513,7 @@ test('读本版缓存出错时当作没有：首页和清单里的文件都交�
   assert.equal(await read(worker, navigation('?debug=1')), '网络：?debug=1');
   browser.caches.open = broken;
   assert.equal(await read(worker, new Request(url(entry))), '网络：' + entry);
-  assert.deepEqual(browser.caches.writes, []);
+  assertNoAssetWrites(browser);
 });
 
 test('跨版本查找出错时，清单外的 assets/ 文件照样交给网络', async () => {
@@ -502,4 +522,315 @@ test('跨版本查找出错时，清单外的 assets/ 文件照样交给网络',
   browser.serve = () => new Response('线上文件');
   assert.equal(await read(worker, new Request(url('assets/future.js'))), '线上文件');
   assert.deepEqual(browser.caches.writes, []);
+});
+
+const song = 'assets/later/biz_a-Ab12Cd34.mp3';
+const withMusic = { ...files, [song]: '音乐' };
+
+function restart(browser: Browser) {
+  // 保留磁盘缓存和墙钟；旧 worker 的定时器、联网记录和变量随实例一起丢弃。
+  const next = new Browser();
+  next.caches = browser.caches;
+  next.now = browser.now;
+  return next;
+}
+
+test('安装时音乐摘要不符仍能装全核心；启用后后台补回音乐，STATUS 随本版缓存变化', async () => {
+  const browser = new Browser();
+  const worker = browser.worker(v1, withMusic);
+  browser.publish({ ...withMusic, [song]: '错误的音乐' });
+  const firstServe = browser.serve;
+  const firstSong = Promise.withResolvers<void>();
+  browser.serve = request => {
+    if (request.url === url(song)) firstSong.resolve();
+    return firstServe(request);
+  };
+  await worker.install();
+  await beforeDeadline(firstSong.promise, '安装时没有尝试音乐');
+  assert.deepEqual(browser.network.filter(call => call.url === url(song)),
+    [{ url: url(song), cache: 'default' }], '安装时音乐只联网试一次');
+  assert.deepEqual(await browser.contents(v1), files);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+  browser.clearLog();
+  browser.publish(withMusic);
+  const serve = browser.serve;
+  const started = Promise.withResolvers<void>();
+  browser.serve = request => {
+    if (request.url === url(song)) started.resolve();
+    return serve(request);
+  };
+  await worker.activate();
+  await beforeDeadline(started.promise, '启用后没有开始补装音乐');
+  await read(worker, navigation(''));
+  assert.deepEqual(browser.network, [{ url: url(song), cache: 'default' }]);
+  assert.deepEqual(await browser.contents(v1), withMusic);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
+  await browser.caches.delete(v1);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: false, later: false });
+});
+
+test('核心安装完成后缓存被清掉，启用时重新补齐核心', async () => {
+  const browser = new Browser();
+  const worker = browser.worker(v1, withMusic);
+  browser.publish(files);
+  const serve = browser.serve;
+  const wipe = Promise.withResolvers<void>();
+  const wiped = Promise.withResolvers<void>();
+  let wipedOnce = false;
+  browser.serve = async request => {
+    if (request.url === url(song) && !wipedOnce) {
+      wipedOnce = true;
+      await wipe.promise;
+      await browser.caches.delete(v1);
+      wiped.resolve();
+    }
+    return serve(request);
+  };
+  try {
+    await beforeDeadline(worker.install(), '音乐还在下载，核心应该已经装好');
+  } finally {
+    wipe.resolve();
+  }
+  await beforeDeadline(wiped.promise, '安装时没有开始下载音乐');
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: false, later: false });
+  await worker.activate();
+  await read(worker, navigation(''));
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+  assert.deepEqual(await browser.contents(v1), files);
+});
+
+test('持续缓慢的音乐可以跨过安装、启用和首页补装，只下载一份', async () => {
+  const browser = new Browser();
+  const batch = { ...files, [song]: 'ABC' };
+  const worker = browser.worker(v1, batch);
+  browser.publish(batch);
+  const serve = browser.serve;
+  const started = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+  browser.serve = request => {
+    if (request.url !== url(song)) return serve(request);
+    return new Response(new ReadableStream<Uint8Array>({ start(stream) {
+      stream.enqueue(Uint8Array.of(65));
+      started.resolve(stream);
+    } }));
+  };
+  const installing = worker.install();
+  const stream = await beforeDeadline(started.promise, '安装时没有顺手取音乐');
+  let page: ReturnType<Worker['fetch']>;
+  try {
+    for (const byte of [66, 67]) {
+      await nextTurn();
+      browser.advance(15_000);
+      stream.enqueue(Uint8Array.of(byte));
+    }
+    await beforeDeadline(installing, '30 秒持续有进度的音乐挡住了安装');
+    await beforeDeadline(worker.activate(), '音乐未结束，核心应该已经能启用');
+    assert.equal(browser.claims, 1);
+    page = worker.fetch(navigation(''));
+    assert.ok(page.response);
+    assert.equal(await beforeDeadline(page.response.then(r => r.text()), '首页在等音乐'), files['index.html']);
+    assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+    assert.equal(browser.network.filter(call => call.url === url(song)).length, 1, '各阶段应共用在途音乐');
+  } finally {
+    stream.close();
+  }
+  await beforeDeadline(page.done(), '音乐收完后补装没有完成');
+  assert.deepEqual(await browser.contents(v1), batch);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
+  assert.equal(browser.network.filter(call => call.url === url(song)).length, 1);
+});
+
+test('等待启用期间核心缺失且补不回时，完整旧版保留；STATUS 只清点本版', async () => {
+  const { browser } = await installed();
+  browser.publish({ ...filesB, [song]: '音乐' });
+  const next = browser.worker(v2, { ...filesB, [song]: '音乐' });
+  await next.install();
+  await read(next, navigation(''));
+  assert.deepEqual(await status(next), { type: 'STATUS', core: true, later: true });
+  const store = browser.caches.stores.get(v2)!;
+  store.entries.delete(url('index.html'));
+  store.entries.delete(url(song));
+  browser.clearLog();
+  browser.serve = offline;
+  await next.activate();
+  assert.ok(browser.network.some(call => call.url === url('index.html')), '清点缺项后应该先补');
+  assert.deepEqual(await browser.contents(v1), files);
+  assert.deepEqual(await status(next), { type: 'STATUS', core: false, later: false });
+});
+
+test('启用时能从旧版补回缺少的核心文件，补回后才清掉旧版', async () => {
+  const { browser } = await installed();
+  browser.publish(filesB);
+  const next = browser.worker(v2, filesB);
+  await next.install();
+  browser.caches.stores.get(v2)!.entries.delete(url('fonts/tea.woff2'));
+  browser.clearLog();
+  browser.serve = offline;
+  await next.activate();
+  assert.deepEqual(await browser.contents(v2), filesB);
+  assert.deepEqual(await browser.caches.keys(), [v2]);
+  assert.deepEqual(browser.network, []);
+});
+
+test('音乐请求优先用本版，再跨版本查找，其他版本的音乐不计入本版 STATUS', async () => {
+  const browser = new Browser();
+  const old = await browser.caches.open(v1);
+  browser.publish(withMusic);
+  const worker = browser.worker(v2, withMusic);
+  await worker.install();
+  await read(worker, navigation(''));
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
+  await old.put(new Request(url(song), { headers: { Origin: 'https://example.invalid' } }),
+    new Response(withMusic[song], { headers: { Vary: 'Origin', 'x-from': 'old' } }));
+  browser.clearLog();
+  browser.serve = offline;
+  const local = worker.fetch(new Request(url(song)));
+  assert.ok(local.response);
+  assert.equal((await local.response).headers.get('x-from'), null);
+  await local.done();
+  browser.caches.stores.get(v2)!.entries.delete(url(song));
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+  const fallback = worker.fetch(new Request(url(song)));
+  assert.ok(fallback.response);
+  assert.equal((await fallback.response).headers.get('x-from'), 'old');
+  await fallback.done();
+  assert.deepEqual(browser.network, []);
+});
+
+test('各版都缺音乐时立刻把网络响应给页面，同时在后台核验并补入本版', async () => {
+  const browser = new Browser();
+  const worker = browser.worker(v1, withMusic);
+  browser.publish(files);
+  await worker.install();
+  const release = Promise.withResolvers<void>();
+  browser.serve = async request => {
+    assert.equal(request.url, url(song));
+    if (request.headers.has('x-player')) return new Response('播放请求的响应');
+    await release.promise;
+    return new Response(withMusic[song]);
+  };
+  const event = worker.fetch(new Request(url(song), { headers: { 'x-player': '1' } }));
+  assert.ok(event.response);
+  try {
+    assert.equal(await beforeDeadline(event.response.then(r => r.text()), '播放在等待后台补装'), '播放请求的响应');
+    assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+  } finally {
+    release.resolve();
+  }
+  await event.done();
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
+  assert.deepEqual(await browser.contents(v1), withMusic);
+});
+
+test('上次补装成功后音乐被清掉，worker 冷启时命中首页也会重新清点', async () => {
+  const browser = new Browser();
+  browser.publish(withMusic);
+  const first = browser.worker(v1, withMusic);
+  await first.install();
+  await first.activate();
+  await read(first, navigation(''));
+  assert.deepEqual(await status(first), { type: 'STATUS', core: true, later: true });
+  browser.caches.stores.get(v1)!.entries.delete(url(song));
+  const next = restart(browser);
+  next.publish(withMusic);
+  const restarted = next.worker(v1, withMusic);
+  assert.equal(await read(restarted, navigation('')), files['index.html']);
+  assert.deepEqual(next.network, [{ url: url(song), cache: 'default' }]);
+  assert.deepEqual(await status(restarted), { type: 'STATUS', core: true, later: true });
+});
+
+test('各轮退避都能跨过 worker 重启，达到 10 分钟上限后并发首页只补一次', async () => {
+  let browser = new Browser();
+  browser.publish(files);
+  const first = browser.worker(v1, withMusic);
+  await first.install();
+  await first.activate();
+  await read(first, navigation(''));
+  for (const [index, delay] of [30_000, 120_000, 600_000, 600_000].entries()) {
+    browser = restart(browser);
+    const restored = index === 3;
+    browser.publish(restored ? withMusic : files);
+    const worker = browser.worker(v1, withMusic);
+    browser.advance(delay - 1);
+    await Promise.all([read(worker, navigation('')), read(worker, navigation('index.html'))]);
+    assert.deepEqual(browser.network, [], '重启后应遵守上一轮已经排好的重试时间');
+    browser.advance(1);
+    await Promise.all([read(worker, navigation('')), read(worker, navigation('index.html'))]);
+    assert.deepEqual(browser.network.map(call => call.cache), restored ? ['default'] : ['default', 'reload']);
+    assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: restored });
+  }
+});
+
+for (const phase of ['响应头', '正文']) {
+  test(`核心下载的${phase}卡住满 20 秒时中止请求并重试`, async () => {
+    const browser = new Browser();
+    const started = Promise.withResolvers<AbortSignal>();
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    browser.serve = request => {
+      if (request.cache === 'reload') return new Response('完整正文');
+      const signal = request.signal;
+      started.resolve(signal);
+      if (phase === '响应头') {
+        return new Promise<Response>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      }
+      return new Response(new ReadableStream<Uint8Array>({ start(controller) {
+        stream = controller;
+        signal.addEventListener('abort', () => stream.error(signal.reason), { once: true });
+      } }));
+    };
+    const installing = browser.worker(v1, { [entry]: '完整正文' }).install();
+    const signal = await beforeDeadline(started.promise, '没有开始下载');
+    await nextTurn();
+    if (phase === '正文') {
+      // 正文总时长已经超过 20 秒，但每 15 秒都来一段，超时应从最后一段开始算。
+      for (let i = 0; i < 2; i++) {
+        browser.advance(15_000);
+        stream.enqueue(Uint8Array.of(65));
+        await nextTurn();
+      }
+    }
+    browser.advance(19_999);
+    assert.equal(signal.aborted, false);
+    browser.advance(1);
+    assert.equal(signal.aborted, true);
+    await beforeDeadline(installing, '卡住后没有重新下载');
+    assert.deepEqual(browser.network.map(call => call.cache), ['default', 'reload']);
+    assert.deepEqual(await browser.contents(v1), { [entry]: '完整正文' });
+  });
+}
+
+test('补装失败隔 30 秒、2 分钟、10 分钟自动重试，之后由页面请求每 10 分钟至多触发一次', async () => {
+  const browser = new Browser();
+  browser.publish(files);
+  const worker = browser.worker(v1, withMusic);
+  await worker.install();
+  await worker.activate();
+  await read(worker, navigation(''));
+  browser.clearLog();
+  for (const delay of [30_000, 120_000, 600_000]) {
+    browser.advance(delay - 1);
+    for (let i = 0; i < 2; i++) await read(worker, navigation(''));
+    assert.deepEqual(browser.network, [], '没到下一次补装时间，多次打开首页也不能重试');
+    browser.advance(1);
+    await nextTurn();
+    assert.ok(browser.network.some(call => call.url === url(song)), '到时间后没有自己补装');
+    await read(worker, navigation(''));
+    browser.clearLog();
+  }
+  browser.advance(599_999);
+  await read(worker, navigation(''));
+  assert.deepEqual(browser.network, []);
+  browser.advance(1);
+  await nextTurn();
+  assert.deepEqual(browser.network, [], '三次自动重试用完以后应该等页面请求');
+  await read(worker, navigation(''));
+  assert.ok(browser.network.some(call => call.url === url(song)));
+  browser.clearLog();
+  await read(worker, navigation(''));
+  assert.deepEqual(browser.network, []);
+  browser.publish(withMusic);
+  browser.advance(600_000);
+  await read(worker, navigation(''));
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
 });

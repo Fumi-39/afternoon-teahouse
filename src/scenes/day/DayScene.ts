@@ -1,0 +1,658 @@
+// 营业画面（一天）：开门前的小对话 → 今天的目标 → 营业（第 1 天第一次玩有手把手教学）→ 打烊结算。
+// 规则全在 DaySim 里（docs/rules.md），这里只管：把玩家点的东西告诉规则，再按规则返回的事件播动画和声音。
+import Phaser from 'phaser';
+import { DaySim } from '../../game/rules/daySim';
+import type { CustomerState, DayEvent, DayPlan, ItemId, Spot } from '../../game/rules/types';
+import { DAYS } from '../../data/days';
+import { HINTS, STORY, TUTORIAL } from '../../data/lines';
+import { isDebug } from '../../env';
+import { teaTexture } from '../../game/images';
+import { hasSeen, recordDay, rememberSeen, services } from '../../game/services';
+import { COLOR, button, text } from '../../ui/widgets';
+import { openSettings } from '../settingsPanel';
+import { computeLayout, COUNTER_TOP, type DayLayout } from './dayLayout';
+import { CounterView, TEAS, type CounterHit } from './CounterView';
+import { CustomerView } from './CustomerView';
+import { HUD_H, Hud } from './Hud';
+import { Pointer, Toast, noteDialog, openPanel, petals, resultsPanel, storyDialog } from './panels';
+
+const DAY_TITLES: Record<number, string> = { 1: '开张第一天' };
+
+type Stage = 'intro' | 'business' | 'closing' | 'results';
+type TutStep = 'arrive' | 'canister' | 'kettle' | 'brewing' | 'pick' | 'give' | 'paid' | 'talk';
+
+/** 一样东西飞过去要多久 */
+const FLY_MS = 320;
+
+export class DayScene extends Phaser.Scene {
+  private plan!: DayPlan;
+  private sim!: DaySim;
+  private L!: DayLayout;
+  private counter!: CounterView;
+  private hud!: Hud;
+  private toast!: Toast;
+  private pointer!: Pointer;
+  private readonly views = new Map<number, CustomerView>();
+  private selected: Spot | null = null;
+  private stage: Stage = 'intro';
+  /** 现在盖着的弹窗（有弹窗时营业时间不走） */
+  private modal: string | null = null;
+  private speed = 1;
+  private tut: TutStep | null = null;
+  private tutCustomer = -1;
+  private tutServe = 0;
+  private lastTip = 0;
+  private remainingShown = -1;
+  private layoutW = 0;
+  /** 画面被盖住时停下了，等露出来再弹「休息一下」 */
+  private pendingPause = false;
+  private onVisibility = () => {
+    if (document.hidden) this.autoPause();
+  };
+
+  constructor() {
+    super('Day');
+  }
+
+  create(data: { day?: number }): void {
+    // Phaser 会重复用同一个场景对象：每次进来都要把上一次的东西清掉
+    const base = DAYS[data.day ?? 1] ?? DAYS[1];
+    // 教学已经学过了：教学用的那位客人就是普通客人（会等、会掉耐心），不然再玩时她永远不急
+    this.plan =
+      base.day === 1 && hasSeen('tut-1')
+        ? { ...base, customers: base.customers.map((c) => ({ ...c, tutorial: false })) }
+        : base;
+    this.sim = new DaySim(this.plan, { relaxed: services.save.settings.relaxed });
+    this.views.clear();
+    this.selected = null;
+    this.stage = 'intro';
+    this.modal = null;
+    this.speed = 1;
+    this.tut = null;
+    this.tutCustomer = -1;
+    this.lastTip = 0;
+    this.remainingShown = -1;
+    this.pendingPause = false;
+
+    const W = this.scale.width;
+    const H = this.scale.height;
+    this.layoutW = W;
+    this.L = computeLayout(W, H, this.game.canvas);
+    this.makeGlow();
+
+    // 背景：店堂铺满，柜台盖在下面（柜台上沿在 68%，见 STYLE.md 第 6 节）
+    this.add.image(W / 2, H / 2, 'room').setDepth(0);
+    this.add.image(W / 2, COUNTER_TOP, 'counter').setOrigin(0.5, 0).setDepth(30);
+    for (const x of this.L.seatX) {
+      this.add.image(x, this.L.tableBottom, 'table').setOrigin(0.5, 1).setScale(this.L.ss).setDepth(20);
+    }
+    this.counter = new CounterView(this, this.L);
+    this.hud = new Hud(this, this.L, this.plan, () => this.openPause());
+    this.toast = new Toast(this);
+    this.pointer = new Pointer(this);
+    if (isDebug) this.debugButtons();
+
+    this.input.on('pointerdown', this.onPointer, this);
+    this.scale.on('resize', this.onResize, this);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.onResize, this);
+      document.removeEventListener('visibilitychange', this.onVisibility);
+      this.input.off('pointerdown', this.onPointer, this);
+      for (const v of this.views.values()) v.destroy();
+      this.views.clear();
+    });
+
+    this.cameras.main.fadeIn(300, 0x3b, 0x26, 0x18);
+    const story = STORY[this.plan.day];
+    if (story && !hasSeen(`story-${this.plan.day}`)) {
+      this.modal = 'story';
+      this.time.delayedCall(350, () =>
+        storyDialog(this, story, () => {
+          rememberSeen(`story-${this.plan.day}`);
+          this.showOpen();
+        }),
+      );
+    } else {
+      this.showOpen();
+    }
+  }
+
+  // ---------------- 开门 ----------------
+
+  private showOpen(): void {
+    this.modal = 'open';
+    openPanel(this, this.plan, DAY_TITLES[this.plan.day] ?? '', () => {
+      this.modal = null;
+      this.startBusiness();
+    });
+  }
+
+  private startBusiness(): void {
+    this.stage = 'business';
+    services.audio.playSfx('jingleOpen');
+    services.audio.playMusic('business');
+    if (this.plan.day === 1 && !hasSeen('tut-1')) {
+      // 手把手教学：先只来奶奶一位（她的耐心不会掉），教完再让别的客人进门
+      this.sim.holdArrivals(true);
+      this.tut = 'arrive';
+      this.toast.show('第一位客人来啦！', 0);
+    } else {
+      this.toast.show('开门营业啦！', 2000);
+    }
+  }
+
+  // ---------------- 每一帧 ----------------
+
+  update(_time: number, delta: number): void {
+    if (this.stage === 'business' && !this.modal) {
+      if (this.isCovered()) {
+        // 竖着拿、引导页盖着：时间先停住（「请横过来」盖在上面），横回来再弹「休息一下」
+        // （不在竖着的时候画暂停面板：那时屏幕尺寸不对，横回来面板会错位）
+        this.pendingPause = true;
+      } else if (this.pendingPause) {
+        this.pendingPause = false;
+        // 转屏后屏幕尺寸要过一会儿才更新完，等一下再画
+        this.modal = 'turning';
+        this.time.delayedCall(450, () => {
+          if (this.modal === 'turning') this.modal = null;
+          this.openPause();
+        });
+      } else {
+        // 切回来时一帧可能很长：最多算 0.1 秒，免得一下子跳过一大段
+        const dt = Math.min(delta, 100) * this.speed;
+        this.handle(this.sim.tick(dt));
+        if (this.sim.finished) this.closeShop();
+      }
+    }
+    const st = this.sim.state;
+    for (const c of st.customers) this.views.get(c.id)?.update(c, st.nowMs);
+    // 拿着的东西没了（被倒掉、端走了）：放下
+    if (this.selected && this.itemAt(this.selected) === null) this.select(null);
+    this.counter.sync(st, this.plan.brewMs, this.selected);
+    const remaining = st.waitingToArrive + st.customers.filter((c) => c.phase === 'entering' || c.phase === 'ordering' || c.phase === 'waiting').length;
+    if (remaining !== this.remainingShown) {
+      this.remainingShown = remaining;
+      this.hud.setRemaining(remaining);
+    }
+  }
+
+  /** 画面被盖住了：竖着拿（「请横过来」）、引导页 */
+  private isCovered(): boolean {
+    return document.body.classList.contains('guide-open') || window.matchMedia('(orientation: portrait)').matches;
+  }
+
+  /** 切到别的 App、锁屏：自动暂停（回来时看到「休息一下」，点继续才接着营业） */
+  private autoPause(): void {
+    if (this.stage !== 'business' || this.modal) return;
+    if (this.isCovered()) this.pendingPause = true;
+    else this.openPause();
+  }
+
+  private openPause(): void {
+    if (this.stage !== 'business' || this.modal) return;
+    this.modal = 'pause';
+    openSettings(this, {
+      inDay: true,
+      onClose: () => {
+        this.modal = null;
+      },
+      onRestart: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
+      onHome: () => this.leave(() => this.scene.start('Title')),
+      onRelaxed: (on) => this.handle(this.sim.setRelaxed(on)),
+    });
+  }
+
+  private leave(go: () => void): void {
+    this.modal = 'leaving';
+    this.cameras.main.fadeOut(280, 0x3b, 0x26, 0x18);
+    this.cameras.main.once('camerafadeoutcomplete', go);
+  }
+
+  /** 屏幕宽度变了（转屏、工具栏伸缩）：不重排，整个画面缩放、居中，营业不受影响 */
+  private onResize(): void {
+    const cam = this.cameras.main;
+    const w = this.scale.width;
+    cam.setZoom(Math.min(1, w / this.layoutW));
+    cam.centerOn(this.layoutW / 2, this.scale.height / 2);
+  }
+
+  // ---------------- 玩家点了哪里 ----------------
+
+  private onPointer(p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
+    // 点在按钮、弹窗上的不算
+    if (over.length > 0 || this.stage !== 'business' || this.modal) return;
+    const x = p.worldX;
+    const y = p.worldY;
+    const hit = this.counter.hitTest(x, y);
+    if (hit) {
+      this.tapCounter(hit);
+      return;
+    }
+    if (y < COUNTER_TOP) {
+      const seat = this.seatAt(x);
+      if (seat !== null) this.tapSeat(seat);
+    }
+  }
+
+  private seatAt(x: number): number | null {
+    const xs = this.L.seatX;
+    const half = (xs.length > 1 ? xs[1] - xs[0] : 300) / 2;
+    for (let i = 0; i < xs.length; i++) if (Math.abs(x - xs[i]) <= half) return i;
+    return null;
+  }
+
+  private tapCounter(hit: CounterHit): void {
+    const st = this.sim.state;
+    switch (hit.type) {
+      case 'canister':
+        if (!this.tutAllows(`canister:${hit.tea}`)) return;
+        this.handle(this.sim.tapCanister(hit.tea));
+        break;
+      case 'kettle':
+        if (!this.tutAllows('kettle')) return;
+        this.handle(this.sim.tapKettle());
+        break;
+      case 'brew': {
+        if (st.brew[hit.index].phase === 'empty') {
+          this.select(null);
+          return;
+        }
+        if (!this.tutAllows('brew')) return;
+        this.toggle({ at: 'brew', index: hit.index });
+        break;
+      }
+      case 'serve':
+        if (!st.serve[hit.index]) {
+          this.select(null);
+          return;
+        }
+        if (!this.tutAllows(`serve:${hit.index}`)) return;
+        this.toggle({ at: 'serve', index: hit.index });
+        break;
+      case 'bucket': {
+        if (!this.tutAllows('bucket')) return;
+        if (!this.selected) {
+          this.counter.bucketHop();
+          this.tip(HINTS.bucketFirst);
+          return;
+        }
+        const r = this.sim.discard(this.selected);
+        this.select(null);
+        this.handle(r.events);
+        break;
+      }
+    }
+  }
+
+  private tapSeat(seat: number): void {
+    const c = this.sim.state.customers.find((x) => x.seat === seat);
+    if (!c) return;
+    if (!this.selected) {
+      if (c.phase === 'waiting' && !this.tut) this.tip(HINTS.pickFirst);
+      return;
+    }
+    if (!this.tutAllows(`customer:${c.id}`)) return;
+    const r = this.sim.serve(this.selected, c.id);
+    if (r.ok) {
+      // 教学：端过去了就进下一步（要在放下之前改，不然 select(null) 会以为是放下了、退回上一步）
+      if (this.tut === 'give') this.tutStep('paid');
+      this.select(null);
+      this.handle(r.events);
+      return;
+    }
+    if (r.reason === 'notWanted') this.handle(r.events);
+    else if (r.reason === 'notReady') this.tip(HINTS.notReady);
+    else if (r.reason === 'empty') this.select(null);
+  }
+
+  private toggle(spot: Spot): void {
+    const same = this.selected && this.selected.at === spot.at && this.selected.index === spot.index;
+    services.audio.playSfx('tap');
+    this.select(same ? null : spot);
+  }
+
+  private select(spot: Spot | null): void {
+    this.selected = spot;
+    const item = spot ? this.itemAt(spot) : null;
+    for (const v of this.views.values()) v.pulse(item);
+    // 教学：拿起来了就指客人；放下了就回去指茶
+    if (this.tut === 'pick' && spot?.at === 'serve') this.tutStep('give');
+    else if (this.tut === 'give' && !spot) this.tutStep('pick');
+  }
+
+  private itemAt(spot: Spot): ItemId | null {
+    const st = this.sim.state;
+    if (spot.at === 'serve') return st.serve[spot.index] ?? null;
+    const s = st.brew[spot.index];
+    return s && s.phase !== 'empty' ? s.tea : null;
+  }
+
+  // ---------------- 规则发生的事 → 动画和声音 ----------------
+
+  private handle(events: DayEvent[]): void {
+    const audio = services.audio;
+    const L = this.L;
+    for (const e of events) {
+      switch (e.type) {
+        case 'customerArrive': {
+          const v = new CustomerView(this, L, e);
+          this.views.set(e.id, v);
+          break;
+        }
+        case 'customerSeated':
+          this.views.get(e.id)?.seated();
+          break;
+        case 'orderShown':
+          this.views.get(e.id)?.queueOrder(e.order);
+          if (this.selected) this.views.get(e.id)?.pulse(this.itemAt(this.selected));
+          this.onOrderShown(e.id, e.order);
+          break;
+        case 'patience':
+          this.views.get(e.id)?.setCups(e.cups);
+          break;
+        case 'impatient':
+          this.views.get(e.id)?.impatient();
+          break;
+        case 'angry':
+          this.views.get(e.id)?.angry();
+          audio.playSfx('angry');
+          break;
+        case 'leavesAdded':
+          this.counter.canisterHop(e.tea, e.slot);
+          audio.playSfx('canister');
+          if (this.tut === 'canister') this.tutStep('kettle');
+          break;
+        case 'brewFull':
+          this.counter.canisterHop(e.tea, null);
+          audio.playSfx('wrong', { volume: 0.7 });
+          this.hint('hint-brewFull', HINTS.brewFull);
+          break;
+        case 'kettlePour':
+          this.counter.pour(e.slots);
+          audio.playSfx('pour');
+          if (this.tut === 'kettle') this.tutStep('brewing');
+          break;
+        case 'kettleIdle':
+          this.counter.nudge(this.counter.kettle);
+          audio.playSfx('wrong', { volume: 0.7 });
+          this.hint('hint-kettleIdle', HINTS.kettleIdle);
+          break;
+        case 'teaReady':
+          this.counter.readyFlash(e.slot);
+          audio.playSfx('ready');
+          break;
+        case 'toCounter': {
+          this.counter.hideServe(e.to, FLY_MS);
+          this.counter.fly(teaTexture(e.item, true), this.counter.spotPos({ at: 'brew', index: e.from }), this.counter.spotPos({ at: 'serve', index: e.to }), FLY_MS, L.s, L.s, undefined, 70);
+          // 拿着的是这一杯：跟着它走
+          if (this.selected?.at === 'brew' && this.selected.index === e.from) this.selected = { at: 'serve', index: e.to };
+          if (this.tut === 'brewing') {
+            this.tutServe = e.to;
+            this.time.delayedCall(FLY_MS + 50, () => this.tutStep('pick'));
+          }
+          break;
+        }
+        case 'counterFull':
+          this.hint('hint-counterFull', HINTS.counterFull);
+          break;
+        case 'served': {
+          const v = this.views.get(e.id);
+          if (!v) break;
+          audio.playSfx('serve');
+          const to = v.tableSpot();
+          this.counter.fly(teaTexture(e.item, true), this.counter.spotPos(e.from), to, FLY_MS, L.s, 0.62 * L.ss, () => v.served(e.item), 110);
+          break;
+        }
+        case 'notWanted':
+          this.views.get(e.id)?.shake();
+          audio.playSfx('wrong');
+          this.hint('hint-notWanted', HINTS.notWanted);
+          break;
+        case 'paid':
+          // 等茶落到桌上再高兴
+          this.time.delayedCall(FLY_MS, () => this.onPaid(e));
+          break;
+        case 'comboBreak':
+          break;
+        case 'customerLeave':
+          this.views.get(e.id)?.leave(e.angry);
+          break;
+        case 'customerGone':
+          this.views.get(e.id)?.destroy();
+          this.views.delete(e.id);
+          break;
+        case 'discarded': {
+          const to = { x: L.bucketX, y: L.baseY - 90 * L.s };
+          this.counter.fly(teaTexture(e.item, true), this.counter.spotPos(e.from), to, FLY_MS, L.s, 0.3 * L.s, () => {
+            this.counter.bucketHop();
+            audio.playSfx('bucket');
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  private onOrderShown(id: number, order: ItemId[]): void {
+    const c = this.sim.state.customers.find((x) => x.id === id);
+    if (this.tut === 'arrive' && c?.tutorial) {
+      this.tutCustomer = id;
+      this.tutStep('canister');
+      return;
+    }
+    // 第一次点红茶、菊花茶：告诉在哪个罐子
+    for (const tea of ['red', 'chrysanthemum'] as const) {
+      if (order.includes(tea)) {
+        const i = TEAS.indexOf(tea);
+        const can = this.counter.canisters[i];
+        this.hint(`hint-${tea}`, HINTS[tea], { x: can.x, y: this.L.baseY - can.displayHeight - 4 });
+      }
+    }
+  }
+
+  private onPaid(e: Extract<DayEvent, { type: 'paid' }>): void {
+    const v = this.views.get(e.id);
+    const audio = services.audio;
+    audio.playSfx('happy');
+    v?.happy();
+    const from = v ? v.headPos() : { x: this.layoutW / 2, y: 300 };
+    const amount = e.price + e.tip + e.comboBonus;
+    // 钱数从客人头上飘起来
+    const label = text(this, from.x, from.y - 30, `+${amount} 文`, 22, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 8 })
+      .setOrigin(0.5)
+      .setDepth(65);
+    this.tweens.add({ targets: label, y: label.y - 70, alpha: { from: 1, to: 0 }, duration: 1300, delay: 300, ease: 'Quad.out', onComplete: () => label.destroy() });
+    // 金币飞进左上角的钱数
+    const n = Math.min(6, 2 + Math.floor(amount / 8));
+    const to = this.hud.coinPos();
+    for (let i = 0; i < n; i++) {
+      this.time.delayedCall(i * 70, () => {
+        const start = { x: from.x + Phaser.Math.Between(-30, 30), y: from.y + Phaser.Math.Between(-20, 20) };
+        this.counter.fly('coin', start, to, 620, 0.8, 0.7, () => {
+          audio.playSfx('coin', { volume: 0.6 });
+          if (i === n - 1) this.hud.addMoney(amount);
+        }, 140);
+      });
+    }
+    // 连击
+    if (e.combo >= 2) {
+      audio.playSfx('combo', { rate: 1 + Math.min(e.combo - 2, 6) * 0.12 });
+      const t = text(this, from.x, from.y - 110, `连击 ×${e.combo}！`, 28, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 10 })
+        .setOrigin(0.5)
+        .setDepth(66)
+        .setScale(0.4);
+      this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Back.out' });
+      this.tweens.add({ targets: t, alpha: 0, y: t.y - 40, delay: 1100, duration: 500, onComplete: () => t.destroy() });
+      petals(this, from.x, from.y - 110, 10);
+      this.hint('hint-combo', HINTS.combo);
+    }
+  }
+
+  // ---------------- 提示 ----------------
+
+  /** 第一次碰到时提示一次（记进存档，以后不再提示） */
+  private hint(id: string, msg: string, pointAt?: { x: number; y: number }): void {
+    if (this.tut || hasSeen(id)) return;
+    rememberSeen(id);
+    this.toast.show(msg, 3800);
+    if (pointAt) {
+      this.pointer.point(pointAt.x, pointAt.y);
+      this.time.delayedCall(3800, () => {
+        if (!this.tut) this.pointer.hide();
+      });
+    }
+  }
+
+  /** 点的顺序不对时的小提醒（不记存档；隔一会儿才会再说） */
+  private tip(msg: string): void {
+    if (this.tut || this.time.now - this.lastTip < 3000) return;
+    this.lastTip = this.time.now;
+    this.toast.show(msg, 2600);
+  }
+
+  // ---------------- 第 1 天的手把手教学 ----------------
+
+  private tutAllows(target: string): boolean {
+    const t = this.tut;
+    if (!t) return true;
+    if (t === 'canister') return target === 'canister:green';
+    if (t === 'kettle') return target === 'kettle';
+    if (t === 'pick') return target === `serve:${this.tutServe}`;
+    if (t === 'give') return target === `customer:${this.tutCustomer}` || target === `serve:${this.tutServe}`;
+    return false;
+  }
+
+  private tutStep(step: TutStep): void {
+    this.tut = step;
+    const L = this.L;
+    const p = this.pointer;
+    switch (step) {
+      case 'canister': {
+        const can = this.counter.canisters[0];
+        this.toast.show(TUTORIAL.canister, 0);
+        p.point(can.x, L.baseY - can.displayHeight - 4);
+        break;
+      }
+      case 'kettle':
+        this.toast.show(TUTORIAL.kettle, 0);
+        p.point(L.kettleX, L.baseY - this.counter.kettle.displayHeight - 4);
+        break;
+      case 'brewing':
+        this.toast.show(TUTORIAL.brewing, 0);
+        p.hide();
+        break;
+      case 'pick':
+        this.toast.show(TUTORIAL.pick, 0);
+        p.point(L.serveX[this.tutServe], L.serveY - 112 * L.s);
+        break;
+      case 'give': {
+        this.toast.show(TUTORIAL.give, 0);
+        const c = this.sim.state.customers.find((x: CustomerState) => x.id === this.tutCustomer);
+        const x = c ? L.seatX[c.seat] : L.seatX[1];
+        p.point(x - 20, L.tableTop - 30);
+        break;
+      }
+      case 'paid':
+        p.hide();
+        this.toast.hide();
+        this.time.delayedCall(1500, () => this.tutTalk());
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 上完第一杯：三段说明（小费、小木桶、暂停和轻松模式），说完开门迎客 */
+  private tutTalk(): void {
+    if (this.stage !== 'business') return;
+    this.tut = 'talk';
+    this.modal = 'tut';
+    noteDialog(this, TUTORIAL.tips, () => {
+      this.pointer.point(this.L.bucketX, this.L.baseY - this.counter.bucket.displayHeight - 4);
+      noteDialog(this, TUTORIAL.bucket, () => {
+        this.pointer.point(this.L.sealX, this.L.sealY + this.L.seal / 2 + 4, true);
+        noteDialog(
+          this,
+          TUTORIAL.pause,
+          () => {
+            this.pointer.hide();
+            rememberSeen('tut-1');
+            this.tut = null;
+            this.modal = null;
+            this.sim.holdArrivals(false);
+            this.toast.show('开门迎客啦！', 2200);
+          },
+          '开门迎客',
+        );
+      });
+    });
+  }
+
+  // ---------------- 打烊 ----------------
+
+  private closeShop(): void {
+    if (this.stage !== 'business') return;
+    this.stage = 'closing';
+    this.select(null);
+    this.toast.show('今天的客人都招待完啦！', 1600);
+    this.time.delayedCall(1200, () => this.showResults());
+  }
+
+  private showResults(): void {
+    if (this.stage === 'results') return;
+    this.stage = 'results';
+    this.modal = 'results';
+    this.toast.hide(true);
+    this.pointer.hide();
+    const r = this.sim.result();
+    recordDay({ day: r.day, total: r.total, stars: r.stars });
+    services.audio.playMusic('rest');
+    resultsPanel(this, {
+      result: r,
+      onAgain: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
+      onHome: () => this.leave(() => this.scene.start('Title')),
+    });
+  }
+
+  // ---------------- 其他 ----------------
+
+  /** 选中时的暖光（代码画的径向渐变；STYLE.md 里记作例外） */
+  private makeGlow(): void {
+    if (this.textures.exists('glow')) return;
+    const size = 128;
+    const tex = this.textures.createCanvas('glow', size, size);
+    if (!tex) return;
+    const ctx = tex.getContext();
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(255,228,150,0.95)');
+    g.addColorStop(0.45, 'rgba(255,205,120,0.5)');
+    g.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    tex.refresh();
+  }
+
+  /** ?debug=1：快进、直接打烊（正式版里没有） */
+  private debugButtons(): void {
+    const L = this.L;
+    const y = L.hudY + HUD_H + L.btnH / 2 + 10;
+    const fast = button(this, L.hudX + 70, y, {
+      kind: 'paper', label: '×1', w: 130, h: L.btnH, pt: 16,
+      onTap: () => {
+        this.speed = this.speed === 1 ? 4 : 1;
+        fast.setLabel(`×${this.speed}`);
+      },
+    });
+    fast.setDepth(70);
+    button(this, L.hudX + 220, y, {
+      kind: 'paper', label: '打烊', w: 150, h: L.btnH, pt: 16,
+      onTap: () => {
+        if (this.stage === 'business' && !this.modal) {
+          this.stage = 'closing';
+          this.showResults();
+        }
+      },
+    }).setDepth(70);
+  }
+}

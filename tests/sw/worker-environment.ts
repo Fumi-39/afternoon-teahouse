@@ -95,7 +95,7 @@ class MemoryStorage {
 }
 
 type Listener = (event: object) => void;
-type EventFields = { request?: Request; data?: unknown };
+type EventFields = { request?: Request; data?: unknown; ports?: MessagePort[] };
 
 function dispatch(listener: Listener | undefined, fields: EventFields) {
   let dispatching = true;
@@ -140,6 +140,23 @@ export class Browser {
   now = Date.UTC(2026, 11, 8);
   claims = 0;
   skips = 0;
+  private timerId = 0;
+  private timers = new Map<number, { at: number; callback: () => void }>();
+
+  private setTimeout = (callback: () => void, delay: number) => {
+    const id = ++this.timerId;
+    this.timers.set(id, { at: this.now + delay, callback });
+    return id;
+  };
+
+  // 时钟只影响 worker。测试自己等事件的上限仍用真实时间，卡住的用例也会报错。
+  advance(ms: number) {
+    this.now += ms;
+    const due = [...this.timers].filter(([, timer]) => timer.at <= this.now);
+    for (const [id, timer] of due.sort((a, b) => a[1].at - b[1].at)) {
+      if (this.timers.delete(id)) timer.callback();
+    }
+  }
 
   clearLog() {
     this.network.length = 0;
@@ -163,7 +180,7 @@ export class Browser {
 
   worker(name: string, files: Files) {
     const manifest = Object.keys(files).sort().map(path => [
-      path, createHash('sha256').update(files[path]).digest('base64'),
+      path, createHash('sha256').update(files[path]).digest('base64'), path.startsWith('assets/later/'),
     ]);
     const listeners = new Map<string, Listener>();
     const clients = { claim: async () => { this.claims++; } };
@@ -181,12 +198,14 @@ export class Browser {
     const header = `const CACHE_NAME = ${JSON.stringify(name)};\nconst PRECACHE_FILES = ${JSON.stringify(manifest)};\n`;
     runInNewContext(header + template, {
       self, clients, caches: this.caches, fetch, crypto: webcrypto, Request, Response, Headers, URL,
-      btoa, atob, console, Date: class extends Date { static now = now; }, performance: { now },
+      btoa, atob, console, AbortController,
+      Date: class extends Date { static now = now; }, performance: { now },
+      setTimeout: this.setTimeout, clearTimeout: (id: number) => this.timers.delete(id),
     }, { filename: 'sw.js' });
     return {
       install: () => dispatch(listeners.get('install'), {}).done(),
       activate: () => dispatch(listeners.get('activate'), {}).done(),
-      message: (data: unknown) => dispatch(listeners.get('message'), { data }).done(),
+      message: (data: unknown, ports: MessagePort[] = []) => dispatch(listeners.get('message'), { data, ports }).done(),
       fetch: (request: Request) => dispatch(listeners.get('fetch'), { request }),
     };
   }

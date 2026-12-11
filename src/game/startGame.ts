@@ -1,9 +1,14 @@
 // 创建游戏，并让画面跟着屏幕大小、横竖方向、Safari 工具栏的伸缩变化
 import Phaser from 'phaser';
 import { DESIGN_H, computeGameWidth } from '../ui/layout';
-import { ComingSoonScene } from '../scenes/ComingSoonScene';
+import { TitleScene } from '../scenes/TitleScene';
+import { DayScene } from '../scenes/day/DayScene';
+import { initServices } from './services';
+import { isDebug } from '../env';
 
 export function startGame(): Phaser.Game {
+  // 存档、声音先准备好（声音要等第一次点屏幕才响，见 audioSystem）
+  initServices();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -15,10 +20,10 @@ export function startGame(): Phaser.Game {
       height: DESIGN_H,
     },
     render: { antialias: true },
-    // ② 还没有声音；声音底层（48kHz 等）在卡 C3 里做
+    // 声音不用 Phaser 的，用自己的 audioSystem（指定 48kHz、iPhone 解锁、营业曲 A/C 轮流接）
     audio: { noAudio: true },
     banner: false,
-    scene: [ComingSoonScene],
+    scene: [TitleScene, DayScene],
   });
 
   const fit = () => {
@@ -30,6 +35,8 @@ export function startGame(): Phaser.Game {
     else game.scale.refresh();
   };
   window.addEventListener('resize', fit);
+  // ?debug=1 时把游戏挂到 window 上，方便自动测试读状态（正式版没有）
+  if (isDebug) (window as unknown as { __game: Phaser.Game }).__game = game;
   // iPhone 转屏后，窗口尺寸有时要等一会儿才更新
   window.addEventListener('orientationchange', () => window.setTimeout(fit, 350));
 

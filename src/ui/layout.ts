@@ -40,6 +40,14 @@ export function fontPx(minPt: number, canvas?: HTMLCanvasElement | null): number
   return Math.max(minPt * 2, Math.ceil((minPt * DESIGN_H) / canvasCssHeight(canvas)));
 }
 
+/**
+ * 按「实际显示出来至少多少 pt」换算成设计单位的长度（按钮的大小用）。
+ * 例：unitsForPt(48) 保证按钮在屏幕上不小于 48pt；从桌面打开时是 96。
+ */
+export function unitsForPt(minPt: number, canvas?: HTMLCanvasElement | null): number {
+  return Math.max(minPt * 2, Math.ceil((minPt * DESIGN_H) / canvasCssHeight(canvas)));
+}
+
 export interface Insets {
   top: number;
   right: number;

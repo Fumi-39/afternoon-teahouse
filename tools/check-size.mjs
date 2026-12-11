@@ -26,43 +26,72 @@ function pageReferences(html, path) {
   return new RegExp(`(?:^|[/\\s"'\`=(,])${escaped}(?=$|[\\s"'\`?#),<>])`).test(html);
 }
 
-async function checkPageScripts(html, sizes) {
-  // 收集页面直接加载的脚本和预加载链接，清单里的 JS 由加载器另行下载。
-  const tags = /<!--[\s\S]*?-->|<script\b([^>]*)>([\s\S]*?)<\/script\s*>|<link\b([^>]*)>/gi;
-  const sources = [];
-  for (const [, script, body, link] of html.matchAll(tags)) {
-    if (script === undefined && link === undefined) continue;
+async function checkPageResources(html, sizes) {
+  const scripts = new Set();
+  let base;
+  function checkURL(source, script = false) {
+    if (!source) return;
+    const url = URL.parse(source, base ?? SITE_URL);
+    if (!url || url.origin !== SITE_URL.origin) return;
+    // URL 中未保留字符的百分号写法与原字符等价；转义的斜杠等分隔符保持原样。
+    const pathname = url.pathname.replace(/%[\da-f]{2}/gi, encoded => {
+      const char = String.fromCharCode(parseInt(encoded.slice(1), 16));
+      return /[A-Za-z0-9._~-]/.test(char) ? char : encoded;
+    });
+    const path = pathname.slice(pathname.startsWith(SITE_URL.pathname) ? SITE_URL.pathname.length : 1);
+    if (path.startsWith(LATER_PREFIX)) throw new Error(`dist/index.html 不应直接引用后台素材：${path}`);
+    if (script && path.endsWith('.js') && sizes.has(path)) scripts.add(path);
+  }
+  function checkCSS(css) {
+    // 跳过注释与普通字符串，读取内联样式真正引用的 url() 和 @import。
+    const urls = /\/\*[\s\S]*?\*\/|\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)'"]+))\s*\)|@import\s+["']([^"']+)["']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gi;
+    for (const [, double, single, bare, imported] of css.matchAll(urls)) {
+      checkURL(double ?? single ?? bare ?? imported);
+    }
+  }
+  function checkSrcset(candidates = '') {
+    for (const candidate of candidates.split(',')) checkURL(candidate.trim().split(/\s+/, 1)[0]);
+  }
+  // 游戏启用了脚本。成对读取脚本、样式和惰性片段，跳过注释与普通文字。
+  const tags = /<!--[\s\S]*?-->|<(script|style|template|noscript|textarea|title)\b((?:"[^"]*"|'[^']*'|[^'">])*)>([\s\S]*?)<\/\1\s*>|<([a-z][\w:-]*)\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+  for (const [, container, containerAttrs, body, element, elementAttrs] of html.matchAll(tags)) {
+    if (!container && !element) continue;
+    const tag = (container ?? element).toLowerCase();
     const attributes = new Map();
     const pattern = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/g;
-    for (const [, name, double, single, unquoted] of (script ?? link).matchAll(pattern)) {
+    for (const [, name, double, single, unquoted] of (containerAttrs ?? elementAttrs).matchAll(pattern)) {
       attributes.set(name.toLowerCase(), double ?? single ?? unquoted ?? '');
     }
-    if (link !== undefined) {
+    if (tag === 'base' && !base && attributes.has('href')) base = URL.parse(attributes.get('href'), SITE_URL);
+    if (attributes.has('style')) checkCSS(attributes.get('style'));
+    if (tag === 'style' && body) checkCSS(body);
+    if (tag === 'link') {
       const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
-      if (rel.includes('modulepreload') || rel.includes('preload')) sources.push(attributes.get('href'));
-      continue;
+      const preload = rel.includes('modulepreload') || rel.includes('preload');
+      if (preload || rel.some(value => ['stylesheet', 'icon', 'apple-touch-icon', 'manifest', 'prefetch'].includes(value))) {
+        checkURL(attributes.get('href'), preload);
+      }
+      if (preload) checkSrcset(attributes.get('imagesrcset'));
     }
+    if (['img', 'source', 'audio', 'video', 'track', 'iframe', 'embed'].includes(tag) ||
+        (tag === 'input' && attributes.get('type')?.toLowerCase() === 'image')) checkURL(attributes.get('src'));
+    if (tag === 'video') checkURL(attributes.get('poster'));
+    if (tag === 'object') checkURL(attributes.get('data'));
+    if (tag === 'image' || tag === 'use') checkURL(attributes.get('href') ?? attributes.get('xlink:href'));
+    if (tag === 'img' || tag === 'source') checkSrcset(attributes.get('srcset'));
+    if (tag !== 'script') continue;
     const type = (attributes.get('type') ?? '').toLowerCase().trim();
     if (type && type !== 'module' && !/^(text|application)\/(java|ecma)script$/.test(type)) continue;
     if (attributes.has('src')) {
-      sources.push(attributes.get('src'));
+      checkURL(attributes.get('src'), true);
     } else if (type === 'module') {
       // 只有内联模块才需要 Vite 解析器。顶层静态导入与转发导出会立刻下载，动态导入按需下载。
       const { parseSync } = await import('vite');
       const { program } = parseSync('inline.mjs', body);
       for (const statement of program.body) {
-        if (statement.source) sources.push(statement.source.value);
+        if (statement.source) checkURL(statement.source.value, true);
       }
     }
-  }
-  const scripts = new Set();
-  for (const source of sources) {
-    if (!source) continue;
-    const url = new URL(source, SITE_URL);
-    if (url.origin !== SITE_URL.origin || !url.pathname.endsWith('.js')) continue;
-    const path = url.pathname.startsWith(SITE_URL.pathname)
-      ? url.pathname.slice(SITE_URL.pathname.length) : url.pathname.slice(1);
-    if (sizes.has(path)) scripts.add(path);
   }
   let bytes = 0;
   for (const path of scripts) bytes += sizes.get(path);
@@ -114,7 +143,7 @@ async function checkFirstPlayManifest(files, precache) {
       throw new Error(`文件未列入首次加载清单，首页也未引用：${name}`);
     }
   }
-  await checkPageScripts(page, sizes);
+  await checkPageResources(page, sizes);
 }
 
 async function checkSize() {
@@ -123,10 +152,12 @@ async function checkSize() {
   if (!manifest) throw new Error('dist/sw.js 缺少预缓存清单');
   const precache = new Map();
   for (const entry of JSON.parse(manifest[1])) {
-    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string' || typeof entry[1] !== 'string') {
+    if (!Array.isArray(entry) || entry.length !== 3 || typeof entry[0] !== 'string' ||
+        typeof entry[1] !== 'string' || typeof entry[2] !== 'boolean') {
       throw new Error(`预缓存清单中的文件条目格式错误：${JSON.stringify(entry)}`);
     }
-    const [name, digest] = entry;
+    const [name, digest, later] = entry;
+    if (later !== name.startsWith(LATER_PREFIX)) throw new Error(`预缓存清单的 later 标记与路径不符：${name}`);
     if (precache.has(name)) throw new Error(`预缓存清单中的文件重复：${name}`);
     precache.set(name, digest);
   }

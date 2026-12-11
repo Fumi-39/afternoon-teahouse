@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 const { values: { root } } = parseArgs({ options: { root: { type: 'string' } } });
 const projectRoot = root === undefined ? resolve(import.meta.dirname, '..') : resolve(root);
 const dist = join(projectRoot, 'dist');
+const laterPrefix = 'assets/later/';
 if (statSync(join(projectRoot, 'public', 'assets'), { throwIfNoEntry: false })?.isDirectory()) {
   throw new Error('请将 public/assets/ 目录改名或移走，dist/assets/ 只放 Vite 生成的带 hash 的文件');
 }
@@ -44,7 +45,7 @@ function pageReferences(path) {
 }
 
 const firstPlayPaths = files.filter((file) => {
-  if (!file.startsWith('assets/') || file.startsWith('assets/later/')) return false;
+  if (!file.startsWith('assets/') || file.startsWith(laterPrefix)) return false;
   return !pageReferences(file);
 });
 const firstPlayFiles = await Promise.all(firstPlayPaths.map(async (file) => [
@@ -58,7 +59,7 @@ await writeFile(indexPath, sections[0] + manifest + sections[1]);
 const precacheFiles = [];
 for (const file of files) {
   const content = await readFile(join(dist, file));
-  precacheFiles.push([file, createHash('sha256').update(content).digest('base64')]);
+  precacheFiles.push([file, createHash('sha256').update(content).digest('base64'), file.startsWith(laterPrefix)]);
 }
 const precacheJSON = JSON.stringify(precacheFiles);
 const template = await readFile(new URL('./sw-template.js', import.meta.url), 'utf8');

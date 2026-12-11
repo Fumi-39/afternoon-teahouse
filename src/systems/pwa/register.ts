@@ -1,10 +1,19 @@
 import type { PwaController } from './types';
 
 const updateInterval = 30 * 60 * 1000;
+const registerDelays = [30_000, 120_000];
 const subscribers = new Map<() => void, ServiceWorker | null>();
+const controllerSubscribers = new Set<() => void>();
 let registration: ServiceWorkerRegistration | undefined;
-let registerPromise: Promise<void> | undefined;
-let updateRequested = false;
+let registrationStarted = false;
+let registerAttempt = 0;
+let registering = false;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let updating: Promise<ServiceWorkerRegistration> | undefined;
+let lastCheck = -Infinity;
+let watchingController = false;
+let requestedWorker: ServiceWorker | undefined;
+type OfflineStatus = Awaited<ReturnType<PwaController['offlineStatus']>>;
 
 function notifyUpdate(worker: ServiceWorker | null | undefined) {
   if (!worker) return;
@@ -19,53 +28,117 @@ function notifyUpdate(worker: ServiceWorker | null | undefined) {
   }
 }
 
-async function registerWorker() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+function scheduleRegistrationRetry() {
+  if (retryTimer !== undefined) return;
+  if (registerAttempt === registerDelays.length) {
+    registrationStarted = false;
+    return;
+  }
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    registerAttempt++;
+    void registerWorker();
+  }, registerDelays[registerAttempt]);
+}
 
-  const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
-  registration = reg;
-
+function watchRegistration(reg: ServiceWorkerRegistration) {
+  let watched: ServiceWorker | null;
   function watchInstalling() {
     const worker = reg.installing;
-    if (!worker) return;
+    if (!worker || worker === watched) return;
+    watched = worker;
     function checkInstalled() {
-      if (worker?.state === 'installed' && navigator.serviceWorker.controller) {
-        notifyUpdate(worker);
+      if (!worker || worker.state === 'installing' || worker.state === 'parsed') return;
+      worker.removeEventListener('statechange', checkInstalled);
+      if (reg !== registration || worker !== watched) return;
+      if (worker.state === 'redundant') {
+        // register() 可能先交回旧的 active，稍后才收到 updatefound 和新版的安装结果。
+        scheduleRegistrationRetry();
+        return;
       }
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      registerAttempt = 0;
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) notifyUpdate(worker);
     }
     worker.addEventListener('statechange', checkInstalled);
     checkInstalled();
   }
-
   reg.addEventListener('updatefound', watchInstalling);
   watchInstalling();
   notifyUpdate(reg.waiting);
+}
 
-  let lastCheck = -Infinity;
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible') return;
-    const now = Date.now();
-    if (now - lastCheck < updateInterval) return;
-    lastCheck = now;
-    try {
-      await reg.update();
-    } catch {
-      // 离线时仍可继续游戏。
+function updateRegistration(reg: ServiceWorkerRegistration) {
+  // 回到前台时发出的检查，正在重试的登记也可以等它做完。
+  return updating ??= reg.update().finally(() => {
+    if (registration === reg) updating = undefined;
+  });
+}
+
+async function checkOnVisible() {
+  if (document.visibilityState !== 'visible' || !registration || registration.installing ||
+      registering || retryTimer !== undefined) return;
+  const now = Date.now();
+  if (now - lastCheck < updateInterval) return;
+  lastCheck = now;
+  try {
+    await updateRegistration(registration);
+  } catch {
+    // 离线时仍可继续游戏。
+  }
+}
+
+async function registerWorker() {
+  registering = true;
+  try {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+    const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+    if (registration !== reg) {
+      if (!registration) document.addEventListener('visibilitychange', checkOnVisible);
+      updating = undefined;
+      registration = reg;
+      watchRegistration(reg);
+      if (!reg.installing && (reg.active || reg.waiting)) registerAttempt = 0;
+    } else if (registerAttempt > 0 && reg.active && !reg.installing && !reg.waiting) {
+      // 有旧版在管页面时，登记相同网址可能直接返回旧登记，需要再次检查更新。
+      await updateRegistration(reg);
+    }
+    if (!reg.installing && !reg.active && !reg.waiting) scheduleRegistrationRetry();
+  } catch {
+    scheduleRegistrationRetry();
+  } finally {
+    registering = false;
+  }
+}
+
+function watchController() {
+  const container = navigator.serviceWorker;
+  if (!container || watchingController) return;
+  watchingController = true;
+  container.addEventListener('controllerchange', () => {
+    if (requestedWorker && container.controller === requestedWorker) {
+      requestedWorker = undefined;
+      window.location.reload();
+      return;
+    }
+    for (const callback of controllerSubscribers) {
+      try {
+        callback();
+      } catch {
+        // 某个画面已退出时，其他订阅者仍能收到通知。
+      }
     }
   });
 }
 
-function reloadPage() {
-  window.location.reload();
-}
-
 export const pwa: PwaController = {
-  register() {
-    registerPromise ??= registerWorker().catch(() => {
-      registerPromise = undefined;
-    });
-    return registerPromise;
+  async register() {
+    if (registrationStarted) return;
+    registrationStarted = true;
+    registerAttempt = 0;
+    void registerWorker();
   },
 
   onUpdateAvailable(callback) {
@@ -75,15 +148,51 @@ export const pwa: PwaController = {
 
   applyUpdate() {
     const waiting = registration?.waiting;
-    if (!waiting || updateRequested) return;
-    updateRequested = true;
-    const container = navigator.serviceWorker;
-    container.addEventListener('controllerchange', reloadPage, { once: true });
+    if (!waiting || requestedWorker === waiting) return;
+    watchController();
+    requestedWorker = waiting;
     try {
       waiting.postMessage({ type: 'SKIP_WAITING' });
     } catch {
-      container.removeEventListener('controllerchange', reloadPage);
-      updateRequested = false;
+      requestedWorker = undefined;
     }
+  },
+
+  async offlineStatus() {
+    try {
+      if (!import.meta.env.PROD) return 'none';
+      const container = navigator.serviceWorker;
+      const controller = container?.controller;
+      if (!controller) return 'none';
+      return await new Promise<OfflineStatus>(resolve => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => finish('none'), 3000);
+        function finish(status: OfflineStatus) {
+          clearTimeout(timer);
+          channel.port1.close();
+          channel.port2.close();
+          resolve(status);
+        }
+        channel.port1.onmessage = ({ data }) => {
+          if (container.controller !== controller || data?.type !== 'STATUS' ||
+              data.core !== true || typeof data.later !== 'boolean') finish('none');
+          else finish(data.later ? 'ready' : 'partial');
+        };
+        channel.port1.onmessageerror = () => finish('none');
+        try {
+          controller.postMessage({ type: 'STATUS' }, [channel.port2]);
+        } catch {
+          finish('none');
+        }
+      });
+    } catch {
+      // 浏览器禁用存储或消息通道时，页面仍可继续启动。
+      return 'none';
+    }
+  },
+
+  onControllerChange(callback) {
+    controllerSubscribers.add(callback);
+    watchController();
   },
 };

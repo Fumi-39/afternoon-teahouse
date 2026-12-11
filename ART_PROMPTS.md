@@ -359,3 +359,194 @@ SCRIPT STYLE: flowing semi-cursive regular script (行楷, xingkai), like a hand
 ```
 SCRIPT STYLE: clerical script (隶书, lishu), like the name plaque of an old teahouse: wide, slightly flattened characters, strong level horizontal strokes with the classic flared "silkworm head and wild-goose tail" endings, calm, antique and steady, every character clearly legible to an ordinary reader.
 ```
+
+---
+
+## 8. C6：第 1 天要用的图（2026-12-11，里程碑 ④）
+
+第 1 天的营业画面要用的东西：茶台上的茶罐、水壶、茶盘，出餐托盘，小木桶，红茶和菊花茶（各要「只放了茶叶」和「泡好了」两种），绿茶的「只放了茶叶」，客人坐的茶桌，上班小哥，奶奶缺的三种动作，还有教学的手指、对话用的纸、热气、花瓣和光点、标题字。
+
+**每条提示词怎么拼**（和前面几节一样，只是为了不重复，公共的几段只在这里写一次）：
+`内容段` + `REFERENCE 段` + `RULES 段` + `STYLE 段`，中间空一行。
+- `REFERENCE 段`：见本节下面的「通用 REFERENCE」；人物换动作的几条用各自写的「同一个人物」那一段代替。
+- `RULES 段`：写着 OBJECT 的用第 2 节的 `OBJECT RULES`；写着 PAIR 的用第 4 节 B3-2 的 `PAIR RULES`；写着 TRIO 的用下面的 `TRIO RULES`；写着 STRETCH 的用下面的 `STRETCH RULES`。
+- `STYLE 段`：第 2 节的 `STYLE`，一字不改。
+- 标题字（C6c-5）照 B6 的写法，不带 REFERENCE、RULES、STYLE。
+
+通用 REFERENCE（和 STYLE.md 第 3 节一样）：
+```
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+```
+
+TRIO RULES（一张图里画三个）：
+```
+TRIO RULES: exactly three separate subjects in one row, centered, the same height, with about 10% empty margin on every side and clear empty space between them; nothing cut off by the edges; each has its own clean, closed dark tea-brown outline. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+```
+
+STRETCH RULES（游戏里会把中间一段横向拉长，所以中间要平整一样）：
+```
+STRETCH RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges; a clean, closed dark tea-brown outline around the whole silhouette. Perfectly symmetric left to right. Everything between the two short ends is plain and uniform along its length (no ornaments, knots, stains or changes in the middle), so the game can stretch the middle part sideways without it looking different. No cast shadow, no ground, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+```
+
+在手机上的大小（审图时按这个缩小看）：茶罐约 60pt 高；水壶约 75pt 宽；茶盘约 150pt 宽；出餐托盘拉长后约 220pt 宽；木桶约 60pt；杯子和食物一样约 56pt；茶桌约 130pt 宽；人物约 150pt 高；手指约 48pt；热气约 40pt 高；花瓣、光点约 16～24pt。
+
+### C6a-1　三个茶罐（一张图里一排三个）
+左边绿茶、中间红茶、右边菊花茶。玩家点茶罐选茶，三个要**靠形状也分得开**（黑白看也认得出），不只靠颜色。
+透明背景，TRIO。参考图：`art_ref/bg_teahouse.png`、`art_ref/green_tea.png`。
+```
+Three small lidded tea canisters standing side by side in one row, used as game buttons for choosing which tea to brew. Each one must be recognizable by its shape as well as its color: on the left, a tall straight cylindrical celadon-green porcelain tea caddy with a flat round lid and a simple painted tea-leaf sprig on its side (for green tea); in the middle, a squat, round, dark reddish-brown unglazed purple-clay (zisha) jar with a small domed lid and a round knob (for black tea); on the right, a plump rounded apricot-yellow glazed porcelain jar whose lid is shaped like a chrysanthemum flower, with a painted golden chrysanthemum on its side (for chrysanthemum tea). All three are closed, the same height, seen from a three-quarter view slightly from above. Bold, simple silhouettes that stay clearly different from each other when shown about 60 points tall on a phone.
+```
+
+### C6a-2　水壶
+放在茶盘左边，壶嘴朝右（往茶盘里倒水）。游戏里点它，它会抬起来、往右倾斜倒水。
+透明背景，OBJECT。参考图：`art_ref/bg_teahouse.png`、`art_ref/green_tea.png`。
+```
+A traditional Chinese copper tea kettle for pouring hot water: a round, slightly squat body of warm burnished copper with soft golden highlights, a long, slender, gracefully curved spout pointing up and to the RIGHT, a high arched handle over the top wrapped with dark rattan, and a small round lid with a knob. Seen from the side in a gentle three-quarter view, standing upright, with the spout clearly on the right side of the picture. Bold, simple silhouette that stays recognizable when shown about 75 points wide on a phone.
+```
+
+### C6a-3　茶盘（泡茶的地方，可以横向拉长）
+泡好的杯子放在上面。一开始放 2 杯，以后升级放 3 杯，所以中间要能拉长。
+透明背景，STRETCH。参考图：`art_ref/bg_teahouse.png`、`art_ref/btn_wood.png`。比例约 3:1。
+```
+A long, low rectangular wooden gongfu tea tray, about three times as wide as it is deep, made of dark honey-brown wood with gentle grain, seen from the front and slightly from above so its flat top is clearly visible. A low raised rim runs all around it, and the flat top is made of narrow slats running LEFT TO RIGHT (parallel to the long sides) with thin drainage gaps between them. Completely empty: no cups, no teapot, no cloth, no tools. Calm and simple so cups placed on it stay easy to see.
+```
+
+### C6a-4　出餐托盘（做好的东西放这里，可以横向拉长）
+第 1 天放 3 样，以后升级多一格，所以中间要能拉长。和茶盘要一眼分得开：颜色是朱红漆，形状是带两个把手的托盘。
+透明背景，STRETCH。参考图：`art_ref/btn_wood.png`、`art_ref/btn_seal.png`。比例约 4:1。
+```
+A long, narrow rectangular serving tray of warm vermilion-red lacquered wood, about four times as wide as it is deep, with a low raised rim of darker red-brown wood and one small carved cloud-scroll handle at each short end. Seen from the front and slightly from above so the flat inside of the tray is clearly visible. The inside is a smooth, plain, evenly colored lacquer surface, completely empty. Glossy soft highlights from the upper left.
+```
+
+### C6a-5　小木桶（倒掉做错的东西）
+透明背景，OBJECT。参考图：`art_ref/bg_teahouse.png`、`art_ref/btn_wood.png`。
+```
+A small round wooden bucket used for throwing away spoiled tea: vertical warm-brown wooden staves held together by two bands of braided bamboo, slightly wider at the top than at the bottom, with a little dark used tea water and a few wet tea leaves visible inside. Seen from a three-quarter view slightly from above, so the open top is clearly visible. Bold, simple silhouette, recognizable when shown about 60 points tall on a phone.
+```
+
+### C6a-6　红茶（一对：左边只放了茶叶，右边泡好了）
+两个要是**同一只杯子**：游戏里泡茶时从左边那张慢慢变成右边那张。三种茶的杯子形状都不一样：绿茶玻璃杯、红茶带把的白瓷杯加杯托、菊花茶盖碗。
+透明背景，PAIR。参考图：`art_ref/green_tea.png`、`art_ref/osmanthus_cake.png`。
+```
+Two identical white porcelain teacups, each with one small loop handle on the right and standing on a matching round white saucer with a thin celadon-green rim, side by side: on the left, the cup holds only a small pinch of dry, dark, twisted black-tea leaves at the bottom and no water at all; on the right, the exact same cup is filled almost to the brim with clear, deep ruby-red brewed black tea, with a soft bright highlight on the tea surface. Seen from a three-quarter view slightly from above, so the inside of the cups is visible. Clear, simple shapes that stay recognizable when shown about 56 points on a phone.
+```
+
+### C6a-7　菊花茶（一对：左边只放了干菊花，右边泡好了）
+同上，两个要是同一只盖碗。盖子斜靠在托上，好让人看见碗里。
+透明背景，PAIR。参考图：`art_ref/green_tea.png`、`art_ref/osmanthus_cake.png`。
+```
+Two identical lidded porcelain gaiwan tea bowls side by side, each a wide cream-white porcelain bowl with a hand-painted golden-yellow chrysanthemum, standing on its own small matching saucer, with its lid resting tilted against the bowl on the saucer so the inside of the bowl is clearly visible: on the left, the bowl holds only three small dried golden chrysanthemum flowers and no water at all; on the right, the exact same bowl is filled with clear pale golden tea with one large, whole, open yellow chrysanthemum blossom floating on the surface. Seen from a three-quarter view slightly from above. Clear, simple shapes that stay recognizable when shown about 56 points on a phone.
+```
+
+### C6a-8　绿茶「只放了茶叶」（改图）
+这是一次**改图**：把选定的绿茶（`art_inbox/b1-4_green_tea_v3.png`）交给画图工具当「要改的图」，只把茶水去掉、留一撮干茶叶。杯子要和原图一模一样（游戏里两张会叠在一起慢慢变）。
+透明背景。参考图（也是要改的原图）：`art_inbox/b1-4_green_tea_v3.png`。这一条不用 REFERENCE 段，内容段后面接 OBJECT 和 STYLE。
+```
+Edit the attached image. Keep the glass tumbler exactly the same: the same shape, size, position, outline, highlights and colors, and the same framing and margins. Change only what is inside it: remove all of the tea water and all of the upright floating tea leaves, so the glass is empty and clear, with only a small pinch of dry, curled, dark-green tea leaves resting on the bottom of the glass. Nothing else changes.
+```
+
+### C6a-9　茶桌（客人坐在桌子后面）
+客人坐在桌子后面，桌子挡住腿，所以只要桌子正面。桌面要和客人的腰差不多高。
+透明背景，OBJECT。参考图：`art_ref/bg_teahouse.png`、`art_ref/btn_wood.png`。比例约 2:1（横）。
+```
+A small square traditional Chinese wooden tea table for one or two guests, in dark honey-brown wood with gentle grain, seen straight from the front at the eye level of a seated guest, so only a thin sliver of the flat tabletop is visible and the front apron and the four sturdy legs are clearly seen. A simple carved apron under the tabletop. The tabletop is completely empty. About twice as wide as it is tall. Calm and simple, so a customer sitting behind it stays the focus.
+```
+
+### C6b-1　上班小哥（标准形象）
+新人物，先定一张标准形象，以后的表情和动作都带着它画。风格和头身比要和奶奶一样，但**不要画成奶奶**。
+透明背景，OBJECT。参考图：`art_ref/grandma_wait.png`、`art_ref/grandma_happy.png`（只当画风和头身比的参考）。
+REFERENCE 段用这一段代替通用的：
+```
+REFERENCE: The attached images show another character from the same game. Match them exactly in art style and proportions: the same chibi body proportions of about 2.5 heads tall, the same face style with big gentle eyes and rosy cheeks, the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Do NOT copy the grandma herself; draw a completely different person.
+```
+```
+An original chibi character, about 2.5 heads tall: a friendly young office worker in his twenties from a Jiangnan water town, dropping into the teahouse on his way to work. Neat short black hair with a slightly tousled fringe, a round face with big bright eyes, thick friendly eyebrows and a small, eager smile. He wears a light sky-blue shirt with the sleeves rolled up to the elbows, a loosened dark-teal tie, slim charcoal-grey trousers and brown leather shoes; a simple brown leather wristwatch on his left wrist; a khaki canvas messenger bag on a strap across his chest, resting at his hip. Full body, standing, turned slightly toward the viewer in a three-quarter view facing the right side of the picture (the same angle as the reference), one hand holding the bag strap, waiting in a lively, slightly hurried way. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, neutral standing pose, feet fully visible.
+```
+
+### C6b-2～4　街坊奶奶：走路、不耐烦、生气走了
+带上奶奶的标准形象当人物参考（换表情能保持同一个人，B1b 已经验证过）。朝向和参考图一样（身体朝画面右边），游戏里往左走时会左右翻转。
+透明背景，OBJECT。参考图：`art_inbox/b1-2_grandma_wait_v2.png`（人物标准形象）、`art_ref/grandma_happy.png`。
+三条共用的「同一个人物」段（代替通用 REFERENCE）：
+```
+Use the attached reference images as the character model. Draw exactly the same character: the same kind chibi grandma with the same face shape, silver-grey hair and low bun, the same hairpin with its small jade-green ornament and red tassel, the same small round wire glasses, the same indigo-blue cotton jacket with the white floral print and dark frog buttons, the same dark baggy trousers and black cloth shoes, the same colors, line style and about 2.5-heads-tall proportions.
+```
+C6b-2 走路（进门）：
+```
+Only her pose and expression change: she is walking in at a slow, easy pace, caught mid-step with her front foot forward and the back heel lifted, arms swinging gently, a calm, pleasant smile. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, feet fully visible.
+```
+C6b-3 等久了（不耐烦）：
+```
+Only her pose and expression change: she has been waiting a long time and is getting a little impatient and worried: eyebrows raised and drawn together, a small wavy frown, leaning forward slightly and craning her neck as if looking toward the counter, one hand resting on her cheek. Still gentle and kind, not angry. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+C6b-4 生气走了（只在普通模式出现；奶奶生气也是温和的，带一点失望）：
+```
+Only her pose and expression change: she is disappointed and a little sulky because she waited too long, and is about to leave: eyebrows lowered, lips pressed into a small pout, cheeks slightly puffed, turning her shoulder away, one hand lifted in a small "never mind" wave. Clearly unhappy but still gentle, not furious. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+
+### C6c-1　纸（对话框、开门的目标、结算单、暂停菜单，四边都能拉长）
+透明背景，STRETCH（这张上下也会拉长）。参考图：`art_ref/btn_paper.png`、`art_ref/btn_wood.png`。比例约 2:1。
+```
+A blank, wide rectangular sheet of warm cream rice paper used as a game dialog panel, about twice as wide as it is tall, with softly rounded corners and gently deckled edges, a thin vermilion-red double border line inset a little from the edge on all four sides, and a very faint warm watercolor tint toward the edges. Inside the border the paper is completely plain, smooth and evenly colored, with no pattern at all (text is placed on it later), so its middle can be stretched both sideways and up and down without looking different. Seen flat and straight on, with no perspective and no curl.
+```
+
+### C6c-2　教学的手指
+指着要点的东西。透明背景，OBJECT。参考图：`art_ref/grandma_happy.png`、`art_ref/btn_paper.png`。
+```
+A friendly cartoon hand used as a tutorial pointer in a game: a soft, plump, warm peach-skinned hand coming out of a short cream rice-paper-colored sleeve cuff, with the index finger pointing straight DOWN and the other fingers loosely curled, seen from the back of the hand. Bold, simple, rounded silhouette with a clear dark tea-brown outline, very readable when shown about 48 points on a phone.
+```
+
+### C6c-3　热气（一缕）
+游戏里让它往上飘、慢慢变淡。透明背景（画不了透明就用品红底，热气本身是白的、半透明的）。OBJECT。参考图：`art_ref/green_tea.png`。
+```
+A single soft wisp of rising steam used as a small animated game effect: one tall, narrow, gentle S-shaped curl of translucent white vapor, thicker and brighter at the bottom and fading to nothing at the top, with softly feathered watercolor edges and a faint warm cream tint. Nothing else in the picture. About three times as tall as it is wide.
+```
+OBJECT RULES 里「No steam or smoke」这一句这条不要用：把 OBJECT RULES 的第二句改成 `A soft, feathered edge instead of an outline.`，第三句去掉 `no steam or smoke`。
+
+### C6c-4　花瓣和光点（一对）
+连击、开心时飘出来。透明背景，PAIR。参考图：`art_ref/btn_seal.png`、`art_ref/green_tea.png`。
+```
+Two separate small game effect sprites side by side: on the left, a single soft pink peach-blossom petal, rounded with a tiny notch at its tip and a gentle darker pink at its base; on the right, a small four-pointed golden sparkle (a twinkling glint of light) with a soft warm glow around its center. Simple, bright and clear when shown very small (about 16 to 24 points on a phone).
+```
+
+### C6c-5　标题字「午后茶馆」（照 B6 的写法）
+标题画面上的游戏名。Fumi 选的招牌字是行楷（B6-2 第 1 张），标题字也用行楷，风格一致。
+白底黑字，不透明，不带 REFERENCE、RULES、STYLE，不带参考图。写 3 张。
+```
+A clean piece of Chinese brush calligraphy for a game title. Exactly four simplified Chinese characters, written once, in one horizontal row, read from left to right:
+
+午后茶馆
+
+The four characters, in order: (1) 午: a short falling stroke 丿 at the top left, then a short horizontal stroke and a longer horizontal stroke, and one vertical stroke through the middle that starts at the first horizontal stroke and does NOT poke out above it (this is 午, NOT 牛). (2) 后: the simplified character: a slanted 丿-and-一 frame like 厂 on the upper left with a short horizontal inside, and 口 at the lower right; NOT the traditional 後. (3) 茶: the grass radical 艹 on top, a wide 人 roof in the middle, and under it one short horizontal stroke, one vertical stroke with a small hook, and one small dot on each side; only ONE horizontal stroke under the roof (NOT 荼). (4) 馆: the simplified food radical 饣 on the left and 官 on the right; NOT the traditional 館.
+
+SCRIPT STYLE: flowing semi-cursive regular script (行楷, xingkai), like a hand-written teahouse signboard: confident, lively brush strokes with a little linking movement between the strokes inside each character and a clear contrast of thick and thin, warm and friendly; but each character stays clearly legible to an ordinary reader, with no strokes left out, and the four characters are not joined to each other.
+
+LAYOUT: the four characters are the same size and evenly spaced, with their centres on one level horizontal line. Together they fill about 80% of the width and about 60% of the height of a wide 4:1 canvas, with clean empty margin on all four sides. Nothing is cut off by the edges.
+
+RENDERING: solid pure black ink (#000000) on a perfectly flat, pure white background (#FFFFFF). Crisp, clean stroke edges with natural brush shapes (pressed starts, tapered ends), but no splashes, no ink drops, no dry-brush speckle and no grey wash. No paper texture, no shadow, no gradient, no border, no frame, no wooden board, no red seal, no signature, no small characters, no pinyin, no English, no other marks of any kind: only the four black characters on white.
+
+ACCURACY: every stroke of every character must be correct, standard and complete, exactly as a native Chinese reader would write these four simplified characters. Do not invent, merge, add or drop strokes. Do not use traditional or variant forms.
+```
+### C6b2-1～4　上班小哥：走路、开心、不耐烦、生气走了
+小克先挑了标准形象 C6b-1 的 v3（看手表的那张，一眼就是赶时间的上班族）；Fumi 想换别的，这四张重画。
+带上他的标准形象当人物参考。朝向和标准形象一样，游戏里往左走时会左右翻转。
+透明背景，OBJECT。参考图：`art_inbox/c6b-1_worker_wait_v3.png`（人物标准形象）、`art_ref/grandma_happy.png`（只当画风参考）。
+四条共用的「同一个人物」段（代替通用 REFERENCE）：
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same friendly young office worker with the same round face, big bright eyes, thick eyebrows and tousled dark-brown short hair, the same light sky-blue shirt with the sleeves rolled up, the same loosened dark-teal tie, the same brown belt and charcoal-grey trousers, the same brown leather shoes, the same brown leather wristwatch on his wrist and the same khaki canvas messenger bag on a strap across his chest, the same colors, line style and chibi proportions. The second reference image is another character from the same game and is for art style only.
+```
+C6b2-1 走路（进门）：
+```
+Only his pose and expression change: he is walking in briskly, caught mid-stride with his front foot forward and the back heel lifted, one hand holding the bag strap and the other arm swinging, a bright, friendly smile. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, feet fully visible.
+```
+C6b2-2 开心（茶端到面前）：
+```
+Only his pose and expression change: he is delighted with his tea: eyes closed in a big happy smile, one hand raised in a cheerful thumbs-up, the other hand on the bag strap, shoulders lifted with joy. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+C6b2-3 等久了（不耐烦）：
+```
+Only his pose and expression change: he has waited a bit too long and is getting impatient but stays polite: eyebrows drawn together, a small tight-lipped frown, glancing down at the wristwatch on his raised wrist, the other hand tapping the bag strap. Still friendly, not angry. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+C6b2-4 生气走了（只在普通模式出现；温和，赶时间、有点遗憾）：
+```
+Only his pose and expression change: he has to leave because he is running late for work and is a little disappointed: eyebrows lowered, mouth in a small sulky pout, turning his shoulder away toward the right, one hand gripping the bag strap and the other lifted in a quick apologetic wave. Clearly unhappy but polite, not furious. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```

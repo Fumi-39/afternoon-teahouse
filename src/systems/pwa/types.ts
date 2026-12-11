@@ -18,4 +18,19 @@ export interface PwaController {
 
   /** 启用等待中的新版本并刷新页面；没有新版本时什么都不做。 */
   applyUpdate(): void;
+
+  /**
+   * （④ 加，卡 C2b）离线准备到哪一步了，给标题画面显示「已经可以没网玩了」用。不抛错。
+   * - 'ready'：管着这个页面的离线缓存里，清单上的文件**全部**都在（包括后台慢慢下的 assets/later/）；
+   * - 'partial'：能离线打开、能玩，但 assets/later/ 里还有文件没存好（比如音乐）；
+   * - 'none'：还没有离线缓存在管这个页面（第一次打开、不是正式构建、浏览器不支持、问不到）。
+   */
+  offlineStatus(): Promise<'ready' | 'partial' | 'none'>;
+
+  /**
+   * （④ 加，卡 C2b）别的页面（比如另一个标签页）启用了新版本、这个页面换了管家时调用 callback。
+   * 不自动刷新：游戏自己决定什么时候刷新（营业到一半不刷，回到标题画面再刷）。
+   * 自己调用 applyUpdate() 引起的那一次不调用 callback（那一次 applyUpdate 自己会刷新）。
+   */
+  onControllerChange(callback: () => void): void;
 }
