@@ -26,11 +26,11 @@ export interface TextOpts {
   lineSpacing?: number;
 }
 
-/** 写字：minPt 是「在屏幕上至少多少 pt」 */
-export function text(scene: Phaser.Scene, x: number, y: number, str: string, minPt: number, o: TextOpts = {}): Phaser.GameObjects.Text {
+/** 写字：pt 是从桌面图标打开时在屏幕上多大（设计单位 = pt × 2） */
+export function text(scene: Phaser.Scene, x: number, y: number, str: string, pt: number, o: TextOpts = {}): Phaser.GameObjects.Text {
   const t = scene.add.text(x, y, str, {
     fontFamily: FONT,
-    fontSize: `${fontPx(minPt, scene.game.canvas)}px`,
+    fontSize: `${fontPx(pt, scene.game.canvas)}px`,
     fontStyle: o.bold ? 'bold' : 'normal',
     color: o.color ?? COLOR.ink,
     align: o.align ?? 'center',
@@ -52,9 +52,10 @@ export function breakLines(str: string, lines: number): string {
   const out: string[] = [];
   let rest = str;
   while (rest.length > per && out.length < lines - 1) {
-    // 在 per 附近找一个标点，断在它后面
+    // 在 per 附近（前后三分之一行以内）找最近的标点，断在它后面；找不到才从中间断
     let cut = per;
-    for (let d = 0; d <= 2; d++) {
+    const reach = Math.max(2, Math.floor(per / 3));
+    for (let d = 0; d <= reach; d++) {
       if ('，、。！？；：…'.includes(rest[per - 1 + d] ?? '')) {
         cut = per + d;
         break;
@@ -129,10 +130,20 @@ export function slice9(
   return c;
 }
 
-/** 纸面板（对话框、目标、结算单、暂停菜单） */
-export function paper(scene: Phaser.Scene, w: number, h: number): Phaser.GameObjects.Container {
-  // 纸的原图 600×231：四边 46 像素是红线和毛边，不拉伸
-  return slice9(scene, 'panel', w, h, 46, 46, 46, 46, 1);
+/**
+ * 纸面板（对话框、目标、结算单、暂停菜单）。cap 是四边（红线和毛边）显示的缩放：小纸条用小一点的边。
+ */
+export function paper(scene: Phaser.Scene, w: number, h: number, cap = 1): Phaser.GameObjects.Container {
+  // 纸的原图 600×231：四边 46 像素是红线和毛边，不拉伸（红线在离边 28～37 像素的地方）
+  return slice9(scene, 'panel', w, h, 46, 46, 46, 46, cap);
+}
+
+/**
+ * 纸面板上写字要离边多远（设计单位）：躲开四边的红线，再留一点空。
+ * 量过原图：红线到离边上 37、下 38～39、左右 34 像素；这里统一按 44 算。
+ */
+export function paperInset(cap = 1): number {
+  return Math.ceil(44 * cap);
 }
 
 // ---------------- 按钮 ----------------
@@ -144,7 +155,7 @@ export interface ButtonOpts {
   label: string;
   w: number;
   h: number;
-  /** 字至少多少 pt（默认 18） */
+  /** 字多大：从桌面打开时的 pt（默认 18；放不下会缩小） */
   pt?: number;
   onTap: () => void;
   /** 按下去时的音效，默认 button */
@@ -163,14 +174,18 @@ export function button(scene: Phaser.Scene, x: number, y: number, o: ButtonOpts)
     // 木牌原图 400×122，两头的绳结 90 像素不拉伸
     bg = slice9(scene, 'btn_wood', o.w, o.h, 92, 92, 0, 0);
   } else if (o.kind === 'paper') {
-    bg = slice9(scene, 'panel', o.w, o.h, 46, 46, 46, 46, Math.min(1, o.h / 140));
+    bg = slice9(scene, 'panel', o.w, o.h, 46, 46, 46, 46, paperCap(o.h));
   } else {
     bg = scene.add.image(0, 0, 'btn_seal').setDisplaySize(o.w, o.h);
   }
   const color = o.kind === 'seal' ? COLOR.cream : o.kind === 'wood' ? COLOR.cream : COLOR.ink;
   const stroke = o.kind === 'wood' ? '#3a2414' : undefined;
   const label = text(scene, 0, 0, o.label, o.pt ?? 18, { color, bold: true, stroke, strokePx: 6 }).setOrigin(0.5);
-  fitText(label, o.w * 0.8, o.h * 0.8);
+  // 字放得下的范围：纸签要躲开四边的红线
+  const room = o.kind === 'paper'
+    ? { w: o.w - 2 * paperInset(paperCap(o.h)) - 8, h: o.h - 2 * paperInset(paperCap(o.h)) + 12 }
+    : { w: o.w * 0.8, h: o.h * 0.8 };
+  fitText(label, room.w, room.h);
   const c = scene.add.container(x, y, [bg, label]) as Button;
   c.setSize(o.w, o.h);
   c.setInteractive({ useHandCursor: true });
@@ -198,13 +213,18 @@ export function button(scene: Phaser.Scene, x: number, y: number, o: ButtonOpts)
   c.setLabel = (s: string) => {
     label.setText(s);
     label.setScale(1);
-    fitText(label, o.w * 0.8, o.h * 0.8);
+    fitText(label, room.w, room.h);
   };
   c.setEnabled = (on: boolean) => {
     enabled = on;
     c.setAlpha(on ? 1 : 0.5);
   };
   return c;
+}
+
+/** 纸签按钮四边的缩放：按钮越矮，红线和毛边画得越细 */
+function paperCap(h: number): number {
+  return Math.min(1, Math.max(0.45, h / 220));
 }
 
 /** 字太宽或太高就整体缩小，放得进 maxW×maxH */

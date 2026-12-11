@@ -30,7 +30,8 @@
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| 游戏里的全部音效（`src/assets/sfx/*.mp3`，18 个） | 小克的帮手用代码合成（`tools/make_sfx.py`），没有用任何录音或外部素材 | 项目自有 |
+| 游戏里的 12 个音效（`src/assets/sfx/` 里的冲水、泡好、金币、开心、生气、连击、倒掉、点错、星星和三段提示音乐） | 小克的帮手用代码合成（`tools/make_sfx.py`），没有用任何录音或外部素材 | 项目自有 |
+| 游戏里的 7 个音效（2026-12-11 起：打开和关上面板 `open`、`close`，按钮 `button`，拿起茶 `tap`，放茶叶 `canister`，放到出餐台 `place`，端给客人 `serve`），和音效试听页 `public/samples/sfx/` 里的候选 | 小克的帮手用 Kenney（kenney.nl）的三个音效包剪辑、变速、混合、调响度做成（`tools/sfx_kenney.py`，每个音效用了哪几个原始文件写在脚本里）：**Impact Sounds**（1.0）、**RPG Audio**、**Casino Audio**（1.1），作者 Kenney（kenney.nl）。另外下载过的 Interface Sounds、UI Audio 两个包最后没有用。下载的原包放在 `F:\teahouse-tools\scratch\sfx-dl\`（不进仓库） | **CC0**（公有领域，可以商用、可以改，不用署名；每个包里的 License.txt 都写着 Creative Commons Zero）。署名不是必须的，这里写上是为了记清楚来源 |
 | 游戏里的四首音乐（`src/assets/later/music/`：营业曲 A、营业曲 C、标题曲、商店和结算曲） | Fumi 用 Suno 生成，小克剪辑，见下面「Suno」一节 | 见下面「Suno」一节 |
 | 营业曲 30 秒试听（`music_src/demo_business.py`，样张页 `music_a_business.mp3`） | 小克作曲（用代码写乐谱），用下面的 FluidR3Mono 演奏 | 项目自有 |
 | 营业曲 30 秒试听 · REAPER 新音色版（`music_src/reaper/build_business_reaper.py`，样张页 `music_b_business_reaper.mp3`） | 同一首曲子，小克通过 REAPER 桥接在 REAPER 里编曲、混音，用下面的民乐和管弦录音演奏 | 项目自有 |

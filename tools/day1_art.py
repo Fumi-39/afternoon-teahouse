@@ -41,7 +41,21 @@ KINDS = {
     "hand": {"box_pt": (46, 50), "outline_px": 1.5, "soft_edge": False},
     "steam": {"box_pt": (20, 60), "outline_px": 0.0, "soft_edge": False},
     "fx": {"box_pt": (24, 24), "outline_px": 0.0, "soft_edge": False},
+    # 小圆凳：导出成 SEATED_STOOL 写的高度（108）；坐姿图里的凳子要宽一点（奶奶 142、小哥 128，单画的 123），
+    # 所以游戏里把空凳子横着放大 1.1 倍、竖着 0.96 倍、抬高 7（DayScene），换图时凳子不跳。这里的框只是上限
+    "stool": {"box_pt": (90, 90), "outline_px": 2.5, "soft_edge": True},
 }
+
+# 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
+# 三个用同一个缩放，按脚底那一带（凳腿和鞋）的中心和最下沿对齐，导出成一样大的图，游戏里换图时人不会跳。
+# 缩放：第一个姿势（等着）从头顶到脚底 300 像素（站着的图是 310，坐下来矮一点；头的大小和站着时差不多）。
+# （原图、三个输出的名字、等着的姿势要多高（导出像素，不算描边））
+TRIOS = [
+    ("c8-2_grandma_sit_v2.png", ["grandma_sit_wait", "grandma_sit_impatient", "grandma_sit_happy"], 300),
+    ("c8-3_worker_sit_v1.png", ["worker_sit_wait", "worker_sit_impatient", "worker_sit_happy"], 300),
+]
+# 空座位上摆的小圆凳：和坐姿图里的凳子差不多大（凳面刚好从茶桌后面露出一点）
+SEATED_STOOL = ("c8-1_stool_v1.png", "stool", 108)
 
 # （原图、类别、切成几块、输出的名字）。切开的按从左到右的顺序对应名字
 JOBS = [
@@ -114,6 +128,72 @@ def process(src: str, kind: str, names: list[str]) -> None:
         print(f"{name}: {src}，{method}；{export.width}×{export.height}px，{kb:.1f}KB")
 
 
+def _feet_anchor(a: np.ndarray) -> tuple[float, int]:
+    """脚底那一带（最下面 12%）不透明部分的横向中心，和最下面一行"""
+    ys = np.where(a.any(1))[0]
+    top, bottom = int(ys.min()), int(ys.max())
+    band = a[bottom - max(4, int((bottom - top) * 0.12)): bottom + 1]
+    xs = np.where(band.any(0))[0]
+    return float(xs.min() + xs.max()) / 2, bottom
+
+
+def process_trio(src: str, names: list[str], height_px: int) -> None:
+    path = INBOX / src
+    if not path.exists():
+        print(f"跳过（还没有这张原图）：{src}")
+        return
+    cfg = KINDS["character"]
+    original = Image.open(path)
+    original.load()
+    cut, method = sd.cut_out(original)
+    cut = sd.clean_alpha(cut)
+    parts = sd.split_parts(cut, 3)
+    alphas = [np.asarray(p)[..., 3] > 40 for p in parts]
+    # 缩放按第一个姿势（等着）的高度定
+    ys0 = np.where(alphas[0].any(1))[0]
+    scale = height_px / (ys0.max() - ys0.min() + 1)
+    anchors = [_feet_anchor(a) for a in alphas]
+    half_w = max(max(ax, p.width - ax) for p, (ax, _) in zip(parts, anchors))
+    height = max(by for _, by in anchors) + 1
+    cw, ch = int(np.ceil(half_w * 2)) + 8, height + 8
+    for name, part, (ax, by) in zip(names, parts, anchors):
+        canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(part, (int(round(cw / 2 - ax)), int(ch - 4 - 1 - by)))
+        full = sd.stylize(canvas, cfg["soft_edge"])
+        size = (max(1, round(cw * scale)), max(1, round(ch * scale)))
+        export = sd.sharpen(full.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"))
+        export = sd.add_outline(export, cfg["outline_px"])
+        export.save(OUT / f"{name}.webp", "WEBP", quality=90, method=6)
+        sheet = sd.review_sheet(name, original, full, export, method, "character")
+        sheet.convert("RGB").save(REVIEW / f"{name}.png")
+        kb = (OUT / f"{name}.webp").stat().st_size / 1024
+        print(f"{name}: {src}，{method}；缩放 {scale:.3f}；{export.width}×{export.height}px，{kb:.1f}KB")
+
+
+def process_stool(src: str, name: str, height_px: int) -> None:
+    """空座位上的凳子：缩放到 height_px 高（不算描边）"""
+    path = INBOX / src
+    if not path.exists():
+        print(f"跳过（还没有这张原图）：{src}")
+        return
+    cfg = KINDS["stool"]
+    original = Image.open(path)
+    original.load()
+    cut, method = sd.cut_out(original)
+    cut = sd.trim(sd.clean_alpha(cut))
+    cut = sd.trim(cut, 0)
+    full = sd.stylize(cut, cfg["soft_edge"])
+    s = height_px / cut.height
+    size = (max(1, round(cut.width * s)), max(1, round(cut.height * s)))
+    export = sd.sharpen(full.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"))
+    export = sd.add_outline(export, cfg["outline_px"])
+    export.save(OUT / f"{name}.webp", "WEBP", quality=90, method=6)
+    sheet = sd.review_sheet(name, original, full, export, method, "stool")
+    sheet.convert("RGB").save(REVIEW / f"{name}.png")
+    kb = (OUT / f"{name}.webp").stat().st_size / 1024
+    print(f"{name}: {src}，{method}；缩放 {s:.3f}；{export.width}×{export.height}px，{kb:.1f}KB")
+
+
 def make_title() -> None:
     """标题字：白底黑字 → 透明底的米金色字，外面一圈深茶褐描边和一点投影（放在屋顶上也看得清）"""
     path = INBOX / TITLE_SRC
@@ -162,6 +242,23 @@ def make_title() -> None:
     print(f"title: {TITLE_SRC}；{img.width}×{img.height}px，{kb:.1f}KB")
 
 
+def make_bubble_mirror() -> None:
+    """气泡的另一边（小尾巴在右下）：客人往门口走时气泡放在人的左边用。
+    不整张左右翻：左上角的阳光高光要留在左上角（屋里的光从左边来）。上面照原样，
+    只把带小尾巴的底下那一条左右翻过来，中间 MIX_ROWS 行慢慢过渡，看不出接缝。"""
+    src = OUT / "bubble.webp"
+    a = np.asarray(Image.open(src).convert("RGBA")).astype(np.float32)
+    h = a.shape[0]
+    start, mix_rows = 88, 20  # 从第 88 行开始过渡（高光在第 60 行以上，碰不到）
+    flipped = a[:, ::-1]
+    w = np.clip((np.arange(h) - start) / mix_rows, 0, 1)[:, None, None]
+    out = a * (1 - w) + flipped * w
+    img = Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBA")
+    img.save(OUT / "bubble_r.webp", "WEBP", quality=90, method=6)
+    kb = (OUT / "bubble_r.webp").stat().st_size / 1024
+    print(f"bubble_r: bubble 的底下一条左右翻（小尾巴到右边）；{img.width}×{img.height}px，{kb:.1f}KB")
+
+
 def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -180,8 +277,16 @@ def main() -> None:
         if only and not any(only in n for n in names):
             continue
         process(src, kind, names)
+    for src, names, head_px in TRIOS:
+        if only and not any(only in n for n in names):
+            continue
+        process_trio(src, names, head_px)
+    if not only or only in SEATED_STOOL[1]:
+        process_stool(*SEATED_STOOL)
     if not only or only in "title":
         make_title()
+    if not only or only in "bubble_r":
+        make_bubble_mirror()
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import type { DayPlan, DayResult } from '../../game/rules/types';
 import type { StoryLine } from '../../data/lines';
 import { services } from '../../game/services';
 import { safeAreaInGame, unitsForPt } from '../../ui/layout';
-import { COLOR, blocker, breakLines, button, paper, popIn, text, viewRect } from '../../ui/widgets';
+import { COLOR, blocker, breakLines, button, paper, paperInset, popIn, text, viewRect } from '../../ui/widgets';
 
 const MODAL = 900;
 
@@ -18,17 +18,30 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const shade = blocker(scene, 0.25).setDepth(MODAL);
   // 对话框往右挪了 90（左边站奶奶），宽度也要让出来，窄屏上才不会出界
   const pw = Math.min(W - safe.left - safe.right - 220, 1180);
-  const ph = 230;
+  // 纸四边有红线：字都排在红线里面。先量最长的一句有多高，纸的高度按它定（换句子时纸不变大小）
+  const inset = paperInset();
+  const fulls = lines.map((l) => breakLines(l.text, l.text.length > 14 ? 2 : 1));
+  const probe = text(scene, 0, 0, '', 20, { align: 'left', lineSpacing: 10 });
+  let lineH = 0;
+  for (const f of fulls) {
+    probe.setText(f);
+    lineH = Math.max(lineH, probe.height);
+  }
+  probe.setText('奶奶');
+  const nameH = probe.height + 8;
+  probe.destroy();
+  const ph = inset + 6 + nameH + 12 + lineH + inset - 4;
   const px = v.x + (safe.left + W - safe.right) / 2 + 90;
   const py = v.y + H - safe.bottom - ph / 2 - 6;
   // 奶奶站在对话框左边
   const granny = scene.add.image(px - pw / 2 - 10, py + ph / 2 - 10, 'grandma_happy').setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
   const box = scene.add.container(px, py).setDepth(MODAL + 2);
   box.add(paper(scene, pw, ph));
-  const name = text(scene, -pw / 2 + 60, -ph / 2 + 30, '', 18, { bold: true, color: COLOR.cream }).setOrigin(0, 0);
+  const nameTop = -ph / 2 + inset + 10;
+  const name = text(scene, -pw / 2 + inset + 30, nameTop, '', 18, { bold: true, color: COLOR.cream }).setOrigin(0, 0);
   const nameBg = scene.add.rectangle(0, 0, 10, 10, COLOR.redN).setOrigin(0, 0);
-  const line = text(scene, -pw / 2 + 60, -ph / 2 + 86, '', 22, { align: 'left', lineSpacing: 10 }).setOrigin(0, 0);
-  const more = text(scene, pw / 2 - 50, ph / 2 - 30, '点一下继续 ▶', 16, { color: COLOR.dim }).setOrigin(1, 1);
+  const line = text(scene, -pw / 2 + inset + 30, nameTop + nameH + 8, '', 20, { align: 'left', lineSpacing: 10 }).setOrigin(0, 0);
+  const more = text(scene, pw / 2 - inset - 20, nameTop + nameH / 2 - 4, '点一下继续 ▶', 15, { color: COLOR.dim }).setOrigin(1, 0.5);
   box.add([nameBg, name, line, more]);
   scene.tweens.add({ targets: more, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
   popIn(scene, box);
@@ -39,10 +52,10 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
     const l = lines[i];
     name.setText(l.who);
     nameBg.setPosition(name.x - 14, name.y - 4).setSize(name.width + 28, name.height + 8);
+    const full = fulls[i];
     granny.setAlpha(l.who === '奶奶' ? 1 : 0.55);
     if (l.who === '奶奶') scene.tweens.add({ targets: granny, y: granny.y - 10, duration: 140, yoyo: true });
     // 一个字一个字地出来（点一下直接显示整句）
-    const full = breakLines(l.text, l.text.length > 14 ? 2 : 1);
     let n = 0;
     line.setText('');
     typing?.remove();
@@ -64,7 +77,8 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
       return;
     }
     i++;
-    services.audio.playSfx('tap');
+    // 翻到下一句：轻轻一声木块（'tap' 现在是拿茶杯的瓷杯「叮」，放在对话里不像）
+    services.audio.playSfx('button');
     if (i >= lines.length) {
       typing?.remove();
       shade.destroy();
@@ -92,8 +106,9 @@ export function openPanel(scene: Phaser.Scene, plan: DayPlan, subtitle: string, 
   const ph = 620;
   const box = scene.add.container(v.x + W / 2, v.y + H / 2).setDepth(MODAL + 1);
   box.add(paper(scene, pw, ph));
-  box.add(text(scene, 0, -ph / 2 + 40, `第 ${plan.day} 天 · ${subtitle}`, 24, { bold: true }).setOrigin(0.5, 0));
-  box.add(text(scene, 0, -ph / 2 + 112, '今天的目标', 18, { color: COLOR.dim }).setOrigin(0.5, 0));
+  const inset = paperInset();
+  box.add(text(scene, 0, -ph / 2 + inset + 14, `第 ${plan.day} 天 · ${subtitle}`, 24, { bold: true }).setOrigin(0.5, 0));
+  box.add(text(scene, 0, -ph / 2 + inset + 90, '今天的目标', 18, { color: COLOR.dim }).setOrigin(0.5, 0));
   plan.targets.forEach((target, i) => {
     const cx = (i - 1) * 250;
     for (let k = 0; k <= i; k++) {
@@ -105,8 +120,8 @@ export function openPanel(scene: Phaser.Scene, plan: DayPlan, subtitle: string, 
   box.add(
     text(scene, 0, 70, relaxed ? '轻松模式：开 ✓　客人不会生气走掉' : '普通模式：客人等太久会走', 18, { color: COLOR.dim }).setOrigin(0.5, 0),
   );
-  const bh = Math.max(unitsForPt(56, canvas), 112);
-  const go = button(scene, 0, ph / 2 - bh / 2 - 44, {
+  const bh = unitsForPt(56, canvas);
+  const go = button(scene, 0, ph / 2 - bh / 2 - inset - 10, {
     kind: 'wood', label: '开门营业', w: bh * 3.2, h: bh, pt: 22,
     onTap: () => {
       shade.destroy();
@@ -140,16 +155,21 @@ export class Toast {
     const v = viewRect(scene);
     const W = v.w;
     const band = this.band?.() ?? { left: v.x + safe.left + 380, right: v.x + W - safe.right - 380 };
-    const maxW = Math.min(band.right - band.left - 110, 1000);
-    const t = text(scene, 0, 0, msg, 20, { bold: true }).setOrigin(0.5);
-    // 一行放不下：先分两行（字不缩小）；还放不下才缩一点，最小 0.8（20pt × 0.8 = 16pt）
-    if (t.width > maxW) t.setText(breakLines(msg, 2));
-    if (t.width > maxW) t.setScale(Math.max(0.8, maxW / t.width));
-    const w = Math.max(Math.min(420, maxW + 110), t.displayWidth + 110);
-    // 矮一点，别挡住客人的气泡
-    const h = Math.max(t.displayHeight + 40, 84);
+    // 纸条用细一点的边（矮一点，别挡住客人的气泡）；字排在红线里面
+    const cap = 0.55;
+    const inset = paperInset(cap);
+    const maxW = Math.min(band.right - band.left - 2 * inset - 40, 1000);
+    const t = text(scene, 0, 0, msg, 19, { bold: true }).setOrigin(0.5);
+    // 一行放不下：先把字缩一点（最小 0.85）；还放不下才分两行
+    if (t.width > maxW) t.setScale(Math.max(0.85, maxW / t.width));
+    if (t.displayWidth > maxW) {
+      t.setScale(1).setText(breakLines(msg, 2));
+      if (t.width > maxW) t.setScale(Math.max(0.8, maxW / t.width));
+    }
+    const w = Math.max(Math.min(420, maxW + 2 * inset + 40), t.displayWidth + 2 * inset + 40);
+    const h = t.displayHeight + 2 * inset + 4;
     const box = scene.add.container((band.left + band.right) / 2, v.y + safe.top + h / 2).setDepth(80);
-    box.add([paper(scene, w, h), t]);
+    box.add([paper(scene, w, h, cap), t]);
     box.setAlpha(0).setY(box.y - 20);
     scene.tweens.add({ targets: box, alpha: 1, y: box.y + 20, duration: 220, ease: 'Quad.out' });
     this.box = box;
@@ -208,13 +228,14 @@ export function noteDialog(scene: Phaser.Scene, msg: string, onOk: () => void, o
   const canvas = scene.game.canvas;
   const safe = safeAreaInGame(canvas);
   const shade = blocker(scene, 0.15).setDepth(MODAL);
-  const t = text(scene, 0, 0, breakLines(msg, msg.length > 20 ? 2 : 1), 22, { lineSpacing: 10 }).setOrigin(0.5);
+  const t = text(scene, 0, 0, breakLines(msg, msg.length > 20 ? 2 : 1), 20, { lineSpacing: 10 }).setOrigin(0.5);
   const bh = unitsForPt(52, canvas);
-  const pw = Math.max(640, t.width + 140);
-  const ph = t.height + bh + 130;
+  const inset = paperInset();
+  const pw = Math.max(640, t.width + 2 * inset + 80);
+  const ph = inset + 10 + t.height + 24 + bh + inset + 6;
   const box = scene.add.container(v.x + (safe.left + W - safe.right) / 2, v.y + H * 0.36).setDepth(MODAL + 1);
-  t.setY(-ph / 2 + 50 + t.height / 2);
-  const ok = button(scene, 0, ph / 2 - bh / 2 - 40, {
+  t.setY(-ph / 2 + inset + 10 + t.height / 2);
+  const ok = button(scene, 0, ph / 2 - bh / 2 - inset - 6, {
     kind: 'wood', label: okLabel, w: bh * 3, h: bh, pt: 20,
     onTap: () => {
       shade.destroy();
@@ -249,7 +270,8 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   box.add(paper(scene, pw, ph));
   box.setSize(pw, ph).setInteractive();
   const good = r.stars > 0;
-  box.add(text(scene, 0, -ph / 2 + 40, good ? '打烊啦！今天辛苦了' : '差一点点！', 26, { bold: true }).setOrigin(0.5, 0));
+  const inset = paperInset();
+  box.add(text(scene, 0, -ph / 2 + inset + 8, good ? '打烊啦！今天辛苦了' : '差一点点！', 26, { bold: true }).setOrigin(0.5, 0));
 
   // 左边：账单
   const lx = -pw / 4 + 10;
@@ -258,7 +280,8 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
     ['小费', r.tips],
     ['连击奖励', r.comboBonus],
   ];
-  let y = -ph / 2 + 140;
+  // 账单从标题下面空一行开始
+  let y = -ph / 2 + inset + 112;
   for (const [label, value] of rows) {
     box.add(text(scene, lx - 170, y, label, 20).setOrigin(0, 0.5));
     box.add(text(scene, lx + 170, y, `${value} 文`, 20, { bold: true }).setOrigin(1, 0.5));
@@ -288,10 +311,10 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
 
   // 下面：两个按钮
   const bh = unitsForPt(56, canvas);
-  const again = button(scene, -pw / 4 + 10, ph / 2 - bh / 2 - 40, {
+  const again = button(scene, -pw / 4 + 10, ph / 2 - bh / 2 - inset - 8, {
     kind: 'wood', label: good ? '再玩一次' : '再试一次', w: bh * 3.3, h: bh, pt: 20, onTap: o.onAgain,
   });
-  const home = button(scene, pw / 4 - 10, ph / 2 - bh / 2 - 40, {
+  const home = button(scene, pw / 4 - 10, ph / 2 - bh / 2 - inset - 8, {
     kind: 'paper', label: '回到门口', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
   });
   box.add([again, home]);

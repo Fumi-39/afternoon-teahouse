@@ -10,7 +10,7 @@ const c: SongTrack = { mode: 'song', url: 'C.mp3', duration: 13.1, leadIn: 2, ha
 const title = { mode: 'loop', url: 'title.mp3', duration: 30, loopStart: 4.5, loopEnd: 29.75 } as const;
 const rest = { mode: 'loop', url: 'rest.mp3', duration: 40, loopStart: 12.25, loopEnd: 39.5 } as const;
 const sfxIds = [
-  'tap', 'button', 'canister', 'pour', 'ready', 'serve', 'coin', 'happy', 'angry',
+  'tap', 'button', 'canister', 'pour', 'ready', 'place', 'serve', 'coin', 'happy', 'angry',
   'combo', 'bucket', 'wrong', 'open', 'close', 'star', 'jingleOpen', 'jingleClear', 'jingleThree',
 ] as const;
 const manifest: SoundManifest = {

@@ -206,7 +206,7 @@ export class DaySim {
       changed = this.processPhases(events) || changed;
       changed = this.processAngry(events) || changed;
       changed = this.processBrew(events) || changed;
-      changed = this.processCounter(events) || changed;
+      if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
       if (!changed && events.length === before) return;
     }
   }
@@ -355,6 +355,7 @@ export class DaySim {
     return changed;
   }
 
+  /** 泡好的茶自己走到出餐台（只在 plan.autoToCounter 时） */
   private processCounter(events: DayEvent[]): boolean {
     let changed = false;
     for (;;) {
@@ -428,6 +429,28 @@ export class DaySim {
     // brewMs 是 0 的话马上就泡好
     this.processDue(events);
     return events;
+  }
+
+  /**
+   * 点一下泡好的茶：放到出餐台编号最小的空格，发出 toCounter。
+   * 出餐台满了：不动，发出 counterFull（画面那一层就让玩家把这一杯拿在手上，可以直接端给客人或倒掉）。
+   * 还没泡好、是空的：什么也不做（ok 为 false，没有事件）。
+   */
+  moveToCounter(slot: number): { ok: boolean; events: DayEvent[] } {
+    const events: DayEvent[] = [];
+    const s = this.brew[slot];
+    if (!s || s.phase !== 'ready') return { ok: false, events };
+    const to = this.serveSlots.indexOf(null);
+    if (to < 0) {
+      events.push({ type: 'counterFull', slot });
+      return { ok: false, events };
+    }
+    const item = s.tea as TeaId;
+    this.serveSlots[to] = item;
+    this.clearSlot(s);
+    events.push({ type: 'toCounter', from: slot, to, item });
+    this.processDue(events);
+    return { ok: true, events };
   }
 
   /** spot 里放的东西；茶台上只有 empty 算空 */

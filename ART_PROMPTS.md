@@ -550,3 +550,50 @@ C6b2-4 生气走了（只在普通模式出现；温和，赶时间、有点遗�
 ```
 Only his pose and expression change: he has to leave because he is running late for work and is a little disappointed: eyebrows lowered, mouth in a small sulky pout, turning his shoulder away toward the right, one hand gripping the bag strap and the other lifted in a quick apologetic wave. Clearly unhappy but polite, not furious. Full body, standing, the same three-quarter view as the reference, feet fully visible.
 ```
+---
+
+## 9. C8：客人坐着的样子（2026-12-11，Fumi 试玩后提的）
+
+Fumi 试玩后说：客人坐下以后，桌子下面看不到下半身（现在是用代码把桌子以下的腿裁掉），想给每位客人加「坐着」的图。
+做法：客人坐在一张小圆凳上，桌子画在客人前面，挡住大腿；桌面以下、两条桌腿之间能看到小腿、脚和凳子腿。
+空桌子后面也摆一张一样的凳子（C8-1），客人坐下时换成「人坐在凳子上」的图。
+
+- 坐着要三种样子：等着（也用在想点什么）、等久了、开心。生气时站起来走，用原来站着的那张。
+- **三种样子画在同一张图里**（一排三个），这样凳子、身体、大小在三张里都一样，游戏里换表情时人不会跳。
+- 人物换姿势照 C6b、C6b2 的做法：带标准形象当人物参考，「同一个人物」那一段照抄。
+- 在手机上的大小：坐着的人约 130pt 高；凳子约 40pt 宽。
+
+SHEET RULES（一张图里同一个人画三遍）：
+```
+SHEET RULES: exactly three separate figures of the same character in one row, evenly spaced, at exactly the same size, with about 8% empty margin on every side and clear empty space between them; nothing cut off by the edges; each figure, together with its stool, has its own clean, closed dark tea-brown outline. No cast shadow, no ground, no floor, no table, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+```
+
+### C8-1　小圆凳（空桌子后面摆着；客人坐的也是这一张）
+透明背景，OBJECT。参考图：`art_ref/bg_teahouse.png`、`art_ref/btn_wood.png`。比例 1:1。
+```
+A small, low, round wooden stool for a teahouse guest, in the same warm honey-brown wood as a traditional Chinese tea table, with gentle wood grain: a thick round seat and four short, sturdy, slightly splayed round legs joined near the bottom by a simple ring of thin stretchers. Seen from the front at the eye level of a seated guest and slightly from above, so the top of the round seat is just visible. Completely empty, nothing on it. About as wide as it is tall. Calm and simple.
+```
+
+### C8-2　街坊奶奶坐着：等着、等久了、开心（一张图里三个）
+透明背景，SHEET。横图，比例 3:2。
+参考图（按这个顺序传）：`art_inbox/b1-2_grandma_wait_v2.png`（人物标准形象）、`art_ref/grandma_happy.png`、`art_inbox/c8-1_stool_v1.png`（凳子）。
+REFERENCE 段用 C6b-2～4 的「同一个人物」段，后面接这一段：
+```
+The last attached reference image is the stool she sits on.
+```
+内容段：
+```
+Draw her three times side by side in one row, as a pose sheet. In all three drawings she sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting upright, facing the viewer with a slight three-quarter turn toward the right side of the picture, knees together, both feet flat on the ground side by side, as if sitting at a low tea table that faces the viewer (do not draw the table). Her lower legs, both feet and all four stool legs are fully visible. Her hips, legs, feet and the stool are identical in all three drawings; only her face, head tilt and arms change. Left: waiting calmly and pleasantly, both hands resting together on her lap, a small patient smile. Middle: getting a little impatient and worried, eyebrows raised and drawn together, a small wavy frown, leaning forward slightly and craning her neck toward the viewer, one hand resting against her cheek; still gentle, not angry. Right: delighted after her tea is served, eyes closed in gentle smiling crescents behind her glasses, a big warm smile with her mouth slightly open, extra rosy cheeks, both hands brought together in front of her chest in a small pleased clap. In the middle and right drawings her hands are clearly at chest or face height.
+```
+
+### C8-3　上班小哥坐着：等着、等久了、开心（一张图里三个）
+透明背景，SHEET。横图，比例 3:2。
+参考图（按这个顺序传）：`art_inbox/c6b-1_worker_wait_v3.png`（人物标准形象）、`art_ref/grandma_happy.png`（只当画风参考）、`art_inbox/c8-1_stool_v1.png`（凳子）。
+REFERENCE 段用 C6b2 的「同一个人物」段，后面接这一段：
+```
+The last attached reference image is the stool he sits on.
+```
+内容段：
+```
+Draw him three times side by side in one row, as a pose sheet. In all three drawings he sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting upright, facing the viewer with a slight three-quarter turn toward the right side of the picture, knees together, both feet flat on the ground side by side, the messenger bag resting on his lap, as if sitting at a low tea table that faces the viewer (do not draw the table). His lower legs, both feet and all four stool legs are fully visible. His hips, legs, feet, bag and the stool are identical in all three drawings; only his face, head tilt and arms change. Left: waiting in a lively, slightly hurried way, one hand holding the bag strap at his chest, the other resting on his knee, a bright eager smile. Middle: getting impatient but staying polite, eyebrows drawn together, a small tight-lipped frown, glancing down at the wristwatch on his wrist, which he holds up in front of his chest, the other hand on the bag strap. Right: delighted with his tea, eyes closed in a big happy smile, one hand raised in a cheerful thumbs-up at shoulder height, the other hand on the bag strap, shoulders lifted with joy. In the middle and right drawings his raised hand is clearly at chest height or higher.
+```

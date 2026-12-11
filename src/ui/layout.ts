@@ -1,8 +1,9 @@
 // 画面尺寸：高度固定，宽度跟着屏幕比例变，这样宽屏窄屏都能铺满、不留黑边
 //
 // 设计高度 860 = 妈妈的 iPhone 15 Plus 横屏高度 430pt × 2（分辨率上限 2 倍）。
-// 从桌面图标打开时，1 个设计单位 = 0.5pt；在 Safari 里工具栏展开时画面会变矮，
-// 同样的设计单位显示出来更小，所以字号要用 fontPx() 按实际显示高度来算。
+// 从桌面图标打开时，1 个设计单位 = 0.5pt；在 Safari 里工具栏展开时画面会变矮，整个画面（连字带框）一起缩小。
+// 2026-12-11 Fumi：妈妈视力很好，不用特意把字放大。以前在 Safari 里字会按 pt 放大、框不跟着变，字就跑出框外了；
+// 现在字和按钮都按设计单位定（从桌面打开时正好是写的 pt 数），画面怎么缩放，字和框都一起缩放，不会再挤出去。
 
 export const DESIGN_H = 860;
 
@@ -26,26 +27,20 @@ export function computeGameWidth(rect: { width: number; height: number } = hostR
   return Math.round(DESIGN_H * clamped);
 }
 
-/** 画布在屏幕上实际显示的高度（网页像素 ≈ pt） */
-function canvasCssHeight(canvas?: HTMLCanvasElement | null): number {
-  const h = canvas?.getBoundingClientRect().height ?? 0;
-  return h > 0 ? h : Math.max(1, hostRect().height);
+/**
+ * 字号（设计单位）：pt × 2，也就是从桌面图标打开时正好 pt 这么大；Safari 工具栏展开时跟着画面一起小一点。
+ * canvas 参数留着不用（以前按实际显示高度放大字，见文件开头）。
+ */
+export function fontPx(pt: number, _canvas?: HTMLCanvasElement | null): number {
+  return Math.round(pt * 2);
 }
 
 /**
- * 按「实际显示出来至少多少 pt」换算成设计单位的字号。
- * 例：fontPx(16) 保证不管画面多矮，字都不小于 16pt；从桌面打开时最小也有 32。
+ * 长度（设计单位，按钮的大小用）：pt × 2，从桌面图标打开时正好 pt 这么大。
+ * 例：unitsForPt(48) 是 96，从桌面打开时按钮 48pt 高。
  */
-export function fontPx(minPt: number, canvas?: HTMLCanvasElement | null): number {
-  return Math.max(minPt * 2, Math.ceil((minPt * DESIGN_H) / canvasCssHeight(canvas)));
-}
-
-/**
- * 按「实际显示出来至少多少 pt」换算成设计单位的长度（按钮的大小用）。
- * 例：unitsForPt(48) 保证按钮在屏幕上不小于 48pt；从桌面打开时是 96。
- */
-export function unitsForPt(minPt: number, canvas?: HTMLCanvasElement | null): number {
-  return Math.max(minPt * 2, Math.ceil((minPt * DESIGN_H) / canvasCssHeight(canvas)));
+export function unitsForPt(pt: number, _canvas?: HTMLCanvasElement | null): number {
+  return Math.round(pt * 2);
 }
 
 export interface Insets {

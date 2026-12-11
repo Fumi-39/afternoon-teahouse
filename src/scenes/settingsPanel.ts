@@ -2,7 +2,7 @@
 // 营业中打开时（暂停），左边还有「继续营业」「重新开始这一天」「回到门口」。
 import Phaser from 'phaser';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
-import { COLOR, blocker, button, paper, popIn, text, viewRect } from '../ui/widgets';
+import { COLOR, blocker, button, paper, paperInset, popIn, text, viewRect } from '../ui/widgets';
 import { services, setSettings } from '../game/services';
 
 export interface SettingsOpts {
@@ -38,10 +38,12 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   const pw = Math.min(W - safe.left - safe.right - 24, o.inDay ? 1280 : 1180);
   const availH = H - safe.top - safe.bottom - 8;
   const panel = scene.add.container(v.x + W / 2, v.y + (safe.top + H - safe.bottom) / 2).setDepth(901);
-  // 内容先按「纸的上沿 = 0」排好，排完量出有多高，再定纸的大小（字大的手机上不挤、不叠）
+  // 内容先按「纸的上沿 = 0」排好，排完量出有多高，再定纸的大小（不管哪一行变长，都不挤、不叠）
   const body = scene.add.container(0, 0);
 
-  const title = text(scene, 0, 34, o.inDay ? '休息一下' : '设置', 22, { bold: true }).setOrigin(0.5, 0);
+  // 纸四边有红线：字从红线里面开始排
+  const inset = paperInset();
+  const title = text(scene, 0, inset, o.inDay ? '休息一下' : '设置', 22, { bold: true }).setOrigin(0.5, 0);
   body.add(title);
 
   let closed = false;
@@ -147,7 +149,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     () => audio.playSfx('coin'),
   );
 
-  // 静音提醒：一行放不下就分两行（不缩小字，保证不小于 16pt）
+  // 静音提醒：一行放不下就分两行（不缩小字）
   const note = text(scene, colX, y + 4, '没有声音？看看手机侧面的静音开关是不是开着。', 16, { color: COLOR.dim }).setOrigin(0.5, 0);
   if (note.width > colW) note.setText('没有声音？\n看看手机侧面的静音开关是不是开着。');
   body.add(note);
@@ -189,7 +191,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   }
 
   // ---------- 量好了内容，再铺纸 ----------
-  const ph = Math.max(rightBottom, leftBottom) + 36;
+  const ph = Math.max(rightBottom, leftBottom) + inset + 4;
   body.y = -ph / 2;
   panel.add([paper(scene, pw, ph), body]);
   panel.setSize(pw, ph);

@@ -6,20 +6,21 @@ export type MusicId = 'title' | 'business' | 'rest';
 
 /** 音效 */
 export type SfxId =
-  | 'tap' // 点到东西（轻轻一声木头响）
+  | 'tap' // 点到东西、拿起一杯茶（轻轻一声瓷杯「叮」）
   | 'button' // 按按钮
   | 'canister' // 放茶叶（沙沙）
   | 'pour' // 冲水（约 0.8 秒的水声）
   | 'ready' // 茶泡好了（叮）
-  | 'serve' // 端给客人（嗖）
+  | 'place' // 泡好的茶放到出餐台上（瓷杯放在漆木托盘上，轻）
+  | 'serve' // 端给客人（瓷杯放在木桌上，比 place 实一点）
   | 'coin' // 收钱（铜钱叮当）
   | 'happy' // 客人开心
   | 'angry' // 客人生气走了
   | 'combo' // 连击（叮铃，连得越多音越高：用 rate 调）
   | 'bucket' // 倒进小木桶
   | 'wrong' // 客人不要这个 / 茶盘满了（轻轻的「咚」，不刺耳）
-  | 'open' // 弹窗打开
-  | 'close' // 弹窗关上
+  | 'open' // 弹窗打开（翻一页纸）
+  | 'close' // 弹窗关上（纸轻轻收起）
   | 'star' // 结算时每亮一颗星
   | 'jingleOpen' // 开门营业的小段音乐（约 2 秒）
   | 'jingleClear' // 打烊过关的小段音乐（约 3 秒）

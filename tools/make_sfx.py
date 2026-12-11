@@ -1,9 +1,11 @@
 """
-游戏音效（18 个）：全部用代码合成，不用任何外部素材。
+游戏音效（这里合成 12 个）：全部用代码合成，不用任何外部素材。
+2026-12-11 起 open、close、button、tap、canister、serve 改用 Kenney 的 CC0 素材（tools/sfx_kenney.py，新加的 place 也在那里做），
+这个脚本不再合成它们（SOUNDS 里还留着配方，只是跳过，见 FROM_KENNEY）。
 
 用法：
-  python tools/make_sfx.py                  # 生成全部 18 个音效，再全部检查一遍、画一览图
-  python tools/make_sfx.py --only tap,coin  # 只重做这几个（检查和一览图还是全部 18 个）
+  python tools/make_sfx.py                  # 生成这里的 12 个音效，再全部检查一遍、画一览图
+  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 12 个）
 
 写：
   src/assets/sfx/<id>.mp3          游戏里用的音效：单声道、48000Hz、LAME VBR -q:a 4
@@ -37,6 +39,8 @@ from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
 SR = 48000
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src" / "assets" / "sfx"
+# 2026-12-11 起这几个改用 Kenney 的 CC0 素材（tools/sfx_kenney.py），这个脚本不再碰它们
+FROM_KENNEY = {"open", "close", "button", "tap", "canister", "serve"}
 DEFAULT_SCRATCH = Path(os.environ.get("TEAHOUSE_SFX_SCRATCH", "F:/teahouse-tools/scratch/sfx"))
 BASE_SEED = 20261211
 
@@ -340,7 +344,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 18 个音效
+# ---------------------------------------------------------------- 音效配方（18 个，其中 6 个现在跳过，见 FROM_KENNEY）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -839,8 +843,8 @@ def draw_overview(rows, path):
 # ---------------------------------------------------------------- 主程序
 
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的 18 个音效")
-    ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 tap,coin")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的 12 个音效（另外 6 个改用 Kenney 素材）")
+    ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
 
@@ -850,7 +854,10 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ffmpeg = find_ffmpeg()
 
-    todo = [s for s in args.only.split(",") if s] or list(SOUNDS)
+    # 这几个现在用 Kenney 的 CC0 素材（tools/sfx_kenney.py --install 放进游戏），这里不再合成，免得盖掉
+    todo = [s for s in args.only.split(",") if s] or [s for s in SOUNDS if s not in FROM_KENNEY]
+    if set(todo) & FROM_KENNEY:
+        sys.exit(f"这几个现在用 Kenney 的素材，不在这里合成：{sorted(set(todo) & FROM_KENNEY)}")
     unknown = [s for s in todo if s not in SOUNDS]
     if unknown:
         sys.exit(f"没有这些音效：{unknown}")
@@ -876,10 +883,12 @@ def main():
         limiter_db[sid] = round(gr, 2)
         print(f"做好了 {sid:12s} {len(x) / SR:.3f}s  限幅最多压了 {gr:.1f} dB")
 
-    # 全部 18 个都从 MP3 解码回来检查一遍，画一览图
+    # 这里的 12 个都从 MP3 解码回来检查一遍，画一览图
     results, rows = {}, []
     total_bytes = 0
     for sid, spec in SOUNDS.items():
+        if sid in FROM_KENNEY:
+            continue
         mp3_path = OUT_DIR / f"{sid}.mp3"
         wav_path = wav_dir / f"{sid}.wav"
         if not mp3_path.exists():

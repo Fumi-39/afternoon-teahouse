@@ -119,7 +119,7 @@ export class TitleScene extends Phaser.Scene {
     }
 
     // 「开张营业」：门前石板路的正中，门开着，像在请人进去
-    const bh = Math.max(unitsForPt(56, canvas), 112);
+    const bh = unitsForPt(56, canvas);
     const bw = bh * 3.3;
     const by = h - safe.bottom - bh / 2 - 6;
     button(this, cx, by, { kind: 'wood', label: '开张营业', w: bw, h: bh, pt: 22, onTap: () => this.startDay() });

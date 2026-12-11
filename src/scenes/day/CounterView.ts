@@ -1,7 +1,7 @@
 // 柜台：三个茶罐、水壶、茶盘（两个泡茶的位子）、出餐托盘（三格）、小木桶。
 // 茶盘、托盘上放的东西每帧照着规则的状态画（sync），这样不会和规则对不上；动画（冲水、冒热气、闪光、飞）另外加。
 import Phaser from 'phaser';
-import type { DayState, Spot, TeaId } from '../../game/rules/types';
+import type { DayState, ItemId, Spot, TeaId } from '../../game/rules/types';
 import { teaTexture } from '../../game/images';
 import { COLOR, text } from '../../ui/widgets';
 import { COUNTER_TOP, type DayLayout } from './dayLayout';
@@ -12,6 +12,9 @@ const CANISTER_TEX: Record<TeaId, string> = { green: 'canister_green', red: 'can
 
 /** 拿起来的东西抬高多少 */
 const LIFT = 16;
+/** 进度圈：填充的颜色（青绿，和暖色的店堂分得开）、半径 */
+const RING_FILL = 0x4f9a7e;
+const RING_R = 24;
 
 export type CounterHit =
   | { type: 'canister'; tea: TeaId }
@@ -28,6 +31,10 @@ export class CounterView {
   readonly bucket: Phaser.GameObjects.Image;
   private readonly brewDry: Phaser.GameObjects.Image[] = [];
   private readonly brewDone: Phaser.GameObjects.Image[] = [];
+  /** 泡茶位上方的进度圈（泡着时顺时针转满一圈；泡好了变成打勾，一闪一闪等玩家点） */
+  private readonly rings: Phaser.GameObjects.Graphics[] = [];
+  /** 每个进度圈这一帧画在哪里（没画就是 null）：点在圈上也算点这杯茶 */
+  private readonly ringPos: ({ x: number; y: number; r: number } | null)[] = [];
   private readonly serveImg: Phaser.GameObjects.Image[] = [];
   private readonly glow: Phaser.GameObjects.Image;
   /** 这一格有东西正飞过来（落地前先不画） */
@@ -61,11 +68,13 @@ export class CounterView {
     for (let i = 0; i < L.brewX.length; i++) {
       this.brewDry.push(scene.add.image(L.brewX[i], L.brewY, 'tea_green_dry').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
       this.brewDone.push(scene.add.image(L.brewX[i], L.brewY, 'tea_green').setOrigin(0.5, 1).setScale(s).setDepth(D + 6).setVisible(false));
+      this.rings.push(scene.add.graphics().setDepth(D + 7));
+      this.ringPos.push(null);
       this.brewHiddenUntil.push(0);
       this.nextSteam.push(0);
     }
     for (let i = 0; i < L.serveX.length; i++) {
-      this.serveImg.push(scene.add.image(L.serveX[i], L.serveY, 'tea_green').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
+      this.serveImg.push(scene.add.image(L.serveX[i], L.serveY, 'tea_green').setOrigin(0.5, 1).setScale(s * L.serveScale).setDepth(D + 5).setVisible(false));
       this.serveHiddenUntil.push(0);
     }
   }
@@ -81,6 +90,9 @@ export class CounterView {
       const done = this.brewDone[i];
       const isSel = selected?.at === 'brew' && selected.index === i;
       const y = L.brewY - (isSel ? LIFT : 0);
+      const ring = this.rings[i];
+      ring.clear();
+      this.ringPos[i] = null;
       if (slot.phase === 'empty' || !slot.tea || now < this.brewHiddenUntil[i]) {
         dry.setVisible(false);
         done.setVisible(false);
@@ -97,6 +109,9 @@ export class CounterView {
         this.steam(L.brewX[i], y - done.displayHeight * 0.85);
       }
       if (isSel) glowAt = { x: L.brewX[i], y: y - done.displayHeight / 2, h: done.displayHeight };
+      // 拿在手上的也照样画（泡好了打勾），不然看不出泡好了没有
+      if (slot.phase === 'brewing') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, slot.elapsedMs / Math.max(1, brewMs), false, now);
+      else if (slot.phase === 'ready') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, 1, true, now);
     });
 
     state.serve.forEach((item, i) => {
@@ -119,11 +134,64 @@ export class CounterView {
     }
   }
 
-  /** 一样东西（茶盘或托盘上）的中心位置 */
-  spotPos(spot: Spot): { x: number; y: number } {
+  /**
+   * 画进度圈：cx、top 是茶杯顶上的中点。frac 是泡了几成（从 12 点钟方向顺时针填）；
+   * done 为 true 时画满一圈再打个勾（不只靠颜色：形状也不一样），一闪一闪。返回圈的圆心和外半径。
+   */
+  private drawRing(g: Phaser.GameObjects.Graphics, cx: number, top: number, frac: number, done: boolean, now: number): { x: number; y: number; r: number } {
+    const s = this.L.s;
+    const r = RING_R * s;
+    const cy = top - r - 14 * s;
+    const f = Math.max(0, Math.min(1, frac));
+    g.setAlpha(done ? 0.8 + 0.2 * Math.sin(now / 220) : 1);
+    // 宣纸色的底、深茶色的边
+    g.fillStyle(COLOR.creamN, 0.95);
+    g.fillCircle(cx, cy, r + 5 * s);
+    if (f > 0) {
+      g.fillStyle(RING_FILL, 1);
+      if (f >= 1) g.fillCircle(cx, cy, r);
+      else {
+        g.slice(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2, false);
+        g.fillPath();
+      }
+    }
+    g.lineStyle(Math.max(2, 4 * s), COLOR.inkN, 0.9);
+    g.strokeCircle(cx, cy, r + 5 * s);
+    if (done) {
+      g.lineStyle(Math.max(3, 6 * s), COLOR.creamN, 1);
+      g.beginPath();
+      g.moveTo(cx - r * 0.48, cy + r * 0.02);
+      g.lineTo(cx - r * 0.12, cy + r * 0.38);
+      g.lineTo(cx + r * 0.5, cy - r * 0.34);
+      g.strokePath();
+    }
+    return { x: cx, y: cy, r: r + 5 * s };
+  }
+
+  /**
+   * 点在哪个泡茶位的进度圈上（圈外再宽 14，手指点偏一点也算）；没有就是 null。
+   * 手上拿着东西时，柜台上沿以上只认画出来的圈：端着茶去点中间那张桌子的桌腿，不被圈抢走。
+   */
+  ringAt(x: number, y: number, holding = false): number | null {
+    const pad = holding && y < COUNTER_TOP ? 2 : 14;
+    for (let i = 0; i < this.ringPos.length; i++) {
+      const p = this.ringPos[i];
+      if (p && Math.hypot(x - p.x, y - p.y) <= p.r + pad) return i;
+    }
+    return null;
+  }
+
+  /**
+   * 一样东西（茶盘或托盘上）的中心位置：item 给了，就按这杯茶的图有多高算；
+   * lifted：拿在手上的那一样画得高一点（LIFT），从它起飞、落到它那里时也要抬高（飞起来、落下去时不跳）
+   */
+  spotPos(spot: Spot, item?: ItemId, lifted = false): { x: number; y: number } {
     const L = this.L;
-    if (spot.at === 'brew') return { x: L.brewX[spot.index], y: L.brewY - 50 * L.s };
-    return { x: L.serveX[spot.index], y: L.serveY - 50 * L.s };
+    const scale = spot.at === 'serve' ? L.s * L.serveScale : L.s;
+    const h = item ? (this.scene.textures.get(teaTexture(item, true)).getSourceImage().height as number) * scale : 100 * L.s;
+    const up = lifted ? LIFT : 0;
+    if (spot.at === 'brew') return { x: L.brewX[spot.index], y: L.brewY - h / 2 - up };
+    return { x: L.serveX[spot.index], y: L.serveY - h / 2 - up };
   }
 
   /** 这一格先别画（东西正在飞过来），ms 后再画 */

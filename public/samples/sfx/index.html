@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>午后茶馆 · 音效试听</title>
+<style>
+  /* 音效试听页：只给 Fumi 挑音效用，不是游戏的一部分。不用任何外部文件 */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: #2b2b2b;
+    font: 17px/1.7 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 6px 0; }
+  .sub { color: #666; }
+  section { border: 1px solid #ddd; border-radius: 14px; padding: 14px 16px; margin: 18px 0; }
+  .when { color: #555; }
+  .row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .row p { margin: 0; flex: 1; font-size: 16px; color: #444; }
+  button.play {
+    flex: none;
+    min-width: 112px; min-height: 52px;
+    padding: 8px 14px;
+    font: inherit; font-size: 18px;
+    border: 2px solid #999; border-radius: 12px;
+    background: #f6f6f6; color: #222;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.play:active { transform: scale(0.97); }
+  button.play.now { border-color: #bbb; background: #fff; color: #555; }
+  button.play.rec { border-color: #c0392b; background: #fdf0ee; font-weight: bold; }
+  button.play.playing { outline: 3px solid #2e7d6b; }
+  .tag { display: inline-block; font-size: 14px; padding: 0 8px; border-radius: 6px; background: #c0392b; color: #fff; margin-right: 4px; }
+  .tag.new { background: #2e7d6b; }
+  .tag.game { background: #1f5fa8; }
+  .note { font-size: 15px; color: #666; }
+  .combo { margin-top: 12px; }
+  @media (max-width: 420px) { button.play { min-width: 92px; padding: 8px 10px; } .row { gap: 10px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>《午后茶馆》音效试听</h1>
+  <p class="sub">每个音效一节：先点「以前的」听一下，再点候选比一比。<span class="tag">推荐</span>是帮手的建议；标着<span class="tag game">游戏里</span>的是小克先放进游戏的（v0.2.1），Fumi 听了觉得别的更好，告诉小克换哪个就行。</p>
+  <p class="note">手机侧面的静音开关打开时可能没声音。候选都用 Kenney（kenney.nl）的免费音效包做的，许可是 CC0（公有领域，可以随便用，不用署名）；剪短、调了音量，加了一点和游戏里一样的小屋回声。</p>
+
+  <p class="note">帮手自己听不到声音：每个候选都量过音量、长短，开头结尾都检查过没有「咔」的爆音；又请 Gemini 粗听了几轮作参考，但它的说法前后不太一致，<b>请以你的耳朵为准</b>。</p>
+
+  <section>
+    <h2>1. 打开设置/暂停面板</h2>
+    <p class="when">什么时候响：点「设置」或「暂停」，宣纸面板展开的时候。</p>
+    <div class="row"><button class="play now" data-src="open_now.mp3">以前的</button><p>以前游戏里的（代码合成）：纸声 + 一声很轻的古筝拨弦（0.29 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="open_a.mp3">候选 A</button><p><span class="tag">推荐</span><span class="tag game">游戏里</span>翻一页书的「唰」，稍微放慢一点，更柔（0.28 秒）。Gemini 听了四次都说好。</p></div>
+    <div class="row"><button class="play" data-src="open_b.mp3">候选 B</button><p>另一种翻页，短促、脆一点（0.33 秒）。</p></div>
+    <div class="row"><button class="play" data-src="open_c.mp3">候选 C</button><p>和 A 同一张纸，更暗更软（0.28 秒）。Gemini 说偏厚、偏闷。</p></div>
+  </section>
+
+  <section>
+    <h2>2. 关上面板</h2>
+    <p class="when">什么时候响：点「好了」「继续营业」，面板收起的时候；一颗星都没拿到的结算单出来时也是这一声。比打开更短更轻。</p>
+    <div class="row"><button class="play now" data-src="close_now.mp3">以前的</button><p>以前游戏里的（代码合成）：纸声 + 古筝拨弦 + 一声轻「嗒」（0.23 秒）。</p></div>
+    <div class="row"><button class="play" data-src="close_a.mp3">候选 A</button><p>一张纸轻轻落下（0.22 秒）。</p></div>
+    <div class="row"><button class="play" data-src="close_b.mp3">候选 B</button><p>纸轻轻滑一下停住，带一点木桌的「笃」（0.30 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="close_c.mp3">候选 C</button><p><span class="tag">推荐</span><span class="tag game">游戏里</span>和打开的 A 是同一张纸，收得更快、更轻（0.18 秒），两个配成一对。</p></div>
+    <div class="row combo"><button class="play" data-seq="open_a.mp3,close_c.mp3" data-gap="1000">连着听</button><p>打开 A → 关上 C（推荐的一对）。</p></div>
+  </section>
+
+  <section>
+    <h2>3. 点按钮</h2>
+    <p class="when">什么时候响：点任何木牌、纸签样子的按钮。每个按钮都会响，一局要听很多次，所以要很轻很短。</p>
+    <div class="row"><button class="play now" data-src="button_now.mp3">以前的</button><p>以前游戏里的（代码合成）：用代码合成的小木鱼（0.13 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="button_a.mp3">候选 A</button><p><span class="tag">推荐</span><span class="tag game">游戏里</span>像小木块、木棋子轻轻落在木桌上（0.12 秒）。Gemini 几次都说它像真的木头，只是有一点干脆。</p></div>
+    <div class="row"><button class="play" data-src="button_b.mp3">候选 B</button><p>指节轻敲木头（0.11 秒）。Gemini 一次说很自然，一次说有点像塑料按键。</p></div>
+    <div class="row"><button class="play" data-src="button_c.mp3">候选 C</button><p>轻敲木块，更圆润、有一点音高（0.13 秒）。Gemini 带着说明听时最喜欢它，盲听时却两次说有点像电子音。</p></div>
+    <div class="row combo"><button class="play" data-seq="button_a.mp3,button_a.mp3,button_a.mp3,button_a.mp3,button_a.mp3" data-gap="280">连点 5 下</button><p>候选 A 连着响 5 下，听听会不会烦。</p></div>
+  </section>
+
+  <section>
+    <h2>4. 拿起一杯茶</h2>
+    <p class="when">什么时候响：点茶盘或出餐台（红托盘）上的茶，拿起来或放下的时候。想要轻轻的瓷杯「叮」。</p>
+    <div class="row"><button class="play now" data-src="tap_now.mp3">以前的</button><p>以前游戏里的（代码合成）：用代码合成的小木块（0.09 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="tap_a.mp3">候选 A</button><p><span class="tag">推荐</span><span class="tag game">游戏里</span>轻碰杯子「叮」，清透（0.18 秒）。</p></div>
+    <div class="row"><button class="play" data-src="tap_b.mp3">候选 B</button><p>瓷杯「叮」，薄一点、高一点（0.18 秒）。Gemini 说偏尖。</p></div>
+    <div class="row"><button class="play" data-src="tap_c.mp3">候选 C</button><p>厚一点的瓷杯「叮」，更低、更圆（0.18 秒）。</p></div>
+    <p class="note">提醒：这几个都是有音高的「叮」。Gemini 带着说明听时说像瓷杯，盲听时说有点像电子提示音。手机上听一下最准。</p>
+  </section>
+
+  <section>
+    <h2>5. 放茶叶</h2>
+    <p class="when">什么时候响：点茶罐，一小撮干茶叶落进杯子的时候。</p>
+    <div class="row"><button class="play now" data-src="canister_now.mp3">以前的</button><p>以前游戏里的（代码合成）：用代码合成的沙沙 + 两粒很轻的「叮」（0.35 秒）。</p></div>
+    <div class="row"><button class="play" data-src="canister_a.mp3">候选 A</button><p>细细的沙沙，颗粒感重一点（0.30 秒）。</p></div>
+    <div class="row"><button class="play" data-src="canister_b.mp3">候选 B</button><p>瓷罐盖很轻地碰一下，再接顺滑的「沙——」（0.30 秒）。Gemini 一次说最像撒茶叶，一次说有点糙。</p></div>
+    <div class="row"><button class="play rec" data-src="canister_c.mp3">候选 C</button><p><span class="tag">推荐</span><span class="tag game">游戏里</span>细碎的干纸、干叶子沙沙声（0.28 秒）。Gemini 盲听两次都说自然、不刺耳，有一次自己说像「一小撮干茶叶撒落」。</p></div>
+    <p class="note">这一项最没把握：几个候选都偏「纸」的感觉。如果都不满意，也可以换回以前的。</p>
+  </section>
+
+  <section>
+    <h2>6. 放到托盘上 <span class="tag new">新</span></h2>
+    <p class="when">什么时候响：点泡好的茶，茶杯从茶盘放到朱红漆托盘上的时候。游戏里以前没有这个声音（v0.2.1 新加的）。</p>
+    <div class="row"><button class="play" data-src="place_a.mp3">候选 A</button><p>瓷杯 + 木托盘的轻「嗒」（0.22 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="place_b.mp3">候选 B</button><p><span class="tag">推荐</span>瓷杯放在薄薄的漆木托盘上，轻、脆一点（0.24 秒）。</p></div>
+    <div class="row"><button class="play" data-src="place_c.mp3">候选 C</button><p><span class="tag game">游戏里</span>瓷器放在硬面上，更实、更像真的录音（0.24 秒）。Gemini 带着说明听时说太冲，盲听时说最自然，所以这版已经调轻了。</p></div>
+  </section>
+
+  <section>
+    <h2>7. 端给客人</h2>
+    <p class="when">什么时候响：茶放到客人的木桌上的时候。比「放到托盘上」稍微实一点。</p>
+    <div class="row"><button class="play now" data-src="serve_now.mp3">以前的</button><p>以前游戏里的（代码合成）：「嗖」的一声（0.29 秒）。</p></div>
+    <div class="row"><button class="play rec" data-src="serve_a.mp3">候选 A</button><p><span class="tag">推荐</span>厚一点的瓷杯放在木桌上「嗒」（0.30 秒）。</p></div>
+    <div class="row"><button class="play" data-src="serve_b.mp3">候选 B</button><p>和 A 一样，更低、更稳、木桌更厚（0.32 秒）。</p></div>
+    <div class="row"><button class="play" data-src="serve_c.mp3">候选 C</button><p><span class="tag game">游戏里</span>瓷器放在实木桌上，更闷更重（0.30 秒）。和托盘的 C 是一类（都是真的录音），比托盘的 C 稍微响一点。</p></div>
+    <div class="row combo"><button class="play" data-seq="place_b.mp3,tap_a.mp3,serve_a.mp3" data-gap="900">连着听</button><p>放到托盘（6B）→ 拿起（4A）→ 端给客人（7A）：一杯茶走完一遍（帮手推荐的一套）。</p></div>
+    <div class="row combo"><button class="play" data-seq="place_c.mp3,tap_a.mp3,serve_c.mp3" data-gap="900">连着听</button><p>放到托盘（6C）→ 拿起（4A）→ 端给客人（7C）：游戏里现在用的一套。小克选 C 是因为它们是真的录音，没有电子味；如果觉得太重，就换成上面那一套。</p></div>
+  </section>
+
+  <p class="note">素材：Kenney 的 Impact Sounds、RPG Audio、Casino Audio 三个音效包（这次用到的就是这三个）。全部是 CC0。</p>
+</main>
+<script>
+  // 点一下就播放；同一时间只放一个，再点别的会先停掉上一个。
+  // 用 Web Audio（和游戏一样），「连着听」可以按准确的间隔排好；
+  // AudioContext 指定 48000Hz（Fumi 电脑的声卡是 384kHz，不指定可能没声音），不支持就用默认值。
+  // Web Audio 用不了时（例如直接双击打开本地文件），退回最简单的 <audio> 播放。
+  var ctx = null, cache = {}, sources = [], litBtn = null, litTimer = 0, fallbackAudio = null;
+  function getCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) {
+      try { ctx = new AC({ sampleRate: 48000 }); } catch (e) { ctx = new AC(); }
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function load(c, src) {
+    if (!cache[src]) {
+      cache[src] = fetch(src)
+        .then(function (r) { if (!r.ok) throw new Error(src); return r.arrayBuffer(); })
+        .then(function (buf) { return new Promise(function (ok, bad) { c.decodeAudioData(buf, ok, bad); }); });
+      cache[src].catch(function () { delete cache[src]; });
+    }
+    return cache[src];
+  }
+  function light(btn, ms) {
+    if (litBtn) litBtn.classList.remove('playing');
+    clearTimeout(litTimer);
+    litBtn = btn;
+    btn.classList.add('playing');
+    litTimer = setTimeout(function () { btn.classList.remove('playing'); }, ms);
+  }
+  function stopAll() {
+    sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+    sources = [];
+    if (fallbackAudio) { fallbackAudio.pause(); fallbackAudio = null; }
+  }
+  function playFallback(btn, srcs) {
+    // 退路：只放第一个（<audio> 在手机上不能可靠地按时间连着放）
+    stopAll();
+    fallbackAudio = new Audio(srcs[0]);
+    fallbackAudio.play().catch(function () {});
+    light(btn, 600);
+  }
+  document.querySelectorAll('button.play').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var srcs = (b.getAttribute('data-seq') || b.getAttribute('data-src')).split(',');
+      var gap = +(b.getAttribute('data-gap') || 900) / 1000;
+      var c = getCtx();   // 要在点击的这一刻创建/唤醒，iPhone 才肯出声
+      if (!c) { playFallback(b, srcs); return; }
+      Promise.all(srcs.map(function (s) { return load(c, s); })).then(function (bufs) {
+        stopAll();
+        var t0 = c.currentTime + 0.02, end = 0;
+        bufs.forEach(function (buf, i) {
+          var s = c.createBufferSource();
+          s.buffer = buf;
+          s.connect(c.destination);
+          s.start(t0 + i * gap);
+          sources.push(s);
+          end = Math.max(end, i * gap + buf.duration);
+        });
+        light(b, end * 1000 + 150);
+      }).catch(function () { playFallback(b, srcs); });
+    });
+  });
+</script>
+</body>
+</html>

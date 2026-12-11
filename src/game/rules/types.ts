@@ -57,6 +57,11 @@ export interface DayPlan {
   brewSpots: number;
   serveSlots: number;
   brewMs: number;
+  /**
+   * 泡好的茶自己走到出餐台（以后的升级「小伙计」）。不写或 false：泡好的茶留在茶盘上，
+   * 玩家点一下（moveToCounter）才放到出餐台。2026-12-11 Fumi 试玩后定的：前期要玩家自己动手。
+   */
+  autoToCounter?: boolean;
   customers: PlannedCustomer[];
 }
 
@@ -71,7 +76,7 @@ export interface BrewSlot {
   tea: TeaId | null;
   /** brewing：已经泡了多久（毫秒） */
   elapsedMs: number;
-  /** ready：什么时刻泡好的（当天时间，毫秒），用来决定谁先走到出餐台 */
+  /** ready：什么时刻泡好的（当天时间，毫秒）；自己走到出餐台时用来决定谁先走 */
   readyAtMs: number;
 }
 
