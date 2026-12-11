@@ -22,7 +22,7 @@
 | FFmpeg（essentials 版） | 9.0.2 | 2026-12-04 | 处理声音：统一响度、转成 MP3；以后剪辑 Suno 的歌、做循环点 | winget（`Gyan.FFmpeg.Essentials`），FFmpeg 官网推荐的 Windows 版 | 下载约 100MB，解开后约 315MB（装之前说的「约 100MB」只算了下载，偏小了） | `winget uninstall --id Gyan.FFmpeg.Essentials` |
 | FluidSynth | 2.6.3 | 2026-12-04 | 把小克写的乐谱（MIDI）用音色库演奏成声音 | GitHub 上 FluidSynth 官方的发布页（免安装版，解压即用） | 约 6MB（另有 2.7MB 的下载包） | 删掉 `F:\teahouse-tools\fluidsynth` 和 `dl` 文件夹 |
 | FluidR3Mono 音色库（`FluidR3Mono_GM.sf3`） | — | 2026-12-04 | FluidSynth 演奏时用的乐器声音 | MuseScore 官方 GitHub 仓库（`share/sound/`），MIT 许可 | 约 23MB | 删掉 `F:\teahouse-tools\soundfonts` 文件夹 |
-| REAPER（便携版） | 7.86 | 2026-12-04 | 编曲软件；试用 60 天（从 2026-12-04 算，到 2027-02-02 前决定买不买 60 美元的优惠授权） | winget（`Cockos.REAPER`），REAPER 官方；装好后复制成便携版；原来装在 C 盘的那份（`C:\Program Files\REAPER (x64)`）还没卸掉，在 Windows「设置 → 应用」里卸载「REAPER」即可，不影响 F 盘的便携版 | 约 160MB | 删掉 `F:\teahouse-tools\REAPER` 和桌面上的「REAPER 午后茶馆」快捷方式 |
+| REAPER（便携版） | 7.86 | 2026-12-04 | 编曲软件；试用 60 天（从 2026-12-04 算，到 2027-02-02 前决定买不买 60 美元的优惠授权） | winget（`Cockos.REAPER`），REAPER 官方；装好后复制成便携版；原来装在 C 盘的那份（`C:\Program Files\REAPER (x64)`）2026-12-11 小克查看时已经不在了（文件夹和「设置 → 应用」里都没有了），不用再卸 | 约 160MB | 删掉 `F:\teahouse-tools\REAPER` 和桌面上的「REAPER 午后茶馆」快捷方式 |
 | REAPER 桥接工具 `xdarkzx-reaper-mcp` | 0.8.3 | 2026-12-04 | 让小克通过 MCP 操作 REAPER（Apache-2.0 许可） | PyPI 官方包，装在单独的 Python 环境里；REAPER 里的桥接脚本取自 GitHub 同版本 | 约 90MB | 删掉 `F:\teahouse-tools\reaper-mcp`，再删项目里的 `.mcp.json` |
 | sfizz 播放器插件 | 1.2.3 | 2026-12-04 | 在 REAPER 里播放 SFZ 音色（BSD-2 许可） | GitHub `sfztools/sfizz-ui` 官方发布页的安装程序 | 约 20MB | Windows「设置 → 应用」里卸载「sfizz」 |
 | sfizz 命令行渲染器 | 1.2.3 | 2026-12-04 | 不开 REAPER，直接试听音色映射 | GitHub `sfztools/sfizz` 官方发布页 | 约 4MB | 删掉 `F:\teahouse-tools\sfizz-cli` |
@@ -33,6 +33,13 @@
 **2026-12-08 补记：音乐定用 Suno 了，REAPER 这一套（REAPER、桥接工具、sfizz、DSK、民乐音色）以后用不上，REAPER 不用买。** 现在留着不碍事；Fumi 想腾地方的话，按上表最后一栏卸载就行（FFmpeg 还要用，别删）。
 
 编曲用的工具和音色都放在 `F:\teahouse-tools\` 里。2026-12-04 从 `%LOCALAPPDATA%` 搬过来，因为 Claude 应用会把写进 AppData 的文件转存到它自己的专用文件夹，REAPER 和 Fumi 都看不到。除了 sfizz 插件，都没有写进系统设置；整个 `F:\teahouse-tools` 删掉就全没了。
+
+**跑测试的临时文件也放 F 盘（2026-12-11 起，Fumi 同意的）**：`F:\teahouse-tools\scratch\`。以前放在 C 盘（系统的临时文件夹和 Claude 的草稿文件夹），2026-12-08 帮手同时跑了太多试验，把 C 盘写满了几分钟。现在：
+
+- 跑音乐检查、自测、改坏试验这类会写很多临时声音文件的程序之前，先把 `TEMP`、`TMP` 指到 `F:\teahouse-tools\scratch\tmp`（只在那一次的命令里设，不改电脑的系统设置）；
+- 帮手的草稿放在 `F:\teahouse-tools\scratch\<任务卡编号>\`；
+- 里面的东西随时可以删，整个 `scratch` 删掉也不影响游戏（文件夹里有一份 `说明.txt`）。
+- `w10-review-tools\` 是卡 W10 三轮复查用过的试验脚本和结果（不含声音文件），检查工具的待办（AGENT_LOG 卡 W10）做的时候还要用。
 
 ## 只装在项目文件夹里的开发包
 
