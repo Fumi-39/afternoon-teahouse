@@ -9,7 +9,7 @@ import { pwa } from '../systems/pwa/register';
 import { queueImages } from '../game/images';
 import { services } from '../game/services';
 import { COLOR, button, text } from '../ui/widgets';
-import { openSettings } from './settingsPanel';
+import { openSettings, type SettingsPanel } from './settingsPanel';
 import { APP_VERSION } from '../version';
 
 /** 有新版本等着换上（页面开着的时候也可能来） */
@@ -24,7 +24,14 @@ pwa.onUpdateAvailable(() => {
 // 在标题画面就马上刷新；营业到一半先不刷，回到标题画面时再刷
 let titleShowing = false;
 let controllerChanged = false;
+// 第一次打开时，离线缓存第一次接管页面也会发 controllerchange（从「没有管家」变成「有」），
+// 那不是换版本，不能刷新（不然第一次打开会莫名其妙重来一遍加载画面）
+let lastController: ServiceWorker | null =
+  typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker.controller : null;
 pwa.onControllerChange(() => {
+  const prev = lastController;
+  lastController = navigator.serviceWorker?.controller ?? null;
+  if (!prev) return;
   controllerChanged = true;
   if (titleShowing) window.location.reload();
 });
@@ -32,6 +39,9 @@ pwa.onControllerChange(() => {
 export class TitleScene extends Phaser.Scene {
   private offlineNote?: Phaser.GameObjects.Text;
   private updateBtn?: Phaser.GameObjects.Container;
+  private settings?: SettingsPanel;
+  /** 「能不能没网玩」过一会儿再查一次的定时器（重排画面时要先停掉旧的） */
+  private offlineTimer?: Phaser.Time.TimerEvent;
   private leaving = false;
 
   constructor() {
@@ -55,6 +65,8 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     this.leaving = false;
+    this.settings = undefined;
+    this.offlineTimer = undefined;
     titleShowing = true;
     this.build();
     this.scale.on('resize', this.rebuild, this);
@@ -71,9 +83,21 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private rebuild(): void {
+    // 设置开着的时候转了屏：先把它好好关掉（不然音乐会一直压低），重排以后再打开
+    const reopen = this.settings?.isOpen() ?? false;
+    if (reopen) services.audio.setDucked(false);
+    this.settings = undefined;
+    this.offlineTimer?.remove();
+    this.offlineTimer = undefined;
     this.tweens.killAll();
     for (const obj of [...this.children.list]) obj.destroy();
     this.build();
+    if (reopen) this.openSettingsPanel();
+  }
+
+  private openSettingsPanel(): void {
+    if (this.settings?.isOpen()) return;
+    this.settings = openSettings(this, { inDay: false });
   }
 
   private build(): void {
@@ -104,7 +128,7 @@ export class TitleScene extends Phaser.Scene {
     const sh = unitsForPt(48, canvas);
     button(this, w - safe.right - sh * 1.1, by, {
       kind: 'paper', label: '设置', w: sh * 2.1, h: sh, pt: 18,
-      onTap: () => openSettings(this, { inDay: false }),
+      onTap: () => this.openSettingsPanel(),
     });
 
     // 左下：钱包、版本号、离线准备好了没有
@@ -135,17 +159,21 @@ export class TitleScene extends Phaser.Scene {
     if (status === 'ready') this.offlineNote.setText('✓ 已经可以没网玩了');
     else if (status === 'partial') this.offlineNote.setText('音乐还在下载，没网也能玩');
     else this.offlineNote.setText('');
-    if (status !== 'ready') this.time.delayedCall(5000, () => void this.refreshOffline());
+    if (status !== 'ready') {
+      this.offlineTimer?.remove();
+      this.offlineTimer = this.time.delayedCall(5000, () => void this.refreshOffline());
+    }
   }
 
   private showUpdate(): void {
     if (this.updateBtn?.active || this.leaving) return;
     const canvas = this.game.canvas;
     const safe = safeAreaInGame(canvas);
-    const bh = unitsForPt(52, canvas);
-    const bw = bh * 6.2;
-    this.updateBtn = button(this, safe.left + bw / 2, safe.top + bh / 2, {
-      kind: 'paper', label: '有新版本，点一下更新', w: bw, h: bh, pt: 18,
+    // 放在左边窗户那一块（不挡屋顶上的标题字，也不挡下面一排按钮），两行字，按钮紧凑一点
+    const bh = unitsForPt(52, canvas) * 1.5;
+    const bw = bh * 2.3;
+    this.updateBtn = button(this, safe.left + bw / 2, this.scale.height * 0.47, {
+      kind: 'paper', label: '有新版本\n点一下更新', w: bw, h: bh, pt: 18,
       onTap: () => pwa.applyUpdate(),
     });
     this.tweens.add({ targets: this.updateBtn, angle: { from: -1.5, to: 1.5 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

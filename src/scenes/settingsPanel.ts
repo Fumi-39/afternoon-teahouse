@@ -17,6 +17,8 @@ export interface SettingsOpts {
 
 export interface SettingsPanel {
   close(): void;
+  /** 还开着（没点过关掉） */
+  isOpen(): boolean;
 }
 
 const STEPS = 5;
@@ -33,15 +35,14 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
 
   const shade = blocker(scene, 0.4).setDepth(900);
   const rh = unitsForPt(52, canvas); // 一行按钮的高度
-  const pw = Math.min(W - safe.left - safe.right - 24, o.inDay ? 1280 : 820);
-  const ph = Math.min(H - safe.top - safe.bottom - 8, o.inDay ? 700 : 720);
+  const pw = Math.min(W - safe.left - safe.right - 24, o.inDay ? 1280 : 1180);
+  const availH = H - safe.top - safe.bottom - 8;
   const panel = scene.add.container(v.x + W / 2, v.y + (safe.top + H - safe.bottom) / 2).setDepth(901);
-  panel.add(paper(scene, pw, ph));
-  panel.setSize(pw, ph);
-  panel.setInteractive(); // 点在纸上不算点到底下
+  // 内容先按「纸的上沿 = 0」排好，排完量出有多高，再定纸的大小（字大的手机上不挤、不叠）
+  const body = scene.add.container(0, 0);
 
-  const title = text(scene, 0, -ph / 2 + 34, o.inDay ? '休息一下' : '设置', 22, { bold: true }).setOrigin(0.5, 0);
-  panel.add(title);
+  const title = text(scene, 0, 34, o.inDay ? '休息一下' : '设置', 22, { bold: true }).setOrigin(0.5, 0);
+  body.add(title);
 
   let closed = false;
   const close = () => {
@@ -50,7 +51,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     audio.playSfx('close');
     audio.setDucked(false);
     scene.tweens.add({
-      targets: panel, scale: 0.9, alpha: 0, duration: 160, ease: 'Quad.in',
+      targets: panel, scale: panel.scale * 0.9, alpha: 0, duration: 160, ease: 'Quad.in',
       onComplete: () => {
         panel.destroy();
         shade.destroy();
@@ -58,9 +59,9 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     });
   };
 
-  // ---------- 右边（不在营业中时是中间）：设置的几行 ----------
-  const colX = o.inDay ? pw * 0.17 : 0;
-  const colW = o.inDay ? pw * 0.56 : pw - 120;
+  // ---------- 右边：设置的几行 ----------
+  const colX = pw * 0.17;
+  const colW = pw * 0.56;
   let y = title.y + title.height + 24;
 
   // 轻松模式
@@ -84,7 +85,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   };
   paintRelaxed();
   relaxedRow.add([relaxedLabel, toggle, relaxedNote]);
-  panel.add(relaxedRow);
+  body.add(relaxedRow);
   y += rh + relaxedNote.height + 34;
 
   // 音乐、音效的音量：－ ●●●○○ ＋（实心、空心圆，不只靠颜色）
@@ -124,7 +125,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     };
     paint();
     row.add([dots, minus, plus]);
-    panel.add(row);
+    body.add(row);
     y += rh + 22;
   };
   volumeRow(
@@ -146,23 +147,28 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     () => audio.playSfx('coin'),
   );
 
+  // 静音提醒：一行放不下就分两行（不缩小字，保证不小于 16pt）
   const note = text(scene, colX, y + 4, '没有声音？看看手机侧面的静音开关是不是开着。', 16, { color: COLOR.dim }).setOrigin(0.5, 0);
-  if (note.width > colW) note.setScale(colW / note.width);
-  panel.add(note);
+  if (note.width > colW) note.setText('没有声音？\n看看手机侧面的静音开关是不是开着。');
+  body.add(note);
+  const rightBottom = note.y + note.height;
 
-  // ---------- 左边：继续营业 / 重新开始 / 回到门口（营业中才有）；不在营业中：底部一个「好了」 ----------
+  // ---------- 左边：营业中是「继续营业 / 重新开始 / 回到门口」；不在营业中是一个「好了」 ----------
+  const lx = -pw / 2 + pw * 0.2;
+  const bw = Math.min(pw * 0.3, rh * 4.2);
+  const top = title.y + title.height + 30;
+  let leftBottom: number;
+  const done = button(scene, lx, top + rh * 0.65, {
+    kind: 'wood', label: o.inDay ? '继续营业' : '好了', w: bw * 1.1, h: rh * 1.25, pt: 20,
+    onTap: () => {
+      close();
+      o.onClose?.();
+    },
+  });
+  body.add(done);
+  leftBottom = done.y + rh * 0.625;
   if (o.inDay) {
-    const lx = -pw / 2 + pw * 0.2;
-    const bw = Math.min(pw * 0.3, rh * 4.2);
-    const top = title.y + title.height + 30;
-    const resume = button(scene, lx, top + rh * 0.65, {
-      kind: 'wood', label: '继续营业', w: bw * 1.1, h: rh * 1.25, pt: 20,
-      onTap: () => {
-        close();
-        o.onClose?.();
-      },
-    });
-    const restart = button(scene, lx, resume.y + rh * 1.7, {
+    const restart = button(scene, lx, done.y + rh * 1.7, {
       kind: 'paper', label: '重新开始这一天', w: bw, h: rh, pt: 18,
       onTap: () => {
         close();
@@ -177,19 +183,18 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
       },
     });
     const tip = text(scene, lx, home.y + rh / 2 + 14, '下次会从这一天的开头来', 16, { color: COLOR.dim }).setOrigin(0.5, 0);
-    if (tip.width > bw * 1.2) tip.setScale((bw * 1.2) / tip.width);
-    panel.add([resume, restart, home, tip]);
-  } else {
-    const ok = button(scene, 0, ph / 2 - rh / 2 - 40, {
-      kind: 'wood', label: '好了', w: rh * 3, h: rh * 1.1, pt: 20,
-      onTap: () => {
-        close();
-        o.onClose?.();
-      },
-    });
-    panel.add(ok);
+    if (tip.width > bw * 1.25) tip.setText('下次会从\n这一天的开头来');
+    body.add([restart, home, tip]);
+    leftBottom = tip.y + tip.height;
   }
 
-  popIn(scene, panel);
-  return { close };
+  // ---------- 量好了内容，再铺纸 ----------
+  const ph = Math.max(rightBottom, leftBottom) + 36;
+  body.y = -ph / 2;
+  panel.add([paper(scene, pw, ph), body]);
+  panel.setSize(pw, ph);
+  panel.setInteractive(); // 点在纸上不算点到底下
+  // 屏幕实在太矮才整体缩一点（妈妈的手机横着放得下，不会缩）
+  popIn(scene, panel, Math.min(1, availH / ph));
+  return { close, isOpen: () => !closed };
 }

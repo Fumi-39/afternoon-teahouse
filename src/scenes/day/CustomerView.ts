@@ -55,6 +55,9 @@ export class CustomerView {
   /** 玩家现在拿着的东西（气泡重画以后还要接着跳） */
   private pulseItem: ItemId | null = null;
   private shakeX = 0;
+  /** 现在气泡有多宽（话长的时候会比 BUB_W 宽） */
+  private bubW = BUB_W;
+  private readonly breath: Phaser.Tweens.Tween;
 
   constructor(scene: Phaser.Scene, L: DayLayout, c: { id: number; kind: CustomerState['kind']; seat: number }) {
     this.scene = scene;
@@ -66,7 +69,7 @@ export class CustomerView {
     this.body = scene.add.image(0, 0, `${c.kind}_walk`).setOrigin(0.5, 1);
     this.root.add(this.body);
     // 待着时轻轻地呼吸
-    scene.tweens.add({ targets: this.body, scaleY: 1.015, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.breath = scene.tweens.add({ targets: this.body, scaleY: 1.015, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // 气泡的原点就是小尾巴的尖：在头顶偏右一点
     this.bubble = scene.add.container(14, -BODY_H - 4);
     this.bubble.setVisible(false);
@@ -148,19 +151,23 @@ export class CustomerView {
     this.showOrder();
   }
 
-  /** 画出点单（上过的打勾） */
-  private showOrder(): void {
+  /**
+   * 画出点单（上过的打勾）。
+   * speechLine：等久了说的那句话，放在点单那一行的位置（茶杯照样看得到）；气泡跟着字的大小变高变宽，字不缩小。
+   */
+  private showOrder(speechLine?: string, pop = true): void {
     const order = this.order;
-    this.speech = undefined;
+    const speech = speechLine
+      ? text(this.scene, 0, 0, speechLine, this.speechPt(), { bold: true, lineSpacing: 2 }).setOrigin(0.5)
+      : undefined;
+    const rowH = Math.max(76, (speech?.height ?? 0) + 8);
+    const h = BUB_H_ORDER + rowH - 76;
+    this.buildBubble(h, Math.max(BUB_W, (speech?.width ?? 0) + 48));
     this.mode = 'order';
-    this.speechInOrder = false;
-    this.buildBubble(BUB_H_ORDER);
-    this.icons.length = 0;
-    this.checks.length = 0;
-    this.cups.length = 0;
+    this.speechInOrder = speech !== undefined;
     const cx = this.innerX();
-    const top = -BUB_H_ORDER + TAIL_UP;
-    const iconY = top + 66;
+    const top = -h + TAIL_UP;
+    const iconY = top + 28 + rowH / 2;
     const gap = 96;
     order.forEach((item, i) => {
       const x = cx + (i - (order.length - 1) / 2) * gap;
@@ -172,23 +179,28 @@ export class CustomerView {
       // 上过了的打一个勾（不只靠颜色变淡）
       const check = text(this.scene, x + 26, iconY + 18, '✓', 22, { color: COLOR.red, bold: true, stroke: COLOR.cream, strokePx: 6 }).setOrigin(0.5);
       const done = this.servedFlags[i] === true;
-      check.setVisible(done);
+      check.setVisible(done && !speech);
+      img.setVisible(!speech);
       if (done) img.setAlpha(0.35);
       this.checks.push(check);
       this.bubble.add([img, check]);
     });
-    const cupY = top + 132;
+    const cupY = top + 28 + rowH + 28;
     for (let i = 0; i < CUPS; i++) {
       const x = cx + (i - (CUPS - 1) / 2) * 46;
       const cup = this.scene.add.image(x, cupY, 'cup_full').setDisplaySize(42, 40);
       this.cups.push(cup);
       this.bubble.add(cup);
     }
+    if (speech) {
+      speech.setPosition(cx, iconY);
+      this.bubble.add(speech);
+      this.speech = speech;
+    }
     this.setCups(this.shownCups, false);
-    this.popBubble();
-    this.applyPulse();
+    if (pop) this.popBubble();
+    if (!speech) this.applyPulse();
   }
-
   setCups(n: number, animate = true): void {
     const before = this.shownCups;
     this.shownCups = n;
@@ -303,6 +315,9 @@ export class CustomerView {
 
   destroy(): void {
     this.clearPulse();
+    // 一直循环的动画要停掉（不然会一直作用在已经拿掉的图上）
+    this.breath.remove();
+    this.scene.tweens.killTweensOf(this.bubble);
     for (const cup of this.onTable) cup.destroy();
     this.root.destroy();
   }
@@ -312,49 +327,34 @@ export class CustomerView {
   /** 说一句话（随机挑，不和上一次一样） */
   say(situation: LineSituation): void {
     const line = breakLines(pickLine(this.kind, situation), 2);
-    // 小字号要按缩放补回来：气泡缩小了，字在屏幕上也不能小于 16pt
-    const pt = 17 / Math.min(1, this.L.ss);
     if (situation === 'impatient' && this.mode === 'order') {
-      // 不耐烦：只盖住点单那一行，茶杯照样看得到
-      this.speechInOrder = true;
-      this.clearPulse();
-      this.icons.forEach((i) => i.setVisible(false));
-      this.checks.forEach((c) => c.setVisible(false));
-      this.speech?.destroy();
-      this.speech = text(this.scene, this.innerX(), -BUB_H_ORDER + TAIL_UP + 64, line, pt, { bold: true, lineSpacing: 2 }).setOrigin(0.5);
-      this.fitSpeech(76);
-      this.bubble.add(this.speech);
+      // 不耐烦：只换掉点单那一行，茶杯照样看得到
+      this.showOrder(line, false);
     } else {
       this.mode = 'speech';
       this.speechInOrder = false;
-      this.buildBubble(BUB_H_SPEECH);
-      this.speech = text(this.scene, this.innerX(), this.innerY(BUB_H_SPEECH), line, pt, { bold: true, lineSpacing: 4 }).setOrigin(0.5);
-      this.fitSpeech(BUB_H_SPEECH - 56);
-      this.bubble.add(this.speech);
+      // 先量字有多大，再按它做气泡（字不缩小，屏幕上不小于 16pt）
+      const speech = text(this.scene, 0, 0, line, this.speechPt(), { bold: true, lineSpacing: 4 }).setOrigin(0.5);
+      const h = Math.max(BUB_H_SPEECH, speech.height + 64);
+      this.buildBubble(h, Math.max(BUB_W, speech.width + 48));
+      speech.setPosition(this.innerX(), this.innerY(h));
+      this.bubble.add(speech);
+      this.speech = speech;
       this.popBubble();
     }
     this.speechUntil = this.scene.time.now + SPEECH_MS;
   }
 
-  private fitSpeech(maxH: number): void {
-    if (!this.speech) return;
-    const s = Math.min(1, (BUB_W - 36) / this.speech.width, maxH / this.speech.height);
-    this.speech.setScale(s);
+  /** 说话的字号：客人整个人缩小了多少，字就放大多少，屏幕上还是 17pt */
+  private speechPt(): number {
+    return 17 / Math.min(1, this.L.ss);
   }
-
   /** 话说完了：还在等就回到点单（点单还没出来就先「想一想」）；开心、生气、要走了就收起气泡 */
   private endSpeech(): void {
-    const s = this.speech;
     this.speech = undefined;
     if (this.speechInOrder) {
-      s?.destroy();
-      this.speechInOrder = false;
-      this.icons.forEach((icon) => icon.setVisible(true));
-      this.order.forEach((_, i) => {
-        this.checks[i]?.setVisible(this.servedFlags[i] === true);
-        if (this.servedFlags[i]) this.icons[i]?.setAlpha(0.35);
-      });
-      this.applyPulse();
+      // 等久了的话说完了：回到原来大小的点单气泡
+      this.showOrder(undefined, false);
       return;
     }
     if (this.phase === 'happy' || this.phase === 'angry' || this.phase === 'leaving') this.hideBubble();
@@ -372,16 +372,17 @@ export class CustomerView {
     });
   }
 
-  private buildBubble(h: number): void {
+  private buildBubble(h: number, w = BUB_W): void {
     this.clearPulse();
     this.bubble.removeAll(true);
     this.speech = undefined;
     this.icons.length = 0;
     this.checks.length = 0;
     this.cups.length = 0;
-    const bg = slice9(this.scene, 'bubble', BUB_W, h, 80, 40, 36, 48, 1);
+    this.bubW = w;
+    const bg = slice9(this.scene, 'bubble', w, h, 80, 40, 36, 48, 1);
     // 小尾巴尖在原点：背景中心往右上挪
-    bg.setPosition(BUB_W / 2 - TAIL_X, -h / 2 + TAIL_UP);
+    bg.setPosition(w / 2 - TAIL_X, -h / 2 + TAIL_UP);
     this.bubble.add(bg);
   }
 
@@ -393,7 +394,7 @@ export class CustomerView {
 
   /** 气泡里面的中心（横向） */
   private innerX(): number {
-    return BUB_W / 2 - TAIL_X;
+    return this.bubW / 2 - TAIL_X;
   }
 
   /** 气泡里面的中心（纵向），h 是气泡的高 */

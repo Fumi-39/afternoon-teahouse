@@ -102,7 +102,8 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
   const half = (cx: number, w: number): [number, number] => [cx - w / 2, cx + w / 2];
 
   // ---------- 客人的座位 ----------
-  const hudW = 350;
+  // 左上角的纸牌：字是按 pt 定的，屏幕越矮（每 pt 占的单位越多）纸牌就要越宽，不然钱数会被挤小
+  const hudW = Math.max(350, Math.round((350 * btnH) / 96));
   const seatsLeft = safe.left + hudW + 20;
   const seatsRight = W - safe.right - 110;
   const seatW = (seatsRight - seatsLeft) / 3;

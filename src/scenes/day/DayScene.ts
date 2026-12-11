@@ -42,6 +42,8 @@ export class DayScene extends Phaser.Scene {
   private tutCustomer = -1;
   private tutServe = 0;
   private lastTip = 0;
+  /** 第一次的提示正在显示，到这个时间为止（这期间别的小提醒不插嘴，下一条第一次提示排在后面） */
+  private hintUntil = 0;
   private remainingShown = -1;
   private layoutW = 0;
   /** 画面被盖住时停下了，等露出来再弹「休息一下」 */
@@ -71,6 +73,7 @@ export class DayScene extends Phaser.Scene {
     this.tut = null;
     this.tutCustomer = -1;
     this.lastTip = 0;
+    this.hintUntil = 0;
     this.remainingShown = -1;
     this.pendingPause = false;
 
@@ -224,6 +227,15 @@ export class DayScene extends Phaser.Scene {
     if (over.length > 0 || this.stage !== 'business' || this.modal) return;
     const x = p.worldX;
     const y = p.worldY;
+    // 柜台上沿以上、点在客人的茶桌上：算点客人（柜台的判定范围往上多留了一点，不能抢走桌子）
+    if (y < COUNTER_TOP) {
+      const tableHalf = (this.textures.get('table').getSourceImage().width / 2) * this.L.ss;
+      const seat = this.L.seatX.findIndex((sx) => Math.abs(x - sx) <= tableHalf);
+      if (seat >= 0) {
+        this.tapSeat(seat);
+        return;
+      }
+    }
     const hit = this.counter.hitTest(x, y);
     if (hit) {
       this.tapCounter(hit);
@@ -494,7 +506,16 @@ export class DayScene extends Phaser.Scene {
   /** 第一次碰到时提示一次（记进存档，以后不再提示） */
   private hint(id: string, msg: string, pointAt?: { x: number; y: number }): void {
     if (this.tut || hasSeen(id)) return;
+    // 上一条第一次提示还没看完：排在它后面再说，不把它挤掉（挤掉了就再也看不到了）
+    const wait = this.hintUntil - this.time.now;
+    if (wait > 0) {
+      this.time.delayedCall(wait + 200, () => {
+        if (this.stage === 'business') this.hint(id, msg, pointAt);
+      });
+      return;
+    }
     rememberSeen(id);
+    this.hintUntil = this.time.now + 3800;
     this.toast.show(msg, 3800);
     if (pointAt) {
       this.pointer.point(pointAt.x, pointAt.y);
@@ -506,7 +527,7 @@ export class DayScene extends Phaser.Scene {
 
   /** 点的顺序不对时的小提醒（不记存档；隔一会儿才会再说） */
   private tip(msg: string): void {
-    if (this.tut || this.time.now - this.lastTip < 3000) return;
+    if (this.tut || this.time.now < this.hintUntil || this.time.now - this.lastTip < 3000) return;
     this.lastTip = this.time.now;
     this.toast.show(msg, 2600);
   }
@@ -566,6 +587,11 @@ export class DayScene extends Phaser.Scene {
   /** 上完第一杯：三段说明（小费、小木桶、暂停和轻松模式），说完开门迎客 */
   private tutTalk(): void {
     if (this.stage !== 'business') return;
+    // 正好在暂停（或别的弹窗开着）：等它关了再讲，不然讲完会在「休息一下」后面接着营业
+    if (this.modal) {
+      this.time.delayedCall(300, () => this.tutTalk());
+      return;
+    }
     this.tut = 'talk';
     this.modal = 'tut';
     noteDialog(this, TUTORIAL.tips, () => {

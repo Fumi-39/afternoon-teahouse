@@ -16,7 +16,8 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const H = v.h;
   const safe = safeAreaInGame(scene.game.canvas);
   const shade = blocker(scene, 0.25).setDepth(MODAL);
-  const pw = Math.min(W - safe.left - safe.right - 40, 1180);
+  // 对话框往右挪了 90（左边站奶奶），宽度也要让出来，窄屏上才不会出界
+  const pw = Math.min(W - safe.left - safe.right - 220, 1180);
   const ph = 230;
   const px = v.x + (safe.left + W - safe.right) / 2 + 90;
   const py = v.y + H - safe.bottom - ph / 2 - 6;
@@ -124,7 +125,10 @@ export class Toast {
   private box?: Phaser.GameObjects.Container;
   private timer?: Phaser.Time.TimerEvent;
 
-  constructor(scene: Phaser.Scene) {
+  /**
+   * band：提示条能用的左右范围（营业画面里在左上角纸牌和「还有 N 位客人」之间，不挡住它们）。
+   */
+  constructor(scene: Phaser.Scene, private readonly band?: () => { left: number; right: number }) {
     this.scene = scene;
   }
 
@@ -135,13 +139,16 @@ export class Toast {
     const safe = safeAreaInGame(scene.game.canvas);
     const v = viewRect(scene);
     const W = v.w;
+    const band = this.band?.() ?? { left: v.x + safe.left + 380, right: v.x + W - safe.right - 380 };
+    const maxW = Math.min(band.right - band.left - 110, 1000);
     const t = text(scene, 0, 0, msg, 20, { bold: true }).setOrigin(0.5);
-    const maxW = Math.min(W - safe.left - safe.right - 760, 1000);
+    // 一行放不下：先分两行（字不缩小）；还放不下才缩一点，最小 0.8（20pt × 0.8 = 16pt）
+    if (t.width > maxW) t.setText(breakLines(msg, 2));
     if (t.width > maxW) t.setScale(Math.max(0.8, maxW / t.width));
-    const w = Math.max(420, t.displayWidth + 110);
+    const w = Math.max(Math.min(420, maxW + 110), t.displayWidth + 110);
     // 矮一点，别挡住客人的气泡
     const h = Math.max(t.displayHeight + 40, 84);
-    const box = scene.add.container(v.x + (safe.left + W - safe.right) / 2 + 40, v.y + safe.top + h / 2).setDepth(80);
+    const box = scene.add.container((band.left + band.right) / 2, v.y + safe.top + h / 2).setDepth(80);
     box.add([paper(scene, w, h), t]);
     box.setAlpha(0).setY(box.y - 20);
     scene.tweens.add({ targets: box, alpha: 1, y: box.y + 20, duration: 220, ease: 'Quad.out' });

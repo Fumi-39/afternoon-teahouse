@@ -221,7 +221,10 @@ export function viewRect(scene: Phaser.Scene): { x: number; y: number; w: number
   const cam = scene.cameras.main;
   const w = cam.width / cam.zoom;
   const h = cam.height / cam.zoom;
-  return { x: cam.midPoint.x - w / 2, y: cam.midPoint.y - h / 2, w, h };
+  // 不用 cam.midPoint：它要等下一次画画面时才更新，刚转完屏就打开的弹窗会摆歪
+  const midX = cam.scrollX + cam.width / 2;
+  const midY = cam.scrollY + cam.height / 2;
+  return { x: midX - w / 2, y: midY - h / 2, w, h };
 }
 
 /** 盖在最上面、挡住下面点击的半透明底（弹窗用） */
@@ -233,7 +236,7 @@ export function blocker(scene: Phaser.Scene, alpha = 0.35): Phaser.GameObjects.R
 }
 
 /** 弹窗展开的动画 */
-export function popIn(scene: Phaser.Scene, target: Phaser.GameObjects.Container): void {
-  target.setScale(0.85).setAlpha(0);
-  scene.tweens.add({ targets: target, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
+export function popIn(scene: Phaser.Scene, target: Phaser.GameObjects.Container, to = 1): void {
+  target.setScale(0.85 * to).setAlpha(0);
+  scene.tweens.add({ targets: target, scale: to, alpha: 1, duration: 260, ease: 'Back.out' });
 }
