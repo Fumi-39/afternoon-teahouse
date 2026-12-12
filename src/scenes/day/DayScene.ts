@@ -23,6 +23,8 @@ type TutStep = 'arrive' | 'canister' | 'kettle' | 'brewing' | 'place' | 'pick' |
 
 /** 一样东西飞过去要多久 */
 const FLY_MS = 320;
+/** 茶落到客人桌上（FLY_MS - 40 响「放下」）以后，再隔一小会儿客人才高兴、付钱：两个声音分开听得清 */
+const PAID_DELAY_MS = FLY_MS + 100;
 
 export class DayScene extends Phaser.Scene {
   private plan!: DayPlan;
@@ -474,7 +476,8 @@ export class DayScene extends Phaser.Scene {
         case 'served': {
           const v = this.views.get(e.id);
           if (!v) break;
-          audio.playSfx('serve');
+          // 茶杯落到客人桌上时「嗒」一声（和放到出餐台一样，在落下的那一刻响）
+          this.time.delayedCall(FLY_MS - 40, () => audio.playSfx('serve'));
           const to = v.tableSpot();
           // 端上去、倒掉的一定是拿在手上的那一样：从拿起来的高度起飞
           this.counter.fly(teaTexture(e.item, true), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from), 0.62 * L.ss, () => v.served(e.item), 110);
@@ -486,8 +489,8 @@ export class DayScene extends Phaser.Scene {
           this.hint('hint-notWanted', HINTS.notWanted);
           break;
         case 'paid':
-          // 等茶落到桌上再高兴
-          this.time.delayedCall(FLY_MS, () => this.onPaid(e));
+          // 等茶落到桌上、「嗒」响过再高兴
+          this.time.delayedCall(PAID_DELAY_MS, () => this.onPaid(e));
           break;
         case 'comboBreak':
           break;
@@ -536,7 +539,8 @@ export class DayScene extends Phaser.Scene {
     const v = this.views.get(e.id);
     const audio = services.audio;
     audio.playSfx('happy');
-    v?.happy();
+    // 调试 ×4 加速时，开心只剩 HAPPY_MS÷4，客人可能已经起身往外走、说了再见：那就不再换成开心台词，钱照样飞
+    if (this.sim.state.customers.find((c) => c.id === e.id)?.phase === 'happy') v?.happy();
     const from = v ? v.headPos() : { x: this.layoutW / 2, y: 300 };
     const amount = e.price + e.tip + e.comboBonus;
     // 钱数从客人头上飘起来（在左上角纸牌上面：第一张桌子离纸牌近，往上飘时不钻到纸牌下面）

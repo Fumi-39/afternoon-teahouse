@@ -6,8 +6,8 @@ import title from '../assets/later/music/title.mp3';
 import rest from '../assets/later/music/rest.mp3';
 import type { SfxId, SoundManifest } from '../systems/audio/types';
 
-// 音效文件：src/assets/sfx/<id>.mp3。大部分是 tools/make_sfx.py 用代码合成的；
-// 打开/关上面板、按钮、拿茶、放茶叶、放到出餐台、端给客人这 7 个用 Kenney 的 CC0 素材（tools/sfx_kenney.py，见 CREDITS.md）
+// 音效文件：src/assets/sfx/<id>.mp3，全部是 tools/make_sfx.py 用代码合成的
+// （v0.2.1 时有 7 个用过 Kenney 的 CC0 素材，v0.2.2 起又全部换回代码合成；Kenney 的只留在音效试听页上）
 const sfxFiles = import.meta.glob('../assets/sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const SFX_IDS: SfxId[] = [

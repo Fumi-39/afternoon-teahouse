@@ -1,5 +1,7 @@
 """
-用 Kenney 的 CC0 音效素材做几个音效的「试听候选」；--install 把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）。
+用 Kenney 的 CC0 音效素材做几个音效的「试听候选」，只放在音效试听页上比较。
+（v0.2.1 时游戏里用过其中 7 个；2026-12-12 Fumi 说代码做的更好，v0.2.2 起游戏里的音效全部回到 make_sfx.py 合成，
+ 这个脚本不再往游戏里放东西，以前的 --install 开关也拿掉了。）
 
 素材：kenney.nl 官方页面下载的 5 个音效包（许可都是 CC0，公有领域，不用署名）：
   impact-sounds（Impact Sounds 1.0）、interface-sounds（Interface Sounds 1.0）、rpg-audio（RPG Audio）、
@@ -9,11 +11,10 @@
 用法：
   python tools/sfx_kenney.py --src F:/teahouse-tools/scratch/sfx-dl
   python tools/sfx_kenney.py --src F:/teahouse-tools/scratch/sfx-dl --only open_a,tap_b   # 只重做这几个
-  python tools/sfx_kenney.py --install                                                    # 选定的放进游戏（不用 --src）
 
 写：
   public/samples/sfx/<候选>.mp3      试听候选：单声道、48000Hz、LAME VBR -q:a 4（和游戏里的音效一样）
-  public/samples/sfx/<音效>_now.mp3  以前游戏里的版本（make_sfx.py 合成的；第一次做候选时从 src/assets/sfx/ 复制，已经有了就不再覆盖）
+  public/samples/sfx/<音效>_now.mp3  v0.2.0 时游戏里的代码版（试听页上的「v0.2.0」）。这个脚本只读不写：游戏里现在是 v0.2.2 的新版本，不能再复制过来
   <草稿目录>/wav/<候选>.wav           编码前的波形（32 位浮点）
   <草稿目录>/overview.png            一览图（波形、频谱、开头结尾 5 毫秒）
   <草稿目录>/stats.json              每个候选的检查数字（从 MP3 解码回来量的）
@@ -34,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -51,7 +51,6 @@ import make_sfx as ms  # noqa: E402
 SR = ms.SR
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "samples" / "sfx"
-GAME_SFX = ROOT / "src" / "assets" / "sfx"
 DEFAULT_SCRATCH = Path("F:/teahouse-tools/scratch/sfx-kenney")
 
 LIMIT_DB = -4.0         # WAV 峰值上限（MP3 编码会多出零点几 dB）
@@ -264,21 +263,8 @@ CANDS: list[Cand] = [
         note="瓷器 + 实木桌（更闷更重）"),
 ]
 
-# 每个音效：以前游戏里的版本（place 是 v0.2.1 新加的，没有以前的版本）
+# 每个音效：v0.2.0 时游戏里的代码版（<音效>_now.mp3，一览图里拿来比较；place 是 v0.2.1 新加的，没有 v0.2.0 的版本）
 NOW = ["open", "close", "button", "tap", "canister", "serve"]
-
-# 游戏里用哪个候选（2026-12-11 小克先定，Fumi 听过再改）：--install 把它们复制成 src/assets/sfx/<音效>.mp3。
-# 放到托盘和端给客人用同一类「瓷器放在木面上」的真录音（place_c、serve_c），端给客人更实一点。
-# 这几个音效以后不再由 make_sfx.py 合成（它会跳过 FROM_KENNEY 里的）。
-PICKS = {
-    "open": "open_a",
-    "close": "close_c",
-    "button": "button_a",
-    "tap": "tap_a",
-    "canister": "canister_c",
-    "place": "place_c",
-    "serve": "serve_c",
-}
 
 
 # ---------------------------------------------------------------- 处理
@@ -384,14 +370,8 @@ def main():
     ap.add_argument("--src", default="", help="下载的 Kenney 包所在的文件夹（每个包一个子文件夹，解压在 <包>/x/）")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     ap.add_argument("--only", default="", help="只重做这几个候选，用逗号分开")
-    ap.add_argument("--install", action="store_true", help="不做候选，只把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）")
     args = ap.parse_args()
 
-    if args.install:
-        for sound, cid in PICKS.items():
-            shutil.copyfile(OUT_DIR / f"{cid}.mp3", GAME_SFX / f"{sound}.mp3")
-            print(f"游戏里的 {sound}.mp3 ← 候选 {cid}")
-        return
     if not args.src:
         sys.exit("做候选要给 --src（下载的 Kenney 包所在的文件夹）")
 
@@ -407,11 +387,10 @@ def main():
     if set(todo) - known:
         sys.exit(f"没有这些候选：{sorted(set(todo) - known)}")
 
-    # 以前游戏里的版本（make_sfx.py 合成的）：第一次跑时复制一份，试听页拿来比较。
-    # 游戏里换成 Kenney 的以后就不再覆盖（不然「以前的」也变成了新的）
+    # v0.2.0 的代码版（<音效>_now.mp3）已经在试听页文件夹里，这里只读来比较，不复制、不覆盖
     for sid in NOW:
         if not (OUT_DIR / f"{sid}_now.mp3").exists():
-            shutil.copyfile(GAME_SFX / f"{sid}.mp3", OUT_DIR / f"{sid}_now.mp3")
+            print(f"缺 {sid}_now.mp3（v0.2.0 的代码版），一览图里就不比它了")
 
     for c in CANDS:
         if todo and c.cid not in todo:
@@ -437,7 +416,7 @@ def main():
     items = []
     for sound in ["open", "close", "button", "tap", "canister", "place", "serve"]:
         if sound in NOW:
-            items.append((f"{sound}_now", sound, "以前游戏里的版本（代码合成）"))
+            items.append((f"{sound}_now", sound, "v0.2.0 时游戏里的代码版"))
         items += [(c.cid, sound, c.note) for c in CANDS if c.sound == sound]
     for cid, sound, note in items:
         p = OUT_DIR / f"{cid}.mp3"

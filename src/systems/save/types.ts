@@ -2,7 +2,7 @@
 // 存在手机浏览器的 localStorage 里。键名都用 teahouse- 开头：网站和《午后消消乐》在同一个域名下，localStorage 是共用的。
 
 /** 现在的存档格式版本。格式变了就 +1，并在 migrations 里写怎么从旧版升上来 */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** 存档用的键 */
 export const SAVE_KEY = 'teahouse-save';
@@ -21,7 +21,7 @@ export interface DayRecord {
 }
 
 export interface Settings {
-  /** 轻松模式，默认开 */
+  /** 轻松模式，默认关（2026-12-12 Fumi 定的：妈妈是这类游戏的高手；玩家可以在暂停/设置里打开） */
   relaxed: boolean;
   /** 音乐音量 0～1，默认 0.6 */
   musicVolume: number;

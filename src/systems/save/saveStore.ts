@@ -3,7 +3,11 @@ import type {
   DayOutcome, DayRecord, LoadOutcome, Migrations, SaveData, SaveStore, StorageLike,
 } from './types.ts';
 
-export const MIGRATIONS: Migrations = {};
+export const MIGRATIONS: Migrations = {
+  // 第 1 版 → 第 2 版（2026-12-12）：轻松模式从「默认开」改成「默认关」。第 1 版的存档都是按默认开建的，
+  // 升级时关一次；想开的玩家可以在暂停/设置里再打开（打开后存成第 2 版，不会再被关掉）
+  1: (old) => ({ ...old, settings: { ...(isRecord(old.settings) ? old.settings : {}), relaxed: false } }),
+};
 const MAX_SEEN = 500;
 
 export function defaultSave(): SaveData {
@@ -11,7 +15,7 @@ export function defaultSave(): SaveData {
     version: SAVE_VERSION,
     wallet: 0,
     days: {},
-    settings: { relaxed: true, musicVolume: 0.6, sfxVolume: 0.8 },
+    settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 },
     seen: [],
   };
 }

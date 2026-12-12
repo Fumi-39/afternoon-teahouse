@@ -1,14 +1,16 @@
 """
-游戏音效（这里合成 12 个）：全部用代码合成，不用任何外部素材。
-2026-12-11 起 open、close、button、tap、canister、serve 改用 Kenney 的 CC0 素材（tools/sfx_kenney.py，新加的 place 也在那里做），
-这个脚本不再合成它们（SOUNDS 里还留着配方，只是跳过，见 FROM_KENNEY）。
+游戏音效（19 个，另有 2 个只给试听页）：全部用代码合成，不用任何外部素材。
+（2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，又全部换回代码合成：
+ 打开/关上面板、拿起茶、放到出餐台、端给客人重新做了，按钮、放茶叶用回原来的。Kenney 的只留在试听页作比较。）
 
 用法：
-  python tools/make_sfx.py                  # 生成这里的 12 个音效，再全部检查一遍、画一览图
-  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 12 个）
+  python tools/make_sfx.py                  # 生成全部 21 个音效（19 个游戏用 + 2 个试听用），再全部检查一遍、画一览图
+  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 21 个）
 
 写：
   src/assets/sfx/<id>.mp3          游戏里用的音效：单声道、48000Hz、LAME VBR -q:a 4
+  public/samples/sfx/<id>_v022.mp3  SAMPLE_COPIES 里的几个再复制一份给音效试听页（v0.2.2 新做的）
+  public/samples/sfx/<id>.mp3      sample=True 的（折扇）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
   <草稿目录>/stats.json            每个音效的检查数字（从 MP3 解码回来量的）
@@ -39,8 +41,9 @@ from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
 SR = 48000
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src" / "assets" / "sfx"
-# 2026-12-11 起这几个改用 Kenney 的 CC0 素材（tools/sfx_kenney.py），这个脚本不再碰它们
-FROM_KENNEY = {"open", "close", "button", "tap", "canister", "serve"}
+SAMPLE_DIR = ROOT / "public" / "samples" / "sfx"
+# v0.2.2 新做的几个，复制给音效试听页（和以前的代码版、Kenney 的候选放在一起比）
+SAMPLE_COPIES = ["open", "close", "tap", "place", "serve"]
 DEFAULT_SCRATCH = Path(os.environ.get("TEAHOUSE_SFX_SCRATCH", "F:/teahouse-tools/scratch/sfx"))
 BASE_SEED = 20261211
 
@@ -344,25 +347,59 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（18 个，其中 6 个现在跳过，见 FROM_KENNEY）
+# ---------------------------------------------------------------- 音效配方（19 个游戏用 + 2 个只给试听页的折扇）
 
 SOUNDS: dict[str, dict] = {}
 
 
-def sfx(sid, *, rms, dur, fade, room, zh):
+def sfx(sid, *, rms, dur, fade, room, zh, sample=False, seed=None):
     """登记一个音效。rms：最响 100 毫秒的目标 RMS（dBFS）；dur：最长多少秒；
-    fade：结尾淡出多少秒；room：混响多少；zh：中文名"""
+    fade：结尾淡出多少秒；room：混响多少；zh：中文名；
+    sample=True：只给音效试听页（public/samples/sfx/<id>.mp3），不进游戏；
+    seed：用哪一组随机数（默认就是 sid；试听时听过的那一组叫别的名字时，用它固定下来）"""
     def deco(fn):
-        SOUNDS[sid] = dict(fn=fn, rms=rms, dur=dur, fade=fade, room=room, zh=zh)
+        SOUNDS[sid] = dict(fn=fn, rms=rms, dur=dur, fade=fade, room=room, zh=zh, sample=sample, seed=seed or sid)
         return fn
     return deco
 
 
-@sfx("tap", rms=-22, dur=0.085, fade=0.03, room=0.05, zh="点到东西")
+def cup_modes(rng, f0):
+    """一只小瓷杯杯口的几种振动：薄碗的泛音是基音的 1、2.83、5.43 倍（不成整数倍，听起来是瓷，不是电子音）。
+    杯子不是正圆，每种振动都分成挨得很近的两个音（差千分之三、四），两个音拍出一点点颤动，听着是活的。
+    返回 [(频率, 音量, 衰减时间的倍数), ...]"""
+    modes = []
+    for ratio, amp, k in [(1.0, 1.0, 1.0), (2.83, 0.34, 0.42), (5.43, 0.09, 0.18)]:
+        f = f0 * ratio
+        split = f * rng.uniform(0.003, 0.0045)
+        modes += [(f - split / 2, amp * 0.6, k), (f + split / 2, amp * 0.45, k * 0.85)]
+    return modes
+
+
+# 游戏里的那只小茶杯（拿起、放到托盘、端上桌都是它，所以三个声音里杯子的音一样）。基音 2349Hz = D7，在 D 宫里
+CUP = cup_modes(rng_for("cup"), 2349.3)
+
+
+def cup_ring(rng, dur, t60, bright=1.0):
+    """小瓷杯「叮」一下：杯口的振动 + 一小团跟着基音走、很快就没了的噪声（像真的录音，不是干净的正弦）"""
+    t = time_axis(dur)
+    out = np.zeros_like(t)
+    for f, amp, k in CUP:
+        if f > 11000:
+            continue
+        a = amp * (bright if f > 3000 else 1.0)
+        out += a * decay(t, t60 * k) * np.sin(2 * np.pi * f * t)
+    f0 = CUP[0][0]
+    hiss = sos_filter(rng.standard_normal(len(t)), "bandpass", (f0 * 0.85, f0 * 1.18), 2) * decay(t, 0.035)
+    return out + 0.12 * hiss / (np.abs(hiss).max() + 1e-12)
+
+
+@sfx("tap", rms=-24, dur=0.2, fade=0.08, room=0.06, zh="拿起、放下一杯茶")
 def make_tap(rng):
-    # 小木块：主音 1.24k，带几个不成倍数的木头泛音，下面一点 560Hz 的共鸣
-    wood = modal(0.1, [(1240, 1.0, 0.05), (2930, 0.4, 0.02), (4150, 0.14, 0.011), (560, 0.35, 0.06)])
-    return mix(wood, (click(rng, 0.0012, (1500, 6000)), 0.0, 0.2))
+    # 轻轻碰一下小瓷杯：一下很短的瓷器碰撞（高频的「嗒」）+ 清透的「叮」；
+    # 28 毫秒后杯底在茶盘上又轻轻碰一下（更轻、更短），听起来是把杯子拿了起来
+    tick = click(rng, 0.0005, (2500, 9000))
+    return mix(cup_ring(rng, 0.22, t60=0.16), (tick, 0.0, 0.35),
+               (cup_ring(rng, 0.15, t60=0.08, bright=0.7), 0.028, 0.2), (click(rng, 0.0004, (3000, 9000)), 0.028, 0.1))
 
 
 @sfx("button", rms=-22, dur=0.14, fade=0.05, room=0.07, zh="按按钮")
@@ -429,17 +466,30 @@ def make_ready(rng):
     return bell(hz("A6"), 0.95, t60=1.3, rng=rng)
 
 
-@sfx("serve", rms=-19.5, dur=0.3, fade=0.12, room=0.1, zh="端给客人")
+@sfx("place", rms=-22, dur=0.26, fade=0.1, room=0.07, zh="放到出餐台上")
+def make_place(rng):
+    # 瓷杯放到朱红漆的薄木托盘上（茶杯落下的那一刻响）：托盘轻轻「嗒」（薄木板，敲下去那一瞬音略高再落回来），
+    # 杯底碰到托盘的一下短促碰撞，杯子自己很轻地「叮」一下（和拿起时是同一只杯子）
+    tray = modal(0.2, [(640, 1.0, 0.05), (1520, 0.42, 0.026), (2480, 0.14, 0.012), (330, 0.32, 0.055)],
+                 glide=(1.04, 0.008))
+    foot = click(rng, 0.0007, (1800, 8000))
+    return mix(tray, (foot, 0.0, 0.3), (cup_ring(rng, 0.2, t60=0.1, bright=0.8), 0.002, 0.16))
+
+
+@sfx("serve", rms=-19.5, dur=0.3, fade=0.12, room=0.09, zh="端给客人")
 def make_serve(rng):
-    dur = 0.32
+    # 瓷杯放到客人的实木茶桌上（茶杯落到桌上的那一刻响）：比放到托盘低、厚、稳（桌板厚）；
+    # 杯子落定后在桌面上轻轻蹭一下（很短的「沙」），杯子也轻轻「叮」一下
+    dur = 0.3
     t = time_axis(dur)
-    u = t / dur
-    # 「嗖」：带通的中心先往上扫（东西从身边过去），最后稍微往下落
-    fc = np.where(u < 0.45, 650 * 4.0 ** (u / 0.45), 2600 * (1700 / 2600) ** ((u - 0.45) / 0.55))
-    n = rng.standard_normal(len(t))
-    w = norm_rms(svf(n, fc, 1.6, "bp")) + 0.35 * norm_rms(svf(n, fc * 2.1, 2.0, "bp"))
-    env = np.where(t < 0.1, 0.35 + 0.65 * (t / 0.1) ** 1.5, np.clip(1 - (t - 0.1) / 0.22, 0, 1) ** 2)
-    return sos_filter(w * env, "lowpass", 7000, 2)
+    # （桌子的主音放在 470Hz：再低手机的小喇叭就放不出来了）
+    table = modal(0.26, [(470, 1.0, 0.07), (1080, 0.55, 0.04), (1850, 0.24, 0.02), (235, 0.25, 0.06)],
+                  glide=(1.03, 0.01))
+    foot = click(rng, 0.0008, (1500, 7000))
+    scrape = norm_rms(sos_filter(rng.standard_normal(len(t)), "bandpass", (1500, 4500), 2))
+    scrape *= np.clip((t - 0.012) / 0.01, 0, 1) * decay(np.maximum(t - 0.022, 0), 0.06)
+    return mix(table, (foot, 0.0, 0.28), (cup_ring(rng, 0.22, t60=0.12, bright=0.7), 0.002, 0.18),
+               (scrape, 0.0, 0.05))
 
 
 @sfx("coin", rms=-18, dur=0.5, fade=0.18, room=0.12, zh="收钱")
@@ -509,37 +559,85 @@ def make_wrong(rng):
     return mix(dong, (click(rng, 0.002, (0, 1800)), 0.0, 0.15))
 
 
-def paper(rng, dur, fc, env, crack_rate):
-    """纸张「唰」：随时间变的带通噪声 + 纸的小噼啪"""
+def knock(rng, lo, hi, n, t60=(0.025, 0.06), tilt=0.8, burst=0.5, burst_lp=1400, dur=0.25):
+    """木头碰一下，比 modal 更像真的：很多个不规则的振动（频率在 lo～hi 之间随机，低的响得久、高的短），
+    加一小团低通噪声（碰上去那一下的「实」）。只用两三个干净的振动，听起来会像敲空木盒、电子木块"""
     t = time_axis(dur)
-    swish = norm_rms(svf(rng.standard_normal(len(t)), fc, 0.9, "bp"))
-    crack = norm_rms(crackle(dur, crack_rate, rng, (1800, 6500), spread=0.35))
-    return (swish + 0.4 * crack) * env
+    out = np.zeros_like(t)
+    for f in np.exp(rng.uniform(np.log(lo), np.log(hi), n)):
+        a = (f / lo) ** -tilt * rng.lognormal(0, 0.3)
+        k = np.interp(np.log(f), [np.log(lo), np.log(hi)], [t60[1], t60[0]])
+        out += a * decay(t, k) * np.sin(2 * np.pi * f * t + rng.uniform(0, 2 * np.pi)) * np.clip(t / 0.0004, 0, 1)
+    out /= np.abs(out).max() + 1e-12
+    b = np.zeros_like(t)
+    m = n_samples(0.006)
+    b[:m] = rng.standard_normal(m) * decay(np.arange(m) / SR, 0.004)
+    b = sos_filter(b, "lowpass", burst_lp, 2)
+    return out + burst * b / (np.abs(b).max() + 1e-12)
 
 
-@sfx("open", rms=-20, dur=0.3, fade=0.12, room=0.1, zh="弹窗打开")
+# 打开/关上面板：一张宣纸卷轴。2026-12-12 起不再放古筝拨弦：常用的界面声音带明显的音高，和营业曲的调不一定合，Fumi 听着怪。
+# 第一版的「嗒」只用三个干净的振动，Gemini 盲听说关上那一声像塑料按键；改成 knock（第二版，盲听两个都说自然、没毛病）。
+# seed：用第二轮盲听时那一组随机数（knock 的振动频率是随机抽的，换一组音色会变），Gemini 听过的就是这一组
+@sfx("open", rms=-21, dur=0.3, fade=0.1, room=0.08, zh="打开暂停/设置面板", seed="open_b")
 def make_open(rng):
-    dur = 0.32
+    # 卷轴展开：柔和的「唰——」越展越亮（带通往上扫；起音慢一点，不冲；尾巴放得松一点），夹着几粒纸的小噼啪；
+    # 展到头时木轴轻轻碰一下「嗒」
+    dur = 0.3
     t = time_axis(dur)
     u = t / dur
-    # 纸展开：越展越亮（带通往上扫）；再加一声很轻的高音拨弦 A5
-    env = (0.45 + 0.55 * np.clip(t / 0.03, 0, 1)) * (1 - u) ** 1.4
-    p = paper(rng, dur, 1400 * (4800 / 1400) ** u, env, 160)
-    s = zither([(0.0, "A5", 1.0)], 0.3, rng, t60=0.8, tone=0.28)
-    return mix(sos_filter(p, "lowpass", 9000, 2), (s, 0.025, 0.45))
+    env = np.clip(t / 0.035, 0, 1) ** 1.5 * (1 - u) ** 0.9
+    swish = norm_rms(svf(rng.standard_normal(len(t)), 800 * (3000 / 800) ** np.clip(u / 0.7, 0, 1), 0.8, "bp"))
+    crack = norm_rms(crackle(dur, lambda tt: 100 * np.exp(-tt / 0.12) + 15, rng, (2000, 6000), spread=0.3))
+    paper_sig = sos_filter((swish + 0.25 * crack) * env, "lowpass", 7500, 2)
+    roller = knock(rng, 380, 2000, 9, t60=(0.025, 0.06), burst=0.45, burst_lp=1400, dur=0.1)
+    return mix(paper_sig, (roller, 0.2, 0.3))
 
 
-@sfx("close", rms=-20.5, dur=0.25, fade=0.1, room=0.1, zh="弹窗关上")
+@sfx("close", rms=-21.5, dur=0.26, fade=0.08, room=0.08, zh="关上面板", seed="close_b")
 def make_close(rng):
+    # 卷轴收起来：「唰」往下扫、比打开短；最后木轴合上「笃」一声（比打开时低、厚、清楚：收好了）
     dur = 0.26
     t = time_axis(dur)
-    u = t / dur
-    # 和 open 反过来：带通往下扫，拨弦低一点（D5），最后纸合上轻轻「嗒」一下
-    env = (0.6 + 0.4 * np.clip(t / 0.012, 0, 1)) * (1 - u) ** 1.8
-    p = paper(rng, dur, 3800 * (1200 / 3800) ** u, env, 140)
-    s = zither([(0.0, "D5", 1.0)], 0.25, rng, t60=0.7, tone=0.3)
-    pat = click(rng, 0.012, (400, 1500), total=0.05)
-    return mix(sos_filter(p, "lowpass", 6500, 2), (s, 0.02, 0.45), (pat, 0.13, 0.3))
+    env = np.clip(t / 0.02, 0, 1) * (1 - np.clip(t / 0.18, 0, 1)) ** 1.4
+    swish = norm_rms(svf(rng.standard_normal(len(t)), 2400 * (700 / 2400) ** np.clip(t / 0.18, 0, 1), 0.8, "bp"))
+    crack = norm_rms(crackle(dur, lambda tt: 70 * np.exp(-tt / 0.08) + 8, rng, (1800, 5500), spread=0.3))
+    paper_sig = sos_filter((swish + 0.2 * crack) * env, "lowpass", 6000, 2)
+    roller = knock(rng, 330, 1800, 9, t60=(0.03, 0.08), burst=0.55, burst_lp=1200)
+    return mix(paper_sig, (roller, 0.13, 0.55), (click(rng, 0.0008, (700, 3000)), 0.13, 0.08))
+
+
+# ---- 试听页上的另一种开关面板声音：折扇（sample=True：只放进试听页，不进游戏）
+# 打开用第二轮的柔和版（扇骨用 knock、扇面「啪」更钝）；Gemini 两轮都说折扇打开偏尖，合上那一声两轮说法相反，留给 Fumi 听
+def fan_rib(rng, f, gain):
+    """一根竹扇骨轻轻碰一下"""
+    return mix(modal(0.03, [(f, 1.0, 0.012), (f * 2.17, 0.3, 0.006)]), (click(rng, 0.0004, (2500, 8000)), 0.0, 0.4)) * gain
+
+
+@sfx("open_fan", rms=-21, dur=0.3, fade=0.1, room=0.08, zh="（试听）折扇打开", sample=True, seed="open_fan_b")
+def make_open_fan(rng):
+    # 扇骨一根根打开（越来越快）+ 扇面「唰」，最后扇面绷开「啪」
+    t = time_axis(0.28)
+    tr = Track()
+    for i, at in enumerate([0.0, 0.032, 0.058, 0.079, 0.096, 0.11]):
+        tr.add(knock(rng, 900, 3200, 5, t60=(0.008, 0.016), burst=0.3, burst_lp=3500, dur=0.04), at, 0.22 + 0.06 * i)
+    sw = norm_rms(svf(rng.standard_normal(len(t)), 1200 * (3200 / 1200) ** np.clip(t / 0.14, 0, 1), 0.8, "bp"))
+    tr.add(sw * np.clip(t / 0.03, 0, 1) ** 1.5 * (1 - np.clip(t / 0.18, 0, 1)) ** 1.3 * 0.22)
+    tr.add(knock(rng, 600, 2400, 7, t60=(0.015, 0.04), burst=0.6, burst_lp=2200, dur=0.12), 0.128, 0.6)
+    return tr.buf
+
+
+@sfx("close_fan", rms=-21.5, dur=0.24, fade=0.08, room=0.08, zh="（试听）折扇合上", sample=True)
+def make_close_fan(rng):
+    # 扇骨很快地一根根合拢，最后「嗒」一声合紧
+    t = time_axis(0.24)
+    tr = Track()
+    for i, at in enumerate([0.0, 0.016, 0.034, 0.055, 0.08]):
+        tr.add(fan_rib(rng, 1650 * rng.uniform(0.95, 1.06), 0.5 - 0.05 * i), at)
+    sw = norm_rms(svf(rng.standard_normal(len(t)), 3600 * (1200 / 3600) ** np.clip(t / 0.11, 0, 1), 0.9, "bp"))
+    tr.add(sw * np.clip(t / 0.01, 0, 1) * (1 - np.clip(t / 0.11, 0, 1)) ** 1.5 * 0.22)
+    tr.add(modal(0.1, [(620, 1.0, 0.045), (1420, 0.38, 0.02), (2350, 0.12, 0.01)], glide=(1.03, 0.006)), 0.105)
+    return tr.buf
 
 
 @sfx("star", rms=-17.5, dur=0.68, fade=0.3, room=0.2, zh="亮一颗星")
@@ -842,8 +940,13 @@ def draw_overview(rows, path):
 
 # ---------------------------------------------------------------- 主程序
 
+def mp3_path_for(sid):
+    """游戏音效放 src/assets/sfx/，只给试听页的放 public/samples/sfx/"""
+    return (SAMPLE_DIR if SOUNDS[sid]["sample"] else OUT_DIR) / f"{sid}.mp3"
+
+
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的 12 个音效（另外 6 个改用 Kenney 素材）")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的 19 个游戏音效和 2 个试听用的")
     ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
@@ -854,10 +957,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ffmpeg = find_ffmpeg()
 
-    # 这几个现在用 Kenney 的 CC0 素材（tools/sfx_kenney.py --install 放进游戏），这里不再合成，免得盖掉
-    todo = [s for s in args.only.split(",") if s] or [s for s in SOUNDS if s not in FROM_KENNEY]
-    if set(todo) & FROM_KENNEY:
-        sys.exit(f"这几个现在用 Kenney 的素材，不在这里合成：{sorted(set(todo) & FROM_KENNEY)}")
+    todo = [s for s in args.only.split(",") if s] or list(SOUNDS)
     unknown = [s for s in todo if s not in SOUNDS]
     if unknown:
         sys.exit(f"没有这些音效：{unknown}")
@@ -868,10 +968,10 @@ def main():
 
     for sid in todo:
         spec = SOUNDS[sid]
-        raw = spec["fn"](rng_for(sid))
+        raw = spec["fn"](rng_for(spec["seed"]))
         x, gr = finish(raw, spec)
         wav_path = wav_dir / f"{sid}.wav"
-        mp3_path = OUT_DIR / f"{sid}.mp3"
+        mp3_path = mp3_path_for(sid)
         # 编码后峰值超过 -3 dBFS 就整体压一点再编一次
         for _ in range(4):
             wavfile.write(wav_path, SR, x.astype(np.float32))
@@ -882,14 +982,14 @@ def main():
             x = x * 10 ** ((MP3_PEAK_MAX_DB - 0.3 - dec_peak) / 20)
         limiter_db[sid] = round(gr, 2)
         print(f"做好了 {sid:12s} {len(x) / SR:.3f}s  限幅最多压了 {gr:.1f} dB")
+        if sid in SAMPLE_COPIES and SAMPLE_DIR.exists():
+            shutil.copyfile(mp3_path, SAMPLE_DIR / f"{sid}_v022.mp3")
 
-    # 这里的 12 个都从 MP3 解码回来检查一遍，画一览图
+    # 全部 21 个都从 MP3 解码回来检查一遍，画一览图
     results, rows = {}, []
     total_bytes = 0
     for sid, spec in SOUNDS.items():
-        if sid in FROM_KENNEY:
-            continue
-        mp3_path = OUT_DIR / f"{sid}.mp3"
+        mp3_path = mp3_path_for(sid)
         wav_path = wav_dir / f"{sid}.wav"
         if not mp3_path.exists():
             print(f"缺 {sid}.mp3，跳过")
@@ -904,7 +1004,8 @@ def main():
         st["limiter_db"] = limiter_db.get(sid, old.get(sid, {}).get("limiter_db"))
         st["zh"] = spec["zh"]
         results[sid] = st
-        total_bytes += st["bytes"]
+        if not spec["sample"]:
+            total_bytes += st["bytes"]
         rows.append((sid, spec["zh"], dec, st, st["bytes"]))
 
     # 连击会被升高播放：看看升到 1.5、2 倍以后高频占多少
@@ -927,7 +1028,8 @@ def main():
               f"{st['true_peak_dbfs']:6.1f} {st['rms100_dbfs']:7.1f} {st['k100_db']:6.1f} {st['phone_k100_db']:6.1f} "
               f"{st['clipped_samples']:4d} {st['head5_rel_db']:6.1f} {st['tail5_rel_db']:6.1f} {st['onset_ms']:6.2f} "
               f"{st['low300_pct']:6.1f} {st['above5k_pct']:5.1f} {st['centroid_hz']:6d} {st['limiter_db'] or 0:6.1f}")
-    print(f"\n一共 {len(results)} 个，{total_bytes / 1024:.1f} KB")
+    n_game = sum(1 for s in results if not SOUNDS[s]["sample"])
+    print(f"\n游戏里 {n_game} 个，{total_bytes / 1024:.1f} KB（另有 {len(results) - n_game} 个只给试听页）")
     if "combo" in results:
         print("combo 升高后：", {k: v for k, v in results["combo"].items() if k.startswith("rate")})
 

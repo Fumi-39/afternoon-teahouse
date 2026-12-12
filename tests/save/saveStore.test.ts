@@ -15,7 +15,7 @@ const defaults: SaveData = {
   version: SAVE_VERSION,
   wallet: 0,
   days: {},
-  settings: { relaxed: true, musicVolume: 0.6, sfxVolume: 0.8 },
+  settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 },
   seen: [],
 };
 
@@ -28,7 +28,7 @@ test('新存档的每个对象和数组都是独立的', () => {
   const second = defaultSave();
   first.wallet = 5;
   first.days['1'] = { bestStars: 0, bestTotal: 5, plays: 1 };
-  first.settings.relaxed = false;
+  first.settings.relaxed = true;
   first.seen.push('开门');
   assert.deepEqual(second, defaults);
 });
@@ -44,7 +44,7 @@ test('空存储读出默认值，保存后重新打开能读回完整内容', ()
     version: SAVE_VERSION,
     wallet: 35,
     days: { '2': { bestStars: 2, bestTotal: 35, plays: 1 } },
-    settings: { relaxed: false, musicVolume: 0, sfxVolume: 1 },
+    settings: { relaxed: true, musicVolume: 0, sfxVolume: 1 },
     seen: ['开门', '泡茶'],
   };
   assert.equal(store.save(data), true);
@@ -223,13 +223,13 @@ test('未来版本只读已知字段，缺失字段补默认值', () => {
   const storage = new MemoryStorage([[SAVE_KEY, JSON.stringify({
     version: SAVE_VERSION + 5, wallet: 34.9, unknown: true,
     days: { '7': { bestStars: 2, bestTotal: 29, plays: 1, bonus: 9 } },
-    settings: { relaxed: false, extra: '茶' },
+    settings: { relaxed: true, extra: '茶' },
   })]]);
   const store = createSaveStore(storage);
   assert.deepEqual(store.load(), {
     ...defaults, wallet: 34,
     days: { '7': { bestStars: 2, bestTotal: 29, plays: 1 } },
-    settings: { ...defaults.settings, relaxed: false },
+    settings: { ...defaults.settings, relaxed: true },
   });
   assert.equal(store.lastLoad, 'ok');
 });
@@ -249,7 +249,7 @@ test('读和写都清洗钱包、音量、模式、提示和非法日期记录',
   };
   const expected = {
     ...defaults, days: { '1': record }, seen: ['开门', '泡茶'],
-    settings: { relaxed: true, musicVolume: 1, sfxVolume: 0 },
+    settings: { relaxed: false, musicVolume: 1, sfxVolume: 0 },
   };
   const storage = new MemoryStorage([[SAVE_KEY, JSON.stringify(dirty)]]);
   const store = createSaveStore(storage);
@@ -263,7 +263,7 @@ test('写入时小数钱取整，非有限钱包和音量使用默认值', () =>
   const store = createSaveStore(storage);
   for (const [wallet, expected] of [[13.8, 13], [NaN, 0], [Infinity, 0]]) {
     assert.equal(store.save({
-      ...defaults, wallet, settings: { relaxed: true, musicVolume: NaN, sfxVolume: Infinity },
+      ...defaults, wallet, settings: { relaxed: false, musicVolume: NaN, sfxVolume: Infinity },
     }), true);
     assert.deepEqual(JSON.parse(storage.get(SAVE_KEY)!), { ...defaults, wallet: expected });
   }
@@ -323,4 +323,29 @@ test('提示重复时顺序不变，新增第 501 个提示时移除最早的一
   const updated = markSeen(original, '新提示');
   assert.deepEqual(updated.seen, [...seen.slice(1), '新提示']);
   assert.deepEqual(original.seen, seen);
+});
+
+test('第 1 版存档升到第 2 版：轻松模式关一次，别的照旧；关掉的还是关', () => {
+  const v1 = {
+    version: 1, wallet: 52,
+    days: { '1': { bestStars: 2, bestTotal: 52, plays: 3 } },
+    settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 },
+    seen: ['tut-1', 'hint-red'],
+  };
+  const storage = new MemoryStorage([[SAVE_KEY, JSON.stringify(v1)]]);
+  const store = createSaveStore(storage);
+  assert.deepEqual(store.load(), { ...v1, version: SAVE_VERSION, settings: { ...v1.settings, relaxed: false } });
+  assert.equal(store.lastLoad, 'migrated');
+  // 升级以后玩家自己打开，存成第 2 版，再读还是开着
+  const turnedOn = { ...store.load(), settings: { ...v1.settings, relaxed: true } };
+  assert.equal(store.save(turnedOn), true);
+  const again = createSaveStore(storage);
+  assert.equal(again.load().settings.relaxed, true);
+  assert.equal(again.lastLoad, 'ok');
+  // 第 1 版里本来就关着的，升级后也关着；没有 settings 的旧档也能升
+  for (const old of [{ ...v1, settings: { ...v1.settings, relaxed: false } }, { version: 1, wallet: 4 }]) {
+    const s = createSaveStore(new MemoryStorage([[SAVE_KEY, JSON.stringify(old)]]));
+    assert.equal(s.load().settings.relaxed, false);
+    assert.equal(s.lastLoad, 'migrated');
+  }
 });
