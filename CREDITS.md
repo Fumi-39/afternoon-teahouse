@@ -16,7 +16,7 @@
 | `public/icons/*`（临时图标） | 小克用代码画（`art_src/icon_placeholder.py`） | 项目自有 |
 | 引导页里的图标（手机、锁、分享、箭头） | 小克手写的 SVG，写在 `index.html` 里 | 项目自有 |
 | 风格样张 A 版（`art_src/a/`，样张页 `public/samples/`） | 小克用代码画（SVG） | 项目自有 |
-| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`、`c6*`，参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」，以及游戏里 `src/assets/day/` 的全部图：店堂、柜台、茶具、茶、客人、按钮、纸签、小手、热气、花瓣、标题字） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者。正式采用前小克会再核对一次最新条款 |
+| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`、`c6*`、`c8-*`、`d5*`，参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」，以及游戏里 `src/assets/day/` 的全部图：店堂、柜台、茶具、茶、小泥炉、蒸笼、小笼包、客人、按钮、纸签、小手、热气、花瓣、标题字） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者。正式采用前小克会再核对一次最新条款 |
 
 样张页里的图只是给 Fumi 挑风格用的，风格定下来以后会从网站上撤掉。
 
@@ -30,8 +30,8 @@
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| 游戏里的 13 个音效（`src/assets/sfx/` 里的冲水、泡好、端给客人、金币、开心、生气、连击、倒掉、点错、星星和三段提示音乐），和音效试听页上代码做的版本（`*_now`、`*_v022`、折扇） | 用代码合成（`tools/make_sfx.py`），没有用任何录音或外部素材。大部分是小克的帮手在 v0.2.0 做的；端给客人，和试听页上的 `*_v022`、折扇，是小克在 2026-12-12（v0.2.2）做的 | 项目自有 |
-| 游戏里的 6 个音效（2026-12-18 起，Fumi 在试听页上选的：打开和关上面板 `open`、`close`，按钮 `button`，拿起茶 `tap`，放茶叶 `canister`，放到出餐台 `place`），和音效试听页 `public/samples/sfx/` 里的其他 Kenney 候选（v0.2.1 时游戏里用过 7 个，v0.2.2 拿掉过一次） | 小克的帮手用 Kenney（kenney.nl）的三个音效包剪辑、变速、混合、调响度做成（`tools/sfx_kenney.py`，每个音效用了哪几个原始文件写在脚本里）：**Impact Sounds**（1.0）、**RPG Audio**、**Casino Audio**（1.1），作者 Kenney（kenney.nl）。另外下载过的 Interface Sounds、UI Audio 两个包最后没有用。下载的原包放在 `F:\teahouse-tools\scratch\sfx-dl\`（不进仓库） | **CC0**（公有领域，可以商用、可以改，不用署名；每个包里的 License.txt 都写着 Creative Commons Zero）。署名不是必须的，这里写上是为了记清楚来源 |
+| 游戏里的 14 个音效（`src/assets/sfx/` 里的冲水、蒸笼放上灶、泡好、端给客人、金币、开心、生气、连击、倒掉、点错、星星和三段提示音乐），和音效试听页上代码做的版本（`*_now`、`*_v022`、折扇、蒸笼 A 和 B） | 用代码合成（`tools/make_sfx.py`），没有用任何录音或外部素材。大部分是小克的帮手在 v0.2.0 做的；端给客人，和试听页上的 `*_v022`、折扇，是小克在 2026-12-12（v0.2.2）做的；蒸笼放上灶（`steam`，试听页上的蒸笼 A）和蒸笼 B 是小克在 2026-12-18（v0.3.0）做的 | 项目自有 |
+| 游戏里的 6 个音效（2026-12-18 起，Fumi 在试听页上选的：打开和关上面板 `open`、`close`，按钮 `button`，拿起茶 `tap`，放茶叶 `canister`，放到出餐台 `place`），和音效试听页 `public/samples/sfx/` 里的其他 Kenney 候选（v0.2.1 时游戏里用过 7 个，v0.2.2 拿掉过一次；2026-12-18 小克加了蒸笼的两个候选 `steam_k1`、`steam_k2`，用的是 RPG Audio 的 bookPlace2、clothBelt2、metalPot3 和 Impact Sounds 的 impactWood_light_002，只在试听页上） | 小克的帮手用 Kenney（kenney.nl）的三个音效包剪辑、变速、混合、调响度做成（`tools/sfx_kenney.py`，每个音效用了哪几个原始文件写在脚本里）：**Impact Sounds**（1.0）、**RPG Audio**、**Casino Audio**（1.1），作者 Kenney（kenney.nl）。另外下载过的 Interface Sounds、UI Audio 两个包最后没有用。下载的原包放在 `F:\teahouse-tools\scratch\sfx-dl\`（不进仓库） | **CC0**（公有领域，可以商用、可以改，不用署名；每个包里的 License.txt 都写着 Creative Commons Zero）。署名不是必须的，这里写上是为了记清楚来源 |
 | 游戏里的四首音乐（`src/assets/later/music/`：营业曲 A、营业曲 C、标题曲、商店和结算曲） | Fumi 用 Suno 生成，小克剪辑，见下面「Suno」一节 | 见下面「Suno」一节 |
 | 营业曲 30 秒试听（`music_src/demo_business.py`，样张页 `music_a_business.mp3`） | 小克作曲（用代码写乐谱），用下面的 FluidR3Mono 演奏 | 项目自有 |
 | 营业曲 30 秒试听 · REAPER 新音色版（`music_src/reaper/build_business_reaper.py`，样张页 `music_b_business_reaper.mp3`） | 同一首曲子，小克通过 REAPER 桥接在 REAPER 里编曲、混音，用下面的民乐和管弦录音演奏 | 项目自有 |

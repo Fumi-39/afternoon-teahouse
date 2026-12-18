@@ -24,4 +24,47 @@ export const DAY1: DayPlan = {
   ],
 };
 
-export const DAYS: Record<number, DayPlan> = { 1: DAY1 };
+// 第 2 天「蒸笼冒热气」：加小笼包（一只蒸笼）和门口排队；客人分三阵来，一般手速下中间那阵会有人在门口等（docs/rules.md 8.2）。
+// 第一位要小笼包的奶奶是教学客人（第一次玩时耐心不掉）。目标按机器人试玩定（tools/botplay.ts，docs/rules.md 8.2）。
+export const DAY2: DayPlan = {
+  day: 2,
+  targets: [165, 290, 395],
+  seats: 3,
+  seatPreference: [1, 0, 2],
+  seatDepth: [1, 0.75, 0.5],
+  brewSpots: 2,
+  serveSlots: 3,
+  brewMs: 3000,
+  steamers: [{ item: 'xiaolongbao', cookMs: 6000 }],
+  queueSpots: 1,
+  customers: [
+    // 第一阵：街坊来吃早点
+    { kind: 'grandma', atMs: 0, order: ['xiaolongbao'], tutorial: true },
+    { kind: 'worker', atMs: 4000, order: ['green'] },
+    { kind: 'grandma', atMs: 9000, order: ['red'] },
+    { kind: 'worker', atMs: 14000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 18000, order: ['chrysanthemum'] },
+    // 第二阵：上班的人一下子来了好几位
+    { kind: 'worker', atMs: 24000, order: ['xiaolongbao'] },
+    { kind: 'worker', atMs: 27000, order: ['red'] },
+    { kind: 'grandma', atMs: 30000, order: ['xiaolongbao'] },
+    { kind: 'worker', atMs: 33000, order: ['green'] },
+    { kind: 'worker', atMs: 36000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 39000, order: ['chrysanthemum'] },
+    // 第三阵
+    { kind: 'worker', atMs: 55000, order: ['red'] },
+    { kind: 'grandma', atMs: 58000, order: ['xiaolongbao'] },
+    { kind: 'worker', atMs: 61000, order: ['green'] },
+    { kind: 'worker', atMs: 64000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 70000, order: ['red'] },
+    { kind: 'worker', atMs: 76000, order: ['xiaolongbao'] },
+  ],
+};
+
+export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2 };
+
+/** 每一天的名字（开门前的目标单、结算单的「下一天」、标题画面的「选一天」上写） */
+export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气' };
+
+/** 一共有几天（地图、「下一天」用） */
+export const LAST_DAY = Math.max(...Object.keys(DAYS).map(Number));

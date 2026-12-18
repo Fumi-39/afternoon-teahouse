@@ -8,8 +8,11 @@ import { safeAreaInGame, unitsForPt } from '../ui/layout';
 import { pwa } from '../systems/pwa/register';
 import { queueImages } from '../game/images';
 import { services } from '../game/services';
+import { latestOpenDay } from '../game/progress';
+import { LAST_DAY } from '../data/days';
 import { COLOR, button, text } from '../ui/widgets';
 import { openSettings, type SettingsPanel } from './settingsPanel';
+import { openDayPicker, type DayPickerPanel } from './dayPicker';
 import { APP_VERSION } from '../version';
 
 /** 有新版本等着换上（页面开着的时候也可能来） */
@@ -40,6 +43,7 @@ export class TitleScene extends Phaser.Scene {
   private offlineNote?: Phaser.GameObjects.Text;
   private updateBtn?: Phaser.GameObjects.Container;
   private settings?: SettingsPanel;
+  private picker?: DayPickerPanel;
   /** 「能不能没网玩」过一会儿再查一次的定时器（重排画面时要先停掉旧的） */
   private offlineTimer?: Phaser.Time.TimerEvent;
   private leaving = false;
@@ -66,6 +70,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.leaving = false;
     this.settings = undefined;
+    this.picker = undefined;
     this.offlineTimer = undefined;
     titleShowing = true;
     this.build();
@@ -74,6 +79,8 @@ export class TitleScene extends Phaser.Scene {
     updateListeners.add(onUpdate);
     this.events.once('shutdown', () => {
       titleShowing = false;
+      // 设置开着就离开了（不该发生，保险起见）：音乐别一直压低
+      if (this.settings?.isOpen()) services.audio.setDucked(false);
       this.scale.off('resize', this.rebuild, this);
       updateListeners.delete(onUpdate);
     });
@@ -87,16 +94,25 @@ export class TitleScene extends Phaser.Scene {
     const reopen = this.settings?.isOpen() ?? false;
     if (reopen) services.audio.setDucked(false);
     this.settings = undefined;
+    const reopenPicker = this.picker?.isOpen() ?? false;
+    this.picker = undefined;
     this.offlineTimer?.remove();
     this.offlineTimer = undefined;
     this.tweens.killAll();
     for (const obj of [...this.children.list]) obj.destroy();
     this.build();
     if (reopen) this.openSettingsPanel();
+    else if (reopenPicker) this.openPicker();
+  }
+
+  /** 「选一天」：开着的每一天都能回去玩（地图画面做好以前先用它） */
+  private openPicker(): void {
+    if (this.picker?.isOpen() || this.settings?.isOpen() || this.leaving) return;
+    this.picker = openDayPicker(this, latestOpenDay(services.save.days, LAST_DAY), (d) => this.startDay(d));
   }
 
   private openSettingsPanel(): void {
-    if (this.settings?.isOpen()) return;
+    if (this.settings?.isOpen() || this.picker?.isOpen() || this.leaving) return;
     this.settings = openSettings(this, { inDay: false });
   }
 
@@ -122,14 +138,28 @@ export class TitleScene extends Phaser.Scene {
     const bh = unitsForPt(56, canvas);
     const bw = bh * 3.3;
     const by = h - safe.bottom - bh / 2 - 6;
-    button(this, cx, by, { kind: 'wood', label: '开张营业', w: bw, h: bh, pt: 22, onTap: () => this.startDay() });
+    // 第 2 天开了以后写「第 N 天营业」：开着的最后一天（docs/rules.md 第 7 节）
+    const day = latestOpenDay(services.save.days, LAST_DAY);
+    button(this, cx, by, { kind: 'wood', label: day === 1 ? '开张营业' : `第 ${day} 天营业`, w: bw, h: bh, pt: 22, onTap: () => this.startDay(day) });
 
     // 右下：设置（轻松模式、音量、静音提醒）
     const sh = unitsForPt(48, canvas);
-    button(this, w - safe.right - sh * 1.1, by, {
+    const setX = w - safe.right - sh * 1.1;
+    button(this, setX, by, {
       kind: 'paper', label: '设置', w: sh * 2.1, h: sh, pt: 18,
       onTap: () => this.openSettingsPanel(),
     });
+
+    // 第 2 天开了以后：「开张营业」和「设置」中间多一个「选一天」，玩过的天也能回去玩
+    if (day > 1) {
+      const left = cx + bw / 2;
+      const right = setX - sh * 1.05;
+      const pw = Math.min(sh * 2.6, right - left - 40);
+      button(this, (left + right) / 2, by, {
+        kind: 'paper', label: '选一天', w: pw, h: sh, pt: 18,
+        onTap: () => this.openPicker(),
+      });
+    }
 
     // 左下：钱包、版本号、离线准备好了没有
     const wallet = services.save.wallet;
@@ -179,10 +209,10 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: this.updateBtn, angle: { from: -1.5, to: 1.5 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
-  private startDay(): void {
+  private startDay(day: number): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Day', { day: 1 }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Day', { day }));
   }
 }

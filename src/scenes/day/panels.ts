@@ -253,6 +253,10 @@ export interface ResultsOpts {
   result: DayResult;
   onAgain: () => void;
   onHome: () => void;
+  /** 拿到星星、后面还有下一天时才有：「下一天」按钮 */
+  onNext?: () => void;
+  /** 下一天叫什么（「下一天」按钮上面写一行） */
+  nextTitle?: string;
 }
 
 export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
@@ -307,17 +311,30 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   }
   const verdict = text(scene, rx, starY + 110, '', 22, { bold: true }).setOrigin(0.5, 0);
   box.add(verdict);
-  box.add(text(scene, rx, starY + 170, '明天的故事还在准备中', 16, { color: COLOR.dim }).setOrigin(0.5, 0));
+  box.add(
+    text(scene, rx, starY + 170, o.onNext ? `下一天：${o.nextTitle ?? ''}` : good ? '明天的故事还在准备中' : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
+  );
 
-  // 下面：两个按钮
+  // 下面：按钮。能去下一天时三个（下一天是木牌，最显眼），不然两个
   const bh = unitsForPt(56, canvas);
-  const again = button(scene, -pw / 4 + 10, ph / 2 - bh / 2 - inset - 8, {
-    kind: 'wood', label: good ? '再玩一次' : '再试一次', w: bh * 3.3, h: bh, pt: 20, onTap: o.onAgain,
-  });
-  const home = button(scene, pw / 4 - 10, ph / 2 - bh / 2 - inset - 8, {
-    kind: 'paper', label: '回到门口', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
-  });
-  box.add([again, home]);
+  const by = ph / 2 - bh / 2 - inset - 8;
+  if (o.onNext) {
+    // 按钮之间隔 40，两边离纸边的红框还留一点（不压在红框上）
+    const gap = 40;
+    const bw = Math.min(bh * 3.3, (pw - 2 * inset - 2 * gap - 24) / 3);
+    const home = button(scene, -(bw + gap), by, { kind: 'paper', label: '回到门口', w: bw, h: bh, pt: 20, onTap: o.onHome });
+    const again = button(scene, 0, by, { kind: 'paper', label: good ? '再玩一次' : '再试一次', w: bw, h: bh, pt: 20, onTap: o.onAgain });
+    const next = button(scene, bw + gap, by, { kind: 'wood', label: '下一天 ▶', w: bw, h: bh, pt: 20, onTap: o.onNext });
+    box.add([home, again, next]);
+  } else {
+    const again = button(scene, -pw / 4 + 10, by, {
+      kind: 'wood', label: good ? '再玩一次' : '再试一次', w: bh * 3.3, h: bh, pt: 20, onTap: o.onAgain,
+    });
+    const home = button(scene, pw / 4 - 10, by, {
+      kind: 'paper', label: '回到门口', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
+    });
+    box.add([again, home]);
+  }
   popIn(scene, box);
 
   // 合计的数字滚上去，金币哗啦啦

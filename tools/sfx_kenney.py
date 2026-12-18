@@ -266,7 +266,27 @@ CANDS: list[Cand] = [
         Layer(IW, "impactWood_medium_002", start=0.0, end=0.2, gain_db=-5, hp=180),
     ], target_k=-20.0, max_dur=0.3, fade=0.11, room=0.06, hp=150, lp=7000,
         note="瓷器 + 实木桌（更闷更重）"),
-]
+
+    # ---------------- steam：蒸笼放上灶、开始蒸（第 2 天起，2026-12-18 新做；和 make_sfx.py 的代码版 steam、steam_b 放在一起给 Fumi 挑）
+    # 这包里没有真正的蒸汽声；用 rpg-audio/clothBelt2（皮带、布料很快地擦过去，0.75 秒，重心约 5.9kHz，
+    # 0.065 秒起声、0.12 秒最响、0.5 秒后小下去 30 dB），只留 2.5kHz 以上，听起来就是一口「嘶」的热气
+    Cand("steam_k1", "steam", [
+        # 竹笼放下：rpg-audio/bookPlace2（一本书轻轻放到桌上，0.034 秒起声），放快 1.15 倍（更轻、更薄，像竹子），
+        # 去 300Hz 以下
+        Layer(IR, "bookPlace2", start=0.024, end=0.22, rate=1.15, hp=300),
+        # 热气：clothBelt2 从起声前 10 毫秒用到底，晚 0.03 秒进来，淡入 30 毫秒（不要「擦」的那一下太冲）
+        Layer(IR, "clothBelt2", start=0.055, at=0.03, gain_db=-3, hp=2500, lp=9500, fade_in=0.03),
+    ], target_k=-19.5, max_dur=0.6, fade=0.22, room=0.08, hp=200, lp=9500, max_gr=4,
+        note="竹笼轻轻放下 + 一口「嘶」的热气"),
+    Cand("steam_k2", "steam", [
+        # 竹圈碰到锅：impact-sounds/impactWood_light_002 放快 1.2 倍（小、轻的木头），去 300Hz 以下；
+        # 垫一点点 rpg-audio/metalPot3（锅沿，0.064 秒起声）：轻 12 dB、只留 4.5kHz 以下，只是让人听出下面是口锅
+        Layer(IW, "impactWood_light_002", start=0.0, end=0.12, rate=1.2, hp=300),
+        Layer(IR, "metalPot3", start=0.06, end=0.3, gain_db=-12, lp=4500),
+        # 热气：clothBelt2 放慢到 0.85 倍（更长、更软），收掉 8kHz 以上
+        Layer(IR, "clothBelt2", start=0.065, at=0.04, rate=0.85, gain_db=-3, hp=2200, lp=8000, fade_in=0.04),
+    ], target_k=-19.5, max_dur=0.65, fade=0.25, room=0.08, hp=200, lp=9000, max_gr=4,
+        note="竹笼碰到锅沿 + 慢一点、软一点的热气"),]
 
 # 每个音效：v0.2.0 时游戏里的代码版（<音效>_now.mp3，一览图里拿来比较；place 是 v0.2.1 新加的，没有 v0.2.0 的版本）
 NOW = ["open", "close", "button", "tap", "canister", "serve"]
@@ -440,7 +460,7 @@ def main():
     # 全部候选和现在的版本：从 MP3 解码回来量一遍、画一览图
     results, rows = {}, []
     items = []
-    for sound in ["open", "close", "button", "tap", "canister", "place", "serve"]:
+    for sound in ["open", "close", "button", "tap", "canister", "place", "serve", "steam"]:
         if sound in NOW:
             items.append((f"{sound}_now", sound, "v0.2.0 时游戏里的代码版"))
         items += [(c.cid, sound, c.note) for c in CANDS if c.sound == sound]

@@ -36,7 +36,7 @@ export function pickLine(kind: CustomerKind, situation: LineSituation): string {
   return list[i];
 }
 
-/** 开门前的小对话（第 1 天：开张第一天）。每句不超过 24 个字 */
+/** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气）。每句不超过 24 个字 */
 export interface StoryLine {
   who: '奶奶' | '小满';
   text: string;
@@ -48,6 +48,12 @@ export const STORY: Record<number, StoryLine[]> = {
     { who: '小满', text: '奶奶快请坐！刚接手茶馆，我还有点紧张呢。' },
     { who: '奶奶', text: '囡囡别紧张，老街坊都惦记着这口热茶呀。' },
     { who: '小满', text: '听您这么说我踏实多了，我这就给您泡茶去！' },
+  ],
+  2: [
+    { who: '奶奶', text: '小满呀，今天灶上热气腾腾的，在忙什么好吃的？' },
+    { who: '小满', text: '外婆教我包的小笼包！今天开始茶和点心一起卖。' },
+    { who: '奶奶', text: '皮薄汤多，要趁热吃。先给奶奶留一笼呀！' },
+    { who: '小满', text: '好嘞！早上客人多，大家稍等一会儿就好。' },
   ],
 };
 
@@ -79,4 +85,10 @@ export const HINTS = {
   bucketFirst: '先点一下要倒掉的茶，再点小木桶。',
   notReady: '这杯还在泡，等它泡好。',
   combo: '接连上齐、谁的茶杯都没掉，就有连击奖励！',
+  // 第 2 天起：蒸笼和门口排队
+  steamFirst: '点心要蒸：点一下蒸笼，放上一笼开始蒸。',
+  steamReady: '蒸好了！点一下蒸笼，放到出餐台上。',
+  steamBusy: '还在蒸呢，小圆圈转满一圈就好了。',
+  queue: '座位满了，客人先在门口等，有空位就进来。',
+  queueWait: '门口的客人还没坐下，坐下点了单再端过去。',
 };

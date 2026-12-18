@@ -1,9 +1,10 @@
 """
-样张页用：把第 1 天每样东西的三张候选拼成一张对比图，放进 public/samples/day1/。
+样张页用：把每样东西的三张候选拼成一张对比图，第 1 天的放进 public/samples/day1/，第 2 天起的放进 public/samples/day2/。
 红框圈出的是游戏里现在用的那一张（和 tools/day1_art.py 里选的一致）。
 只读 art_inbox/ 里的原图，不改它们。
 
-用法：python tools/day1_samples.py
+用法：python tools/day1_samples.py            # 全部重拼
+      python tools/day1_samples.py xiaoman    # 只拼名字里带这段字的
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 INBOX = ROOT / "art_inbox"
 OUT = ROOT / "public" / "samples" / "day1"
+OUT2 = ROOT / "public" / "samples" / "day2"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import day1_art  # noqa: E402
@@ -44,6 +46,15 @@ GROUPS = [
     ("steam", "c6c-3_steam", 360),
     ("petal_sparkle", "c6c-4_petal_sparkle", 200),
     ("title", "c6c-5_title_xingkai", 130),
+]
+
+# 第 2 天起（2026-12-18 卡 D5）：工作台用的那张有红框；三个新人物还没选，等 Fumi 挑（没有红框）
+DAY2_GROUPS = [
+    ("stove", "d5a-1_stove", 220),
+    ("steamer_lid", "d5a-2_steamer_lid", 240),
+    ("student", "d5b-1_student_wait", 420),
+    ("xiaoman", "d5b-2_xiaoman", 420),
+    ("waipo", "d5b-3_waipo", 420),
 ]
 
 PAPER = (243, 230, 207)
@@ -99,13 +110,17 @@ def sheet(prefix: str, cell_h: int, pick: int) -> Image.Image:
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
     picks = chosen_versions()
     total = 0
-    for name, prefix, cell_h in GROUPS:
+    todo = [(OUT, g) for g in GROUPS] + [(OUT2, g) for g in DAY2_GROUPS]
+    for out_dir, (name, prefix, cell_h) in todo:
+        if only and only not in name:
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
         pick = picks.get(prefix, 0)
         im = sheet(prefix, cell_h, pick)
-        path = OUT / f"{name}.webp"
+        path = out_dir / f"{name}.webp"
         im.save(path, "WEBP", quality=80, method=6)
         total += path.stat().st_size
         print(f"{name}: 选的是 {pick} 号，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")

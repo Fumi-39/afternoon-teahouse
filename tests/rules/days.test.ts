@@ -1,0 +1,76 @@
+// 每一天都打得完（小克 2026-12-18）：用机器人试玩（robot.ts）按「重玩」的样子玩每一天，
+// 一般的手速要能拿到两颗星、上齐所有人；很慢的人开轻松模式也要上齐所有人，而且靠自己挣到的钱就够一颗星
+// （轻松模式的结算最少给一颗星，这里不靠这个；docs/rules.md 第 2 节「不惩罚」、8.2）。
+// 还有：每一天用到的图都在（缺了图，画面上会是 Phaser 的绿框）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { DAYS } from '../../src/data/days.ts';
+import { CATALOG } from '../../src/data/catalog.ts';
+import { itemTexture, steamerTexture, teaTexture } from '../../src/game/textureNames.ts';
+import { perfectTotal, playDay, replayPlan } from './robot.ts';
+
+const TEAS = ['green', 'red', 'chrysanthemum'];
+/** 柜台上三个茶罐（CounterView 的 CANISTER_TEX），每天都摆 */
+const CANISTERS = ['canister_green', 'canister_red', 'canister_chrys'];
+/** 客人站着、坐着时用到的样子（CustomerView.update 里的 pose；开心时一定是坐着的，所以站着的没有 happy） */
+const STAND_POSES = ['walk', 'wait', 'impatient', 'angry'];
+const SIT_POSES = ['wait', 'impatient', 'happy'];
+const artPath = (name: string) => new URL(`../../src/assets/day/${name}.webp`, import.meta.url);
+
+for (const plan of Object.values(DAYS)) {
+  test(`第 ${plan.day} 天：高手（0.6 秒一下）能拿满分`, () => {
+    const run = playDay(replayPlan(plan), { tapMs: 600, presteam: true });
+    assert.ok(run.finished);
+    assert.equal(run.result.total, perfectTotal(plan, CATALOG));
+    assert.equal(run.result.stars, 3);
+  });
+
+  test(`第 ${plan.day} 天：一般手速（1.2 秒一下）上齐所有人、至少两颗星`, () => {
+    const run = playDay(replayPlan(plan), { tapMs: 1200 });
+    assert.ok(run.finished);
+    assert.equal(run.result.servedCount, plan.customers.length);
+    assert.equal(run.result.angryCount, 0);
+    assert.ok(run.result.stars >= 2, `只拿到 ${run.result.stars} 颗星（${run.result.total} 文）`);
+  });
+
+  test(`第 ${plan.day} 天：很慢（6 秒一下）开轻松模式也上齐所有人，挣到的钱够一颗星`, () => {
+    const run = playDay(replayPlan(plan), { tapMs: 6000, relaxed: true });
+    assert.ok(run.finished, `到了最长时间还没打完（${run.ms} 毫秒）`);
+    assert.equal(run.result.servedCount, plan.customers.length);
+    assert.equal(run.result.angryCount, 0);
+    assert.ok(run.result.total >= plan.targets[0], `只挣了 ${run.result.total} 文，不到一颗星的 ${plan.targets[0]} 文`);
+  });
+
+  test(`第 ${plan.day} 天：三档目标一档比一档高，三星不超过满分`, () => {
+    const [a, b, c] = plan.targets;
+    assert.ok(a < b && b < c);
+    assert.ok(c <= perfectTotal(plan, CATALOG));
+  });
+
+  test(`第 ${plan.day} 天：用到的图都在（茶罐、茶和点心、泥炉和蒸笼、每种客人的每个样子）`, () => {
+    const names = new Set<string>(CANISTERS);
+    // 三个茶罐每天都摆着、哪种茶都能泡（不管今天有没有人点），所以三种茶的「放了茶叶」「泡好了」都要有
+    for (const tea of TEAS) {
+      names.add(teaTexture(tea, false));
+      names.add(teaTexture(tea, true));
+    }
+    for (const c of plan.customers) {
+      for (const item of c.order) {
+        names.add(itemTexture(item));
+        if (TEAS.includes(item)) names.add(teaTexture(item, false));
+      }
+      // 客人的样子（CustomerView：走路、站着的四种、坐着的三种）
+      for (const pose of STAND_POSES) names.add(`${c.kind}_${pose}`);
+      for (const pose of SIT_POSES) names.add(`${c.kind}_sit_${pose}`);
+    }
+    if ((plan.steamers ?? []).length > 0) names.add('stove');
+    for (const s of plan.steamers ?? []) {
+      names.add(steamerTexture(s.item, false));
+      names.add(steamerTexture(s.item, true));
+      names.add(itemTexture(s.item));
+    }
+    const missingArt = [...names].filter((n) => !existsSync(artPath(n)));
+    assert.deepEqual(missingArt, []);
+  });
+}

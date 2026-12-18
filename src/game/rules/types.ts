@@ -4,8 +4,11 @@
 /** 茶台上能泡的茶 */
 export type TeaId = 'green' | 'red' | 'chrysanthemum';
 
-/** 能上给客人的东西（第 1 天只有茶；以后加点心） */
-export type ItemId = TeaId;
+/** 蒸笼里蒸的点心（docs/rules.md 3.6） */
+export type SnackId = 'xiaolongbao' | 'osmanthus';
+
+/** 能上给客人的东西：茶、点心，还有淋了蜜的桂花糕（第 3 天） */
+export type ItemId = TeaId | SnackId | 'osmanthusHoney';
 
 /** 客人的种类（第 1 天两种） */
 export type CustomerKind = 'grandma' | 'worker';
@@ -60,13 +63,30 @@ export interface DayPlan {
   /**
    * 泡好的茶自己走到出餐台（以后的升级「小伙计」）。不写或 false：泡好的茶留在茶盘上，
    * 玩家点一下（moveToCounter）才放到出餐台。2026-12-11 Fumi 试玩后定的：前期要玩家自己动手。
+   * 开着时蒸笼蒸好的点心也自己走（docs/rules.md 3.6）。
    */
   autoToCounter?: boolean;
+  /** 蒸笼（docs/rules.md 3.6），从左到右；不写就没有蒸笼 */
+  steamers?: SteamerPlan[];
+  /** 一只蒸笼一次蒸几笼（不写是 1；以后的升级「双层蒸笼」是 2） */
+  steamLayers?: number;
+  /** 门里能站几位等座位的客人（docs/rules.md 4.6；不写是 0：没有门口排队） */
+  queueSpots?: number;
+  /** 在门口等时耐心减得慢几倍（不写是 2；只能是 1、2、4） */
+  queueSlowdown?: number;
   customers: PlannedCustomer[];
 }
 
-/** 一样东西放在哪里 */
-export type Spot = { at: 'brew'; index: number } | { at: 'serve'; index: number };
+/** 一只蒸笼的设定 */
+export interface SteamerPlan {
+  /** 蒸什么 */
+  item: SnackId;
+  /** 蒸多久（毫秒） */
+  cookMs: number;
+}
+
+/** 一样东西放在哪里（steam：那只蒸笼里最上面的一笼） */
+export type Spot = { at: 'brew'; index: number } | { at: 'serve'; index: number } | { at: 'steam'; index: number };
 
 export type BrewPhase = 'empty' | 'leaves' | 'brewing' | 'ready';
 
@@ -80,14 +100,29 @@ export interface BrewSlot {
   readyAtMs: number;
 }
 
-export type CustomerPhase = 'entering' | 'ordering' | 'waiting' | 'happy' | 'angry' | 'leaving' | 'gone';
+export type SteamPhase = 'idle' | 'steaming' | 'ready';
+
+export interface SteamSlot {
+  phase: SteamPhase;
+  /** 这只蒸笼蒸什么（一直不变） */
+  item: SnackId;
+  /** steaming：已经蒸了多久（毫秒） */
+  elapsedMs: number;
+  /** ready：什么时刻蒸好的（当天时间，毫秒） */
+  readyAtMs: number;
+  /** ready：笼里还有几笼（idle、steaming 为 0） */
+  count: number;
+}
+
+/** queueing：进门走到门口站好；queued：在门口等座位（docs/rules.md 4.6） */
+export type CustomerPhase = 'queueing' | 'queued' | 'entering' | 'ordering' | 'waiting' | 'happy' | 'angry' | 'leaving' | 'gone';
 
 export interface CustomerState {
   /** 当天第几位进门的客人，从 1 开始 */
   id: number;
   kind: CustomerKind;
-  /** 坐几号座位 */
-  seat: number;
+  /** 坐几号座位；还在门口排队（没坐过）时是 null */
+  seat: number | null;
   order: ItemId[];
   /** 已经上了的东西（按上的先后） */
   served: ItemId[];
@@ -111,12 +146,16 @@ export interface DayState {
   arrivalClockMs: number;
   relaxed: boolean;
   brew: BrewSlot[];
+  /** 蒸笼（没有蒸笼是空数组） */
+  steam: SteamSlot[];
   /** 出餐台每格放的东西，空格为 null */
   serve: (ItemId | null)[];
   /** 现在在店里的客人（包括走路中的；gone 的不在这里） */
   customers: CustomerState[];
-  /** 到店表上还没进门的客人有几位 */
+  /** 到店表上还没进门的客人有几位（包括下面的 outside） */
   waitingToArrive: number;
+  /** 到店时钟已经到了、还没进门的客人有几位（门口站满了、等着隔够 1000 毫秒、第 1 天等座位的都算；docs/rules.md 4.6）。画面现在不用它 */
+  outside: number;
   money: { income: number; tips: number; comboBonus: number; total: number };
   combo: number;
   bestCombo: number;
@@ -145,8 +184,16 @@ export type DayEvent =
   | { type: 'paid'; id: number; price: number; tip: number; comboBonus: number; combo: number; cups: number }
   | { type: 'comboBreak'; was: number }
   | { type: 'customerLeave'; id: number; angry: boolean; walkMs: number }
-  | { type: 'customerGone'; id: number; seat: number }
-  | { type: 'discarded'; from: Spot; item: ItemId };
+  | { type: 'customerGone'; id: number; seat: number | null }
+  | { type: 'discarded'; from: Spot; item: ItemId }
+  | { type: 'customerQueue'; id: number; kind: CustomerKind; walkMs: number }
+  | { type: 'customerQueued'; id: number }
+  | { type: 'customerSeat'; id: number; seat: number; walkMs: number }
+  | { type: 'steamStart'; steamer: number; item: SnackId }
+  | { type: 'steamBusy'; steamer: number }
+  | { type: 'steamReady'; steamer: number; item: SnackId; count: number }
+  | { type: 'steamToCounter'; steamer: number; to: number; item: SnackId }
+  | { type: 'steamCounterFull'; steamer: number };
 
 export type ServeResult =
   | { ok: true; events: DayEvent[] }

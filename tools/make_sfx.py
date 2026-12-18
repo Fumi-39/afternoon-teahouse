@@ -1,18 +1,18 @@
 """
-用代码合成音效：21 个配方，游戏里用其中 13 个，另外 8 个只写到音效试听页上作比较。不用任何外部素材。
+用代码合成音效：23 个配方，游戏里用其中 14 个，另外 9 个只写到音效试听页上作比较。不用任何外部素材。
 （2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，v0.2.2 又全部换回代码合成；
  12-18 Fumi 在试听页上一个一个比过，定了：打开/关上面板、按按钮、拿起茶、放茶叶、放到出餐台这 6 个用 Kenney 的
  （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。）
 
 用法：
-  python tools/make_sfx.py                  # 生成全部 21 个（13 个游戏用 + 8 个只给试听页），再全部检查一遍、画一览图
-  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 21 个）
+  python tools/make_sfx.py                  # 生成全部 23 个（14 个游戏用 + 9 个只给试听页），再全部检查一遍、画一览图
+  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 23 个）
 
 写：
-  src/assets/sfx/<id>.mp3          游戏里用的音效（13 个）：单声道、48000Hz、LAME VBR -q:a 4
+  src/assets/sfx/<id>.mp3          游戏里用的音效（14 个）：单声道、48000Hz、LAME VBR -q:a 4
   public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 6 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
-  public/samples/sfx/<id>_v022.mp3  SAMPLE_COPIES 里的（端给客人）再复制一份给音效试听页
-  public/samples/sfx/<id>.mp3      sample=True 的（折扇）：只给试听页，不进游戏
+  public/samples/sfx/<名字>.mp3     SAMPLE_COPIES 里的（端给客人、蒸笼 A）再复制一份给音效试听页
+  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
   <草稿目录>/stats.json            每个音效的检查数字（从 MP3 解码回来量的）
@@ -51,8 +51,8 @@ KENNEY_IN_GAME = {
     "open": "open_v022", "close": "close_v022", "tap": "tap_v022", "place": "place_v022",
     "button": "button_now", "canister": "canister_now",
 }
-# 游戏里用的代码版，再复制一份给音效试听页（文件名 <id>_v022.mp3，和 Kenney 的候选放在一起比）
-SAMPLE_COPIES = ["serve"]
+# 游戏里用的代码版，再复制一份给音效试听页（和 Kenney 的候选放在一起比）：音效 → 试听页上的文件名
+SAMPLE_COPIES = {"serve": "serve_v022", "steam": "steam_a"}
 DEFAULT_SCRATCH = Path(os.environ.get("TEAHOUSE_SFX_SCRATCH", "F:/teahouse-tools/scratch/sfx"))
 BASE_SEED = 20261211
 
@@ -356,7 +356,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（21 个：13 个游戏用；游戏里改用 Kenney 的 6 个和 2 个折扇只给试听页）
+# ---------------------------------------------------------------- 音效配方（23 个：14 个游戏用；游戏里改用 Kenney 的 6 个、2 个折扇、蒸笼 B 只给试听页）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -500,6 +500,37 @@ def make_serve(rng):
     scrape *= np.clip((t - 0.012) / 0.01, 0, 1) * decay(np.maximum(t - 0.022, 0), 0.06)
     return mix(table, (foot, 0.0, 0.28), (cup_ring(rng, 0.22, t60=0.12, bright=0.7), 0.002, 0.18),
                (scrape, 0.0, 0.05))
+
+
+# 蒸笼（第 2 天起，2026-12-18 新做）：点灶台、一笼放上锅开始蒸的那一刻。
+# 这个（A）是游戏里先用的；B 只给试听页；试听页上还有 Kenney 素材剪的两个（sfx_kenney.py 的 steam_k1、steam_k2），等 Fumi 挑
+@sfx("steam", rms=-22.5, dur=0.7, fade=0.28, room=0.1, zh="蒸笼放上灶")
+def make_steam(rng):
+    # 竹蒸笼放到锅上：竹圈碰到锅沿，轻、空的一下「笃」（竹子比木桌轻、薄，音高一点、短一点）；
+    # 接着热气从笼缝里「呼——」地冒出来：一层柔和的高频嘶声，先涨后落，音量随机地一涌一涌
+    dur = 0.7
+    t = time_axis(dur)
+    tok = knock(rng, 520, 2600, 14, t60=(0.012, 0.045), tilt=0.9, burst=0.35, burst_lp=1800, dur=0.2)
+    hiss = norm_rms(sos_filter(rng.standard_normal(len(t)), "bandpass", (2200, 7500), 2))
+    body = norm_rms(sos_filter(rng.standard_normal(len(t)), "bandpass", (500, 1600), 2))
+    puff = np.clip(1 + 0.35 * smooth_noise(rng, len(t), 12), 0.3, None)
+    s = np.maximum(t - 0.04, 0)
+    env = np.clip(s / 0.09, 0, 1) ** 1.5 * np.exp(-s / 0.32)
+    return mix(tok, ((hiss + 0.35 * body) * puff * env, 0.0, 0.32))
+
+
+@sfx("steam_b", rms=-22.6, dur=0.75, fade=0.3, room=0.1, zh="蒸笼放上灶（只有热气）", sample=True)
+def make_steam_b(rng):
+    # 只有热气、没有放笼的「笃」：锅里的水咕嘟两下，热气「噗——」地冒出来（嘶声慢慢变亮），比 A 软
+    dur = 0.75
+    t = time_axis(dur)
+    hiss = norm_rms(svf(rng.standard_normal(len(t)), 2600 + 1800 * np.clip(t / 0.2, 0, 1), 1.2, "bp"))
+    air = norm_rms(sos_filter(rng.standard_normal(len(t)), "lowpass", 900, 2))
+    puff = np.clip(1 + 0.4 * smooth_noise(rng, len(t), 10), 0.3, None)
+    env = np.clip(t / 0.12, 0, 1) ** 2 * np.exp(-np.maximum(t - 0.12, 0) / 0.3)
+    bub = mix((bubble(380, 0.06, 0.04, 0.6), 0.02, 1.0), (bubble(470, 0.05, 0.035, 0.5), 0.11, 0.7))
+    bub = np.pad(bub, (0, max(0, len(t) - len(bub))))[: len(t)]
+    return (hiss + 0.4 * air) * puff * env + 0.5 * bub
 
 
 @sfx("coin", rms=-18, dur=0.5, fade=0.18, room=0.12, zh="收钱")
@@ -963,7 +994,7 @@ def mp3_path_for(sid):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：13 个游戏用 + 8 个只给试听页")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：14 个游戏用 + 9 个只给试听页")
     ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
@@ -1000,9 +1031,9 @@ def main():
         limiter_db[sid] = round(gr, 2)
         print(f"做好了 {sid:12s} {len(x) / SR:.3f}s  限幅最多压了 {gr:.1f} dB")
         if sid in SAMPLE_COPIES and SAMPLE_DIR.exists():
-            shutil.copyfile(mp3_path, SAMPLE_DIR / f"{sid}_v022.mp3")
+            shutil.copyfile(mp3_path, SAMPLE_DIR / f"{SAMPLE_COPIES[sid]}.mp3")
 
-    # 全部 21 个都从 MP3 解码回来检查一遍，画一览图
+    # 全部 23 个都从 MP3 解码回来检查一遍，画一览图
     results, rows = {}, []
     total_bytes = 0
     for sid, spec in SOUNDS.items():

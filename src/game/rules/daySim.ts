@@ -3,7 +3,7 @@
 //
 // 时间的算法：每一件事都在它真正到点的那一毫秒发生。tick 里先找「下一件事什么时候到点」，
 // 一步走到那里、处理掉，再找下一件；所以一次 tick 10 秒和分成 625 次 16 毫秒，结果完全一样。
-// 耐心在内部乘 2 存成整数（普通模式每毫秒减 2，轻松模式每毫秒减 1），不会有小数误差。
+// 耐心在内部乘 8 存成整数（坐着：普通模式每毫秒减 8，轻松模式减 4；在门口排队更慢，最慢每毫秒减 1），不会有小数误差。
 
 import type {
   BrewSlot,
@@ -19,7 +19,9 @@ import type {
   ItemId,
   ServeFailReason,
   ServeResult,
+  SnackId,
   Spot,
+  SteamSlot,
   TeaId,
 } from './types.ts';
 import { CATALOG } from '../../data/catalog.ts';
@@ -40,20 +42,26 @@ export const CUPS = 5;
 export const COMBO_STEP = 2;
 export const COMBO_CAP = 10;
 
-/** 轻松模式下耐心最少剩多少（内部单位：1 毫秒 = 2） */
-const RELAXED_FLOOR = 2;
+/** 耐心的内部单位：1 毫秒 = 8（门口排队最慢是坐着时的 1/4，轻松模式再减半，要算到 1/8） */
+const PU = 8;
+/** 轻松模式下耐心最少剩多少：1 毫秒 */
+const RELAXED_FLOOR = PU;
+/** 进门走到门口站好、从门口走出去：走路基准的多少（docs/rules.md 4.6） */
+const QUEUE_WALK = 0.4;
 
 interface Cust {
   id: number;
   kind: CustomerKind;
-  seat: number;
+  /** 坐几号座位；还在门口排队时是 null */
+  seat: number | null;
   order: ItemId[];
   served: ItemId[];
   phase: CustomerPhase;
   phaseLeft: number;
   phaseTotal: number;
+  /** 走出去要多久（坐下了按座位算；还在门口时是从门口走出去的时间） */
   walkMs: number;
-  /** 剩下的耐心（内部单位：1 毫秒 = 2） */
+  /** 剩下的耐心（内部单位：1 毫秒 = PU） */
   p: number;
   pMax: number;
   tutorial: boolean;
@@ -65,6 +73,13 @@ interface Cust {
 
 interface Slot extends BrewSlot {
   /** 这一杯泡好了却走不到出餐台，已经报过 counterFull */
+  fullNotified: boolean;
+}
+
+interface Steam extends SteamSlot {
+  /** 蒸多久 */
+  cookMs: number;
+  /** 这一批蒸好了却走不到出餐台，已经报过 steamCounterFull */
   fullNotified: boolean;
 }
 
@@ -84,7 +99,11 @@ export class DaySim {
 
   private readonly custs: Cust[] = [];
   private readonly brew: Slot[];
+  private readonly steamers: Steam[];
   private readonly serveSlots: (ItemId | null)[];
+  private readonly layers: number;
+  private readonly queueSpots: number;
+  private readonly queueSlowdown: number;
 
   private income = 0;
   private tips = 0;
@@ -105,7 +124,20 @@ export class DaySim {
       readyAtMs: 0,
       fullNotified: false,
     }));
+    this.steamers = (plan.steamers ?? []).map((sp) => ({
+      phase: 'idle' as const,
+      item: sp.item,
+      cookMs: sp.cookMs,
+      elapsedMs: 0,
+      readyAtMs: 0,
+      count: 0,
+      fullNotified: false,
+    }));
     this.serveSlots = Array.from({ length: plan.serveSlots }, () => null);
+    this.layers = Math.max(1, Math.floor(plan.steamLayers ?? 1));
+    this.queueSpots = Math.max(0, Math.floor(plan.queueSpots ?? 0));
+    const slow = plan.queueSlowdown ?? 2;
+    this.queueSlowdown = slow === 1 || slow === 4 ? slow : 2;
   }
 
   // ---------------- 时间 ----------------
@@ -139,7 +171,7 @@ export class DaySim {
     };
 
     for (const c of this.custs) {
-      if (c.phase === 'waiting') {
+      if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
         if (r === 0) continue;
         const floor = this.relaxed ? RELAXED_FLOOR : 0;
@@ -161,9 +193,12 @@ export class DaySim {
     for (const s of this.brew) {
       if (s.phase === 'brewing') consider(this.plan.brewMs - s.elapsedMs);
     }
+    for (const s of this.steamers) {
+      if (s.phase === 'steaming') consider(s.cookMs - s.elapsedMs);
+    }
 
     const next = this.plan.customers[this.nextPlanned];
-    if (next && this.freeSeat() !== null) {
+    if (next && this.canEnter()) {
       const tArrive = this.held ? (this.arrivalClock >= next.atMs ? 0 : Infinity) : next.atMs - this.arrivalClock;
       const tGap = this.lastArrivalAt === null ? 0 : this.lastArrivalAt + ARRIVAL_GAP_MS - this.now;
       const wait = Math.max(tArrive, tGap);
@@ -172,16 +207,20 @@ export class DaySim {
     return t;
   }
 
+  /** 耐心每毫秒减多少（内部单位）：坐着等上菜、在门口排队时才减 */
   private rate(c: Cust): number {
     if (c.tutorial) return 0;
-    return this.relaxed ? 1 : 2;
+    const seated = this.relaxed ? PU / 2 : PU;
+    if (c.phase === 'waiting') return seated;
+    if (c.phase === 'queued') return seated / this.queueSlowdown;
+    return 0;
   }
 
   private advance(step: number, events: DayEvent[]): void {
     this.now += step;
     if (!this.held) this.arrivalClock += step;
     for (const c of this.custs) {
-      if (c.phase === 'waiting') {
+      if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
         if (r > 0) {
           const floor = this.relaxed ? RELAXED_FLOOR : 0;
@@ -195,6 +234,9 @@ export class DaySim {
     for (const s of this.brew) {
       if (s.phase === 'brewing') s.elapsedMs = Math.min(this.plan.brewMs, s.elapsedMs + step);
     }
+    for (const s of this.steamers) {
+      if (s.phase === 'steaming') s.elapsedMs = Math.min(s.cookMs, s.elapsedMs + step);
+    }
   }
 
   /** 把「现在」到点的事都处理掉；一轮处理完又有新的事，就再来一轮 */
@@ -206,6 +248,7 @@ export class DaySim {
       changed = this.processPhases(events) || changed;
       changed = this.processAngry(events) || changed;
       changed = this.processBrew(events) || changed;
+      changed = this.processSteam(events) || changed;
       if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
       if (!changed && events.length === before) return;
     }
@@ -220,10 +263,44 @@ export class DaySim {
     return null;
   }
 
+  /** 门口排着的（正走过去的、站好了的）有几位 */
+  private queueCount(): number {
+    return this.custs.filter((c) => c.phase === 'queueing' || c.phase === 'queued').length;
+  }
+
+  /** 门口的位子占了几个：排着的，加上在门口生气、正往外走的（走出门才空出来，和座位一样） */
+  private queueOccupied(): number {
+    return this.custs.filter((c) => c.seat === null).length;
+  }
+
+  /**
+   * 下一位到了时刻能不能进门：能直接去坐（有空座位，门口也没人排在他前面），或者门口还站得下。
+   * 没有门口排队（queueSpots 0）时就是「有空座位」，和 v1.1 一样。
+   */
+  private canEnter(): boolean {
+    return (this.queueCount() === 0 && this.freeSeat() !== null) || this.queueOccupied() < this.queueSpots;
+  }
+
   private processArrivals(events: DayEvent[]): boolean {
-    const next = this.plan.customers[this.nextPlanned];
-    if (!next) return false;
     let changed = false;
+    // 门口排队的先去坐（不算进门，不用隔 1000 毫秒；docs/rules.md 4.6）
+    for (;;) {
+      const q = this.custs.find((c) => c.phase === 'queued');
+      const seat = q ? this.freeSeat() : null;
+      if (!q || seat === null) break;
+      const kind = this.catalog.kinds[q.kind];
+      const depth = this.plan.seatDepth[seat] ?? 1;
+      const walkMs = Math.round(kind.walkBaseMs * (0.2 + 0.4 * depth));
+      q.seat = seat;
+      // 以后走出去：从座位走到门外，和直接进门坐下的一样
+      q.walkMs = Math.round(kind.walkBaseMs * (0.6 + 0.4 * depth));
+      this.setPhase(q, 'entering', walkMs);
+      events.push({ type: 'customerSeat', id: q.id, seat, walkMs });
+      changed = true;
+    }
+
+    const next = this.plan.customers[this.nextPlanned];
+    if (!next) return changed;
     // 店里没人时不让玩家干等（docs/rules.md 4.3）
     if (!this.held && this.custs.length === 0 && next.atMs - this.arrivalClock > EMPTY_SKIP_MS) {
       this.arrivalClock = next.atMs - EMPTY_SKIP_MS;
@@ -231,23 +308,33 @@ export class DaySim {
     }
     if (this.arrivalClock < next.atMs) return changed;
     if (this.lastArrivalAt !== null && this.now - this.lastArrivalAt < ARRIVAL_GAP_MS) return changed;
-    const seat = this.freeSeat();
-    if (seat === null) return changed;
+    const queued = this.queueCount();
+    const seat = queued === 0 ? this.freeSeat() : null;
+    if (seat === null && this.queueOccupied() >= this.queueSpots) return changed;
 
     const kind = this.catalog.kinds[next.kind];
-    const depth = this.plan.seatDepth[seat] ?? 1;
-    const walkMs = Math.round(kind.walkBaseMs * (0.6 + 0.4 * depth));
-    const pMax = kind.patienceMs * 2;
+    const pMax = kind.patienceMs * PU;
+    let walkMs: number;
+    let leaveMs: number;
+    if (seat !== null) {
+      const depth = this.plan.seatDepth[seat] ?? 1;
+      walkMs = Math.round(kind.walkBaseMs * (0.6 + 0.4 * depth));
+      leaveMs = walkMs;
+    } else {
+      // 没地方坐：进门站到门口
+      walkMs = Math.round(kind.walkBaseMs * QUEUE_WALK);
+      leaveMs = walkMs;
+    }
     const c: Cust = {
       id: this.nextId++,
       kind: next.kind,
       seat,
       order: [...next.order],
       served: [],
-      phase: 'entering',
+      phase: seat !== null ? 'entering' : 'queueing',
       phaseLeft: walkMs,
       phaseTotal: walkMs,
-      walkMs,
+      walkMs: leaveMs,
       p: pMax,
       pMax,
       tutorial: next.tutorial === true,
@@ -257,7 +344,8 @@ export class DaySim {
     this.custs.push(c);
     this.nextPlanned++;
     this.lastArrivalAt = this.now;
-    events.push({ type: 'customerArrive', id: c.id, kind: c.kind, seat, walkMs });
+    if (seat !== null) events.push({ type: 'customerArrive', id: c.id, kind: c.kind, seat, walkMs });
+    else events.push({ type: 'customerQueue', id: c.id, kind: c.kind, walkMs });
     return true;
   }
 
@@ -272,8 +360,13 @@ export class DaySim {
   private processPhases(events: DayEvent[]): boolean {
     let changed = false;
     for (const c of [...this.custs]) {
-      if (c.phase === 'waiting' || c.phaseLeft > 0) continue;
+      if (c.phase === 'waiting' || c.phase === 'queued' || c.phaseLeft > 0) continue;
       switch (c.phase) {
+        case 'queueing':
+          this.setPhase(c, 'queued', 0);
+          events.push({ type: 'customerQueued', id: c.id });
+          changed = true;
+          break;
         case 'entering':
           this.setPhase(c, 'ordering', ORDERING_MS);
           events.push({ type: 'customerSeated', id: c.id });
@@ -311,7 +404,7 @@ export class DaySim {
     if (this.relaxed) return false;
     let changed = false;
     for (const c of this.custs) {
-      if (c.phase !== 'waiting' || c.tutorial || c.p > 0) continue;
+      if ((c.phase !== 'waiting' && c.phase !== 'queued') || c.tutorial || c.p > 0) continue;
       this.setPhase(c, 'angry', ANGRY_MS);
       this.angryCount++;
       events.push({ type: 'angry', id: c.id });
@@ -355,36 +448,79 @@ export class DaySim {
     return changed;
   }
 
-  /** 泡好的茶自己走到出餐台（只在 plan.autoToCounter 时） */
+  /** 蒸到时间的蒸笼变成蒸好（docs/rules.md 3.6） */
+  private processSteam(events: DayEvent[]): boolean {
+    let changed = false;
+    this.steamers.forEach((s, i) => {
+      if (s.phase === 'steaming' && s.elapsedMs >= s.cookMs) {
+        s.phase = 'ready';
+        s.readyAtMs = this.now;
+        s.count = this.layers;
+        s.fullNotified = false;
+        events.push({ type: 'steamReady', steamer: i, item: s.item, count: s.count });
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  /** 做好的茶和点心自己走到出餐台（只在 plan.autoToCounter 时） */
   private processCounter(events: DayEvent[]): boolean {
     let changed = false;
     for (;;) {
-      // 最早泡好的先走；同时泡好的，编号小的先走
-      let pick = -1;
+      // 最早做好的先走；同时做好的，茶台先走，再按编号小的先走
+      let pick: { from: 'brew' | 'steam'; i: number; at: number } | null = null;
       this.brew.forEach((s, i) => {
-        if (s.phase !== 'ready') return;
-        if (pick < 0 || s.readyAtMs < this.brew[pick].readyAtMs) pick = i;
+        if (s.phase === 'ready' && (!pick || s.readyAtMs < pick.at)) pick = { from: 'brew', i, at: s.readyAtMs };
       });
-      if (pick < 0) break;
+      this.steamers.forEach((s, i) => {
+        if (s.phase === 'ready' && (!pick || s.readyAtMs < pick.at)) pick = { from: 'steam', i, at: s.readyAtMs };
+      });
+      const p = pick as { from: 'brew' | 'steam'; i: number; at: number } | null;
+      if (!p) break;
       const to = this.serveSlots.indexOf(null);
       if (to < 0) {
-        // 出餐台满了：每一杯只报一次
+        // 出餐台满了：每一杯（每只蒸笼的每一批）只报一次
         this.brew.forEach((s, i) => {
           if (s.phase === 'ready' && !s.fullNotified) {
             s.fullNotified = true;
             events.push({ type: 'counterFull', slot: i });
           }
         });
+        this.steamers.forEach((s, i) => {
+          if (s.phase === 'ready' && !s.fullNotified) {
+            s.fullNotified = true;
+            events.push({ type: 'steamCounterFull', steamer: i });
+          }
+        });
         break;
       }
-      const s = this.brew[pick];
-      const item = s.tea as TeaId;
-      this.serveSlots[to] = item;
-      this.clearSlot(s);
-      events.push({ type: 'toCounter', from: pick, to, item });
+      if (p.from === 'brew') {
+        const s = this.brew[p.i];
+        const item = s.tea as TeaId;
+        this.serveSlots[to] = item;
+        this.clearSlot(s);
+        events.push({ type: 'toCounter', from: p.i, to, item });
+      } else {
+        const s = this.steamers[p.i];
+        const item = s.item;
+        this.serveSlots[to] = item;
+        this.takeSteam(s);
+        events.push({ type: 'steamToCounter', steamer: p.i, to, item });
+      }
       changed = true;
     }
     return changed;
+  }
+
+  /** 从蒸好的蒸笼里拿走最上面一笼；拿完了回到空着 */
+  private takeSteam(s: Steam): void {
+    s.count = Math.max(0, s.count - 1);
+    if (s.count > 0) return;
+    s.phase = 'idle';
+    s.elapsedMs = 0;
+    s.readyAtMs = 0;
+    s.fullNotified = false;
   }
 
   private clearSlot(s: Slot): void {
@@ -453,15 +589,53 @@ export class DaySim {
     return { ok: true, events };
   }
 
-  /** spot 里放的东西；茶台上只有 empty 算空 */
+  /**
+   * 点蒸笼（docs/rules.md 3.6）：空着 → 开始蒸；正在蒸 → steamBusy；蒸好了 → 最上面一笼放到出餐台
+   * （出餐台满了：不动，发出 steamCounterFull，画面让玩家拿在手上）。
+   */
+  tapSteamer(index: number): { ok: boolean; events: DayEvent[] } {
+    const events: DayEvent[] = [];
+    const s = this.steamers[index];
+    if (!s) return { ok: false, events };
+    let ok = false;
+    if (s.phase === 'idle') {
+      s.phase = 'steaming';
+      s.elapsedMs = 0;
+      events.push({ type: 'steamStart', steamer: index, item: s.item });
+      ok = true;
+    } else if (s.phase === 'steaming') {
+      events.push({ type: 'steamBusy', steamer: index });
+    } else {
+      const to = this.serveSlots.indexOf(null);
+      if (to < 0) {
+        events.push({ type: 'steamCounterFull', steamer: index });
+      } else {
+        const item: SnackId = s.item;
+        this.serveSlots[to] = item;
+        this.takeSteam(s);
+        events.push({ type: 'steamToCounter', steamer: index, to, item });
+        ok = true;
+      }
+    }
+    // cookMs 是 0 的话马上就蒸好；也把「现在」到点的事处理掉
+    this.processDue(events);
+    return { ok, events };
+  }
+
+  /** spot 里放的东西；茶台上只有 empty 算空，蒸笼上只有 idle 算空 */
   private itemAt(spot: Spot): ItemId | null {
     if (spot.at === 'serve') return this.serveSlots[spot.index] ?? null;
+    if (spot.at === 'steam') {
+      const st = this.steamers[spot.index];
+      return st && st.phase !== 'idle' ? st.item : null;
+    }
     const s = this.brew[spot.index];
     return s && s.phase !== 'empty' ? s.tea : null;
   }
 
   private takeFrom(spot: Spot): void {
     if (spot.at === 'serve') this.serveSlots[spot.index] = null;
+    else if (spot.at === 'steam') this.takeSteam(this.steamers[spot.index]);
     else this.clearSlot(this.brew[spot.index]);
   }
 
@@ -472,6 +646,7 @@ export class DaySim {
     const item = this.itemAt(spot);
     if (item === null) return fail('empty');
     if (spot.at === 'brew' && this.brew[spot.index].phase !== 'ready') return fail('notReady');
+    if (spot.at === 'steam' && this.steamers[spot.index].phase !== 'ready') return fail('notReady');
     const c = this.custs.find((x) => x.id === customerId);
     if (!c || c.phase !== 'waiting') return fail('notWaiting');
     const left = [...c.order];
@@ -525,6 +700,8 @@ export class DaySim {
     const events: DayEvent[] = [];
     const item = this.itemAt(spot);
     if (item === null) return { ok: false, events };
+    // 正在蒸的倒不了（一只蒸笼只蒸一种，不会蒸错；docs/rules.md 3.5）
+    if (spot.at === 'steam' && this.steamers[spot.index].phase !== 'ready') return { ok: false, events };
     this.takeFrom(spot);
     events.push({ type: 'discarded', from: { ...spot }, item });
     this.processDue(events);
@@ -538,7 +715,7 @@ export class DaySim {
     this.relaxed = relaxed;
     if (!relaxed) {
       for (const c of this.custs) {
-        if (c.phase !== 'waiting') continue;
+        if (c.phase !== 'waiting' && c.phase !== 'queued') continue;
         c.p = Math.max(c.p, Math.ceil(c.pMax / CUPS));
         this.reportCups(c, events);
       }
@@ -581,9 +758,11 @@ export class DaySim {
       arrivalClockMs: this.arrivalClock,
       relaxed: this.relaxed,
       brew: this.brew.map((s) => ({ phase: s.phase, tea: s.tea, elapsedMs: s.elapsedMs, readyAtMs: s.readyAtMs })),
+      steam: this.steamers.map((s) => ({ phase: s.phase, item: s.item, elapsedMs: s.elapsedMs, readyAtMs: s.readyAtMs, count: s.count })),
       serve: [...this.serveSlots],
       customers,
       waitingToArrive: this.plan.customers.length - this.nextPlanned,
+      outside: this.plan.customers.slice(this.nextPlanned).filter((c) => c.atMs <= this.arrivalClock).length,
       money: {
         income: this.income,
         tips: this.tips,

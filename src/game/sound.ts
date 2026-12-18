@@ -12,7 +12,7 @@ import type { SfxId, SoundManifest } from '../systems/audio/types';
 const sfxFiles = import.meta.glob('../assets/sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const SFX_IDS: SfxId[] = [
-  'tap', 'button', 'canister', 'pour', 'ready', 'place', 'serve', 'coin', 'happy', 'angry', 'combo',
+  'tap', 'button', 'canister', 'pour', 'steam', 'ready', 'place', 'serve', 'coin', 'happy', 'angry', 'combo',
   'bucket', 'wrong', 'open', 'close', 'star', 'jingleOpen', 'jingleClear', 'jingleThree',
 ];
 

@@ -1,7 +1,7 @@
 // 营业画面的摆法：上半部分是店堂（客人坐在小茶桌后面），下半部分是一整条柜台，
-// 柜台上从左到右：三个茶罐、水壶、茶盘（泡茶）、出餐托盘、小木桶。
+// 柜台上从左到右：三个茶罐、水壶、茶盘（泡茶）、出餐托盘、（第 2 天起）蒸笼、小木桶。
 // 画面高度固定 860，宽度跟着屏幕变；全部位置都从这里算，屏幕大小变了就重新算一遍。
-import { safeAreaInGame, unitsForPt, type Insets } from '../../ui/layout';
+import { safeAreaInGame, unitsForPt, type Insets } from '../../ui/layout.ts';
 
 export const COUNTER_TOP = 585;
 /** 客人脚底的高度（站在茶桌后面，桌子挡住腿） */
@@ -38,6 +38,9 @@ const ROW = {
 };
 // 茶罐有三个，canisterSlot 要算三次
 const ROW_W = Object.values(ROW).reduce((a, b) => a + b, 0) + ROW.canisterSlot * 2;
+/** 一只蒸笼（泥炉）占多宽、和左边隔多远：放在出餐托盘和小木桶中间，一只一只往右排 */
+const STEAMER_W = 190;
+const STEAMER_GAP = 30;
 
 export interface DayLayout {
   W: number;
@@ -58,8 +61,17 @@ export interface DayLayout {
   serveX: number[];
   serveY: number;
   bucketX: number;
+  /** 每只蒸笼（泥炉）的中心；没有蒸笼的一天是空的 */
+  steamerX: number[];
   /** 每个站点能点的范围（左右） */
-  hit: { canister: number[]; kettle: [number, number]; brew: [number, number][]; serve: [number, number][]; bucket: [number, number] };
+  hit: {
+    canister: number[];
+    kettle: [number, number];
+    brew: [number, number][];
+    serve: [number, number][];
+    steamer: [number, number][];
+    bucket: [number, number];
+  };
   /** 出餐托盘上的茶缩放多少（三杯挨着放，比原图小一点才放得下） */
   serveScale: number;
   /** 客人 */
@@ -77,7 +89,7 @@ export interface DayLayout {
    * 门（画面里的坐标）：inX 门槛（客人在这里跨出去 / 跨进来）；outX、outY 门外（被右门板挡住的地方）；
    * coverX 从这里往右盖一条门板；quietX 走到这里往右就不说话了（人已经一半钻到门板后面）
    */
-  door: { inX: number; outX: number; outY: number; coverX: number; quietX: number };
+  door: { inX: number; outX: number; outY: number; coverX: number; quietX: number; queueX: number };
   /** 顶上一排（日子、钱、星星；暂停） */
   seal: number;
   sealX: number;
@@ -89,16 +101,22 @@ export interface DayLayout {
   btnH: number;
 }
 
-export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): DayLayout {
-  const safe = safeAreaInGame(canvas);
-  const btnH = unitsForPt(48, canvas);
+/** steamers：这一天有几只蒸笼（第 1 天没有，排法和以前一模一样） */
+export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement, steamers = 0): DayLayout {
+  return layoutFor(W, H, safeAreaInGame(canvas), unitsForPt(48, canvas), unitsForPt(52, canvas), steamers);
+}
+
+/** 不碰画面的部分（单元测试直接用）：btnH、seal 是 48pt、52pt 换成画面里的单位 */
+export function layoutFor(W: number, H: number, safe: Insets, btnH: number, seal: number, steamers = 0): DayLayout {
 
   // ---------- 柜台上的一排 ----------
   const avail = W - safe.left - safe.right - 16;
-  const s = Math.min(1, avail / ROW_W);
-  // 宽屏多出来的地方分给四个空隙，每个最多多 70
-  const extra = s < 1 ? 0 : Math.min((avail - ROW_W) / 4, 70);
-  const total = ROW_W * s + extra * 4;
+  const rowW = ROW_W + steamers * (STEAMER_GAP + STEAMER_W);
+  const s = Math.min(1, avail / rowW);
+  // 宽屏多出来的地方分给每个空隙（四个，每只蒸笼再多一个），每个最多多 70
+  const gaps = 4 + steamers;
+  const extra = s < 1 ? 0 : Math.min((avail - rowW) / gaps, 70);
+  const total = rowW * s + extra * gaps;
   const center = (safe.left + W - safe.right) / 2;
   let x = center - total / 2;
   const take = (w: number) => {
@@ -117,6 +135,14 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
   const serveLeft = x;
   const serveTrayX = take(ROW.serveTray);
   const serveRight = x;
+  const steamerX: number[] = [];
+  const steamerHit: [number, number][] = [];
+  for (let i = 0; i < steamers; i++) {
+    x += STEAMER_GAP * s + extra;
+    const left = x;
+    steamerX.push(take(STEAMER_W));
+    steamerHit.push([left, x]);
+  }
   x += ROW.gap4 * s + extra;
   const bucketX = take(ROW.bucket);
 
@@ -150,8 +176,6 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
   const ss = Math.max(0.55, Math.min(1, seatGap / 380));
   const seatX = [0, 1, 2].map((i) => x0 + seatGap * i);
 
-  const seal = unitsForPt(52, canvas);
-
   return {
     W,
     H,
@@ -170,9 +194,11 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
     // 杯底放在红色盘面的中间（原来放在盘子前沿上）
     serveY: baseY - 40 * s,
     bucketX,
+    steamerX,
     hit: {
       canister: canisterX,
-      kettle: half(kettleX, ROW.kettle * s + ROW.gap1 * s),
+      // 右边不伸进茶盘（缩小了的一排里空隙没有多出来的地方，以前会重叠 3 左右）
+      kettle: [kettleX - ((ROW.kettle + ROW.gap1) * s) / 2, Math.min(kettleX + ((ROW.kettle + ROW.gap1) * s) / 2, teaTrayLeft)],
       brew: [
         [teaTrayLeft, teaTrayX],
         [teaTrayX, teaTrayRight],
@@ -182,6 +208,7 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
         [serveX[0] + (serveGap / 2) * s, serveX[1] + (serveGap / 2) * s],
         [serveX[1] + (serveGap / 2) * s, serveRight + 10],
       ],
+      steamer: steamerHit,
       bucket: half(bucketX, ROW.bucket * s + 40),
     },
     serveScale: 0.92,
@@ -198,6 +225,8 @@ export function computeLayout(W: number, H: number, canvas: HTMLCanvasElement): 
       outY: FEET_Y - 24,
       coverX: roomLeft + DOOR_COVER,
       quietX: roomLeft + DOOR_COVER - 40,
+      // 门口排队的客人站在门槛上（门洞中间），等有座位空出来
+      queueX: roomLeft + DOOR_IN,
     },
     seal,
     sealX: W - safe.right - seal / 2,

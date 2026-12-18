@@ -597,3 +597,77 @@ The last attached reference image is the stool he sits on.
 ```
 Draw him three times side by side in one row, as a pose sheet. In all three drawings he sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting upright, facing the viewer with a slight three-quarter turn toward the right side of the picture, knees together, both feet flat on the ground side by side, the messenger bag resting on his lap, as if sitting at a low tea table that faces the viewer (do not draw the table). His lower legs, both feet and all four stool legs are fully visible. His hips, legs, feet, bag and the stool are identical in all three drawings; only his face, head tilt and arms change. Left: waiting in a lively, slightly hurried way, one hand holding the bag strap at his chest, the other resting on his knee, a bright eager smile. Middle: getting impatient but staying polite, eyebrows drawn together, a small tight-lipped frown, glancing down at the wristwatch on his wrist, which he holds up in front of his chest, the other hand on the bag strap. Right: delighted with his tea, eyes closed in a big happy smile, one hand raised in a cheerful thumbs-up at shoulder height, the other hand on the bag strap, shoulders lifted with joy. In the middle and right drawings his raised hand is clearly at chest height or higher.
 ```
+
+
+---
+
+## 10. D5：第 2、3 天的工作台和点心，三个新人物（2026-12-18，里程碑 ⑤）
+
+第 2 天加蒸笼（小笼包），第 3 天加第二只蒸笼（桂花糕）和蜜罐（淋桂花蜜）。图一次画齐，省得 Fumi 多等一轮。
+三个新人物（学生妹妹、小满、外婆）**先只画标准形象**，Fumi 挑好以后，再照 C6b、C8 的做法画动作和坐姿。
+
+柜台上一个蒸笼工作台 = 小泥炉（D5a-1）+ 坐在炉上的竹蒸笼：
+- 没在蒸、正在蒸：盖着盖子的蒸笼（D5a-2）。热气和进度圈由游戏来做。
+- 小笼包蒸好：换成开着盖的那一笼（`art_ref/xiaolongbao.png`，也就是端给客人的那一笼）。
+- 桂花糕蒸好：换成笼里装着桂花糕的那一笼（D5a-3）；放到出餐台、端给客人的是装在盘里的（D5a-4 原味、`art_ref/osmanthus_cake.png` 淋蜜）。
+- 所以 D5a-2、D5a-3 都是在选定的小笼包（`art_inbox/b1-5_xiaolongbao_v2.png`）上**改图**：笼子一模一样，游戏里换图时笼子不会跳。
+
+每条提示词怎么拼和第 8 节一样（内容段 + REFERENCE 段 + RULES 段 + STYLE 段，中间空一行）。改图的几条照 C6a-8：不用 REFERENCE 段，内容段后面接 OBJECT RULES 和 STYLE。
+
+在手机上的大小（审图时按这个缩小看）：小泥炉约 60pt 宽；蒸笼、点心约 56pt；蜜罐约 50pt 宽、60pt 高；人物约 150pt 高。
+
+### D5a-1　小泥炉（蒸笼坐在上面）
+透明背景，OBJECT。参考图：`art_ref/bg_teahouse.png`、`art_ref/xiaolongbao.png`。比例 3:2（横）。
+```
+A small, low, round traditional Chinese clay charcoal stove used to steam dumplings in a teahouse: a squat cylinder of warm terracotta clay with a soot-darkened top rim and a small arched opening at the front showing a soft orange glow of embers inside, with a shallow round black iron wok sitting snugly on top; only the rim and a little of the inside of the empty wok are visible. About twice as wide as it is tall. Seen from the front and slightly from above (the same three-quarter view as the bamboo steamer basket in the reference), so that a round bamboo steamer basket could sit in the wok. Bold, simple silhouette, recognizable when shown about 60 points wide on a phone.
+```
+
+### D5a-2　盖着盖子的一笼（改图：给选定的小笼包盖上盖子）
+透明背景。参考图（也是要改的原图）：`art_inbox/b1-5_xiaolongbao_v2.png`。比例 1:1。不用 REFERENCE 段，内容段后面接 OBJECT RULES 和 STYLE。
+```
+Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, woven rim, outline, highlights and colors, and the same framing and margins. Put its matching woven bamboo lid on top: a slightly domed round lid of the same warm golden-brown bamboo, woven in the same style as the basket, fitting snugly on the rim, with a few neat concentric rings of woven bamboo strips on top. The dumplings and the cabbage leaves are now hidden under the lid, so none of them are visible. Nothing else changes.
+```
+
+### D5a-3　笼里装着桂花糕的一笼（改图：把选定的小笼包换成桂花糕）
+透明背景。参考图（也是要改的原图）：`art_inbox/b1-5_xiaolongbao_v2.png`。比例 1:1。不用 REFERENCE 段，内容段后面接 OBJECT RULES 和 STYLE。
+```
+Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, woven rim, outline, highlights and colors, and the same framing and margins. Change only what is inside it: remove all of the dumplings and all of the cabbage leaves, and fill the basket instead with freshly steamed osmanthus rice cakes: one layer of neat, soft, pale cream-white square cakes, slightly translucent, with tiny golden osmanthus flower specks mixed inside, resting on a piece of pale steamed cotton cloth. The cakes are plain: no honey, no syrup and no flowers on top. Nothing else changes.
+```
+
+### D5a-4　原味桂花糕（改图：把选定的淋蜜桂花糕上的蜜去掉）
+游戏里有两种点单：原味的、淋了蜜的。两张要一眼分得开，盘子一模一样。
+透明背景。参考图（也是要改的原图）：`art_inbox/b1-6_osmanthus_cake_v2.png`。比例 1:1。不用 REFERENCE 段，内容段后面接 OBJECT RULES 和 STYLE。
+```
+Edit the attached image. Keep the plate exactly the same: the same shape, size, position, painted rim and branch decoration, outline, highlights and colors, and the same framing and margins. Keep the three cakes in exactly the same shape, size and position. Change only their tops and the plate around them: remove all of the glossy amber honey syrup, all of the drips and pools of syrup, and all of the golden osmanthus flowers sitting on top of and around the cakes. The cakes are now plain: soft, matte, pale cream-white square rice cakes with only a few tiny golden osmanthus specks mixed inside them, and the plate around them is clean. Nothing else changes.
+```
+
+### D5a-5　蜜罐（点缀台：给桂花糕淋桂花蜜）
+放在蒸笼和出餐托盘中间。要和绿茶的青瓷茶罐一眼分得开：这只罐子矮胖、开口、里面是蜜、插着木勺。
+透明背景，OBJECT。参考图：`art_ref/osmanthus_cake.png`、`art_ref/green_tea.png`。比例 1:1。
+```
+A small honey station for a teahouse counter: a squat, round, cream-white porcelain jar with a wide open mouth, hand-painted on its side with a little sprig of golden osmanthus flowers and green leaves, filled to the top with glossy amber osmanthus honey in which tiny golden osmanthus flowers are suspended; a turned wooden honey dipper rests in the jar, its handle leaning out to the upper right, with a slow drop of golden honey hanging from it. The jar stands on a small, low, round dark honey-brown wooden stand. Seen from the front and slightly from above, so the honey surface inside the open jar is visible. Bold, simple silhouette, clearly different from a closed tea canister, recognizable when shown about 50 points wide on a phone.
+```
+
+### D5b　三个新人物的标准形象
+照 C6b-1 的做法：先定一张标准形象，以后的表情、动作和坐姿都带着它画。风格和头身比要和奶奶、小哥一样，但不要画成他们。
+透明背景，OBJECT。比例 2:3（竖）。参考图：`art_ref/grandma_wait.png`、`art_inbox/c6b-1_worker_wait_v3.png`（只当画风和头身比的参考）。
+三条共用的 REFERENCE 段（代替通用的）：
+```
+REFERENCE: The attached images show two other characters from the same game. Match them exactly in art style and proportions: the same chibi body proportions of about 2.5 heads tall, the same face style with big gentle eyes and rosy cheeks, the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Do NOT copy either of them; draw a completely different person.
+```
+
+#### D5b-1　学生妹妹（第 4 天来；一次点两样，爱吃甜的）
+```
+An original chibi character, about 2.5 heads tall: a cheerful middle-school girl of about fourteen from a Jiangnan water town, dropping into the teahouse after school because she loves sweets. Glossy black hair in two short, bouncy low pigtails tied with apricot-orange ribbons, a straight fringe, a round face with big sparkling eyes, rosy cheeks and a happy, eager open-mouthed smile. She wears a simple school outfit: a white short-sleeved shirt with a small rounded collar and a little apricot-orange bow at the neck, a navy-blue pleated skirt to just above the knee, white ankle socks and red-brown canvas shoes; a small apricot-colored canvas backpack on both shoulders with a tiny golden osmanthus-flower charm hanging from it. Full body, standing, turned slightly toward the viewer in a three-quarter view facing the right side of the picture (the same angle as the references), both hands holding her backpack straps, up on her toes a little with excitement. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, feet fully visible.
+```
+
+#### D5b-2　小满（主角，二十出头，回老家接手外婆的茶馆）
+```
+An original chibi character, about 2.5 heads tall: Xiaoman, a warm, hardworking young woman in her early twenties who has come home to a Jiangnan water town to run her grandmother's old teahouse. Long black hair in one loose, low braid resting over her left shoulder, tied with a small vermilion-red cord, a few soft loose strands framing a round face with big warm brown eyes, gentle eyebrows and a bright, welcoming smile. She wears a soft celadon-green linen blouse in a simple Chinese style with a small standing collar and cloth frog buttons, the sleeves pushed up to her elbows, a long warm tea-brown canvas work apron tied at the waist, loose oatmeal-beige linen trousers and black cloth shoes. Full body, standing, turned slightly toward the viewer in a three-quarter view facing the right side of the picture (the same angle as the references), holding a folded white tea towel in both hands in front of her apron, friendly and ready to welcome guests. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, feet fully visible.
+```
+
+#### D5b-3　外婆（茶馆原来的老板，退休了，偶尔来店里坐坐）
+要和街坊奶奶一眼分得开：不戴眼镜，雪白的短卷发，深栗色的对襟衫，长裙，手里捧着一把小紫砂壶，站得端正。
+```
+An original chibi character, about 2.5 heads tall: Xiaoman's grandmother, the retired former owner of the teahouse, a dignified, kind and quietly proud elderly lady in her late seventies. She must look clearly different from the grandma in the first reference image: she wears NO glasses; she has short, neat, softly waved snow-white hair, held back on one side with a simple dark wooden hair comb; she stands upright and elegant; she has a calm, knowing smile and gentle laugh lines around her eyes. She wears a long-sleeved deep chestnut-brown traditional Chinese jacket with a standing collar, a subtle tone-on-tone cloud pattern and cloth frog buttons down the front, a long, plain charcoal-grey skirt to her ankles and black cloth shoes, and a small pale-green jade bangle on one wrist. She holds a small round purple-clay (zisha) teapot carefully in both hands in front of her. Full body, standing, turned slightly toward the viewer in a three-quarter view facing the right side of the picture (the same angle as the references). Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, feet fully visible.
+```

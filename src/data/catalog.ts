@@ -6,6 +6,9 @@ export const CATALOG: Catalog = {
     green: { name: '绿茶', price: 10 },
     red: { name: '红茶', price: 12 },
     chrysanthemum: { name: '菊花茶', price: 12 },
+    xiaolongbao: { name: '小笼包', price: 16 },
+    osmanthus: { name: '桂花糕', price: 14 },
+    osmanthusHoney: { name: '桂花糕·淋蜜', price: 18 },
   },
   kinds: {
     grandma: { name: '街坊奶奶', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 3200 },

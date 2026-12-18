@@ -44,6 +44,10 @@ KINDS = {
     # 小圆凳：导出成 SEATED_STOOL 写的高度（108）；坐姿图里的凳子要宽一点（奶奶 142、小哥 128，单画的 123），
     # 所以游戏里把空凳子横着放大 1.1 倍、竖着 0.96 倍、抬高 7（DayScene），换图时凳子不跳。这里的框只是上限
     "stool": {"box_pt": (90, 90), "outline_px": 2.5, "soft_edge": True},
+    # 第 2 天起（2026-12-18 D5）：泥炉和放在上面的蒸笼。盖着的蒸笼、打开的一笼小笼包用同一个框，
+    # 两张图是同一张原图改出来的，大小、位置几乎一样，蒸好时换图不跳
+    "stove": {"box_pt": (90, 60), "outline_px": 2.0, "soft_edge": False},
+    "steamer": {"box_pt": (70, 70), "outline_px": 2.0, "soft_edge": False},
 }
 
 # 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
@@ -83,6 +87,11 @@ JOBS = [
     ("c6c-2_hand_v2.png", "hand", ["hand"]),
     ("c6c-3_steam_v1.png", "steam", ["steam"]),
     ("c6c-4_petal_sparkle_v2.png", "fx", ["petal", "sparkle"]),
+    # 第 2 天（D5，小克挑的：泥炉 v3、盖笼 v2，拼在一起蒸笼刚好坐在锅里）
+    ("d5a-1_stove_v3.png", "stove", ["stove"]),
+    ("d5a-2_steamer_lid_v2.png", "steamer", ["steamer_lid"]),
+    ("b1-5_xiaolongbao_v2.png", "steamer", ["steamer_xlb"]),
+    ("b1-5_xiaolongbao_v2.png", "food", ["xiaolongbao"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）

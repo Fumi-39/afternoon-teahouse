@@ -1,11 +1,12 @@
 // 一位客人的样子：人（走路、等、不耐烦、开心、生气五种图）、头上的气泡（点单 + 5 个耐心小茶杯，或者说的话）、
 // 上给他的茶（摆在他的茶桌上）。
 // 位置和动作跟着规则里的状态走（每帧 update），所以暂停时人也停住；说话、气泡这些跟着事件走。
+// 第 2 天起座位满了：进门站在门槛上等（头上一小条五个耐心茶杯，不点单），有座位空出来再走过去坐（docs/rules.md 4.6）。
 import Phaser from 'phaser';
 import type { CustomerState, ItemId } from '../../game/rules/types';
 import { CUPS } from '../../game/rules/daySim';
-import { teaTexture } from '../../game/images';
-import { pickLine, type LineSituation } from '../../data/lines';
+import { itemTexture } from '../../game/images';
+import { LINES, pickLine, type LineSituation } from '../../data/lines';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
 
@@ -21,15 +22,25 @@ const TAIL_X = 52;
 const TAIL_UP = 6;
 /** 说一句话显示多久 */
 const SPEECH_MS = 2300;
+/** 客人说的话（按两行断开）最长一行有几个字：门口的耐心条要躲开这么宽的气泡 */
+const MAX_SPEECH_CHARS = Math.max(
+  ...Object.values(LINES).flatMap((bySituation) => Object.values(bySituation).flat()).flatMap((s) => breakLines(s, 2).split('\n').map((l) => l.length)),
+);
 /** 在门外时人缩小到多少（远一点） */
 const DOOR_SHRINK = 0.86;
+/** 门口等着时头上那一条耐心茶杯：茶杯多大、隔多远 */
+const TAG_CUP = 36;
+const TAG_GAP = 40;
 
 type Pose = 'walk' | 'wait' | 'impatient' | 'happy' | 'angry';
 
 export class CustomerView {
   readonly id: number;
   readonly kind: CustomerState['kind'];
-  readonly seat: number;
+  /** 坐哪个座位；在门口等着时是 null */
+  seat: number | null;
+  /** 是从门口走过去坐的（走的路从门槛开始） */
+  private fromQueue = false;
   readonly root: Phaser.GameObjects.Container;
   private readonly scene: Phaser.Scene;
   private readonly L: DayLayout;
@@ -53,7 +64,7 @@ export class CustomerView {
   private dip = 0;
   private pose: Pose = 'walk';
   private leftAngry = false;
-  private mode: 'none' | 'think' | 'order' | 'speech' = 'none';
+  private mode: 'none' | 'think' | 'order' | 'speech' | 'queue' = 'none';
   /** 气泡里正在说话（不耐烦时只盖住点单那一行，茶杯还看得到） */
   private speechInOrder = false;
   private readonly onTable: Phaser.GameObjects.Image[] = [];
@@ -65,9 +76,13 @@ export class CustomerView {
   private seatedPose = false;
   /** 现在气泡有多宽（话长的时候会比 BUB_W 宽） */
   private bubW = BUB_W;
+  /** 门口耐心条上的茶杯画多大（地方不够时会缩小） */
+  private tagCup = TAG_CUP;
+  /** 门口耐心条在气泡里占的地方（还没乘缩放，左右以头顶为 0，上下以气泡的底为 0）：点在条上也算点他 */
+  private tagRect?: { left: number; right: number; top: number };
   private readonly breath: Phaser.Tweens.Tween;
   /** 这个座位空着时摆的小圆凳（人坐下时藏起来：坐姿图里自己带着凳子） */
-  private readonly stool?: Phaser.GameObjects.Image;
+  private stool?: Phaser.GameObjects.Image;
   /** 进门的招呼说过了（走进门以后才说） */
   private greeted = false;
   /** 气泡在人的左边（往门口走、左边有地方的时候：右边是门和屏幕边，放不下） */
@@ -75,7 +90,7 @@ export class CustomerView {
   /** 现在气泡里说的那句话（换边时照原话重画） */
   private speechLine = '';
 
-  constructor(scene: Phaser.Scene, L: DayLayout, c: { id: number; kind: CustomerState['kind']; seat: number }, stool?: Phaser.GameObjects.Image) {
+  constructor(scene: Phaser.Scene, L: DayLayout, c: { id: number; kind: CustomerState['kind']; seat: number | null }, stool?: Phaser.GameObjects.Image) {
     this.scene = scene;
     this.stool = stool;
     this.L = L;
@@ -83,7 +98,9 @@ export class CustomerView {
     this.kind = c.kind;
     this.seat = c.seat;
     // 从门外（被右门板挡住的地方）走进来
-    this.root = scene.add.container(L.door.outX, L.door.outY).setDepth(10 + c.seat * 0.1).setScale(L.ss * DOOR_SHRINK);
+    // 门口等着的客人站在最右边那张桌子的客人前面一点（层次）
+    const order = c.seat ?? 3.5;
+    this.root = scene.add.container(L.door.outX, L.door.outY).setDepth(10 + order * 0.1).setScale(L.ss * DOOR_SHRINK);
     this.body = scene.add.image(0, 0, `${c.kind}_walk`).setOrigin(0.5, 1);
     this.root.add(this.body);
     // 待着时轻轻地呼吸
@@ -91,7 +108,8 @@ export class CustomerView {
     // 气泡的原点就是小尾巴的尖：在头顶偏右一点
     this.bubble = scene.add.container(14, -BODY_H - 4);
     this.bubble.setVisible(false);
-    this.bubbleLayer = scene.add.container(L.door.outX, L.door.outY).setDepth(16 + c.seat * 0.1).setScale(L.ss * DOOR_SHRINK);
+    // 门口等着的客人：气泡层放到坐着的客人下面（15.9），他的耐心条、说的话不会盖住坐着的客人的点单和茶杯
+    this.bubbleLayer = scene.add.container(L.door.outX, L.door.outY).setDepth(c.seat === null ? 15.9 : 16 + order * 0.1).setScale(L.ss * DOOR_SHRINK);
     this.bubbleLayer.add(this.bubble);
   }
 
@@ -99,15 +117,34 @@ export class CustomerView {
 
   update(c: CustomerState, nowMs: number): void {
     const L = this.L;
-    const seatX = L.seatX[this.seat];
+    const seatX = this.seatX();
     const p = c.phaseTotalMs > 0 ? 1 - c.phaseLeftMs / c.phaseTotalMs : 1;
     let x = seatX;
     let feet = L.feetY;
     let k = 1;
     let walking = false;
-    if (c.phase === 'entering' || c.phase === 'leaving') {
-      // 走的路：门外 → 门槛 → 座位（出门倒过来），一样快；门外那一段人稍微小一点、高一点（远一些）
-      const pos = this.walkAt(c.phase === 'entering' ? p : 1 - p, seatX);
+    if (c.phase === 'queueing') {
+      // 门外 → 门槛（站到门口等）
+      const pos = this.doorAt(p);
+      x = pos.x;
+      feet = pos.feet;
+      k = pos.k;
+      walking = true;
+    } else if (this.seat === null && c.phase === 'leaving') {
+      // 在门口等得生气了：从门槛走出去
+      const pos = this.doorAt(1 - p);
+      x = pos.x;
+      feet = pos.feet;
+      k = pos.k;
+      walking = true;
+      if (x > L.door.quietX && this.mode === 'speech' && !this.speechInOrder) this.endSpeech();
+    } else if (c.phase === 'entering' || c.phase === 'leaving') {
+      // 走的路：门外 → 门槛 → 座位（出门倒过来），一样快；门外那一段人稍微小一点、高一点（远一些）。
+      // 从门口走过去坐的：只走门槛 → 座位那一段（走出去还是整段）
+      const pos =
+        c.phase === 'entering' && this.fromQueue
+          ? { x: L.door.queueX + (seatX - L.door.queueX) * p, feet: L.feetY, k: 1 }
+          : this.walkAt(c.phase === 'entering' ? p : 1 - p, seatX);
       x = pos.x;
       feet = pos.feet;
       k = pos.k;
@@ -122,8 +159,8 @@ export class CustomerView {
         this.say('enter');
       }
     }
-    // 坐着：用坐姿图（连凳子），脚底落在凳脚那一排；生气站起来、走路：站着的图。跟着时间平滑地变
-    const seated = !walking && c.phase !== 'angry';
+    // 坐着：用坐姿图（连凳子），脚底落在凳脚那一排；生气站起来、走路、在门口站着等：站着的图。跟着时间平滑地变
+    const seated = !walking && c.phase !== 'angry' && this.seat !== null && c.phase !== 'queued';
     const wantDip = seated ? (L.seatFeetY - L.feetY) / L.ss : 0;
     this.dip += (wantDip - this.dip) * 0.25;
     // 坐下、站起来换图的那一帧，人的高低也一下子到位（不然图里的凳子会慢慢滑一下）
@@ -134,11 +171,11 @@ export class CustomerView {
     this.bubbleLayer.setPosition(this.root.x, this.root.y).setScale(this.root.scaleX);
 
     let pose: Pose;
-    if (c.phase === 'entering') pose = 'walk';
+    if (c.phase === 'entering' || c.phase === 'queueing') pose = 'walk';
     else if (c.phase === 'leaving') pose = this.leftAngry ? 'angry' : 'walk';
     else if (c.phase === 'happy') pose = 'happy';
     else if (c.phase === 'angry') pose = 'angry';
-    else if (c.phase === 'waiting' && c.cups <= 2 && !c.tutorial) pose = 'impatient';
+    else if ((c.phase === 'waiting' || c.phase === 'queued') && c.cups <= 2 && !c.tutorial) pose = 'impatient';
     else pose = 'wait';
     const tex = seated ? `${this.kind}_sit_${pose}` : `${this.kind}_${pose}`;
     if (pose !== this.pose || seated !== this.seatedPose) {
@@ -148,8 +185,8 @@ export class CustomerView {
       this.bubble.setY(-(seated ? SIT_H : BODY_H) - 4);
       this.stool?.setVisible(!seated);
     }
-    // 进门时往左走（脸朝左），出门往右走；原图人是朝右的
-    this.body.setFlipX(c.phase === 'entering');
+    // 进门时往左走（脸朝左），出门往右走；原图人是朝右的。在门口等着时看着店里（朝左）
+    this.body.setFlipX(c.phase === 'entering' || c.phase === 'queueing' || c.phase === 'queued' || (this.seat === null && c.phase === 'angry'));
     // 人都画全身：坐着时桌子底下看得到腿和凳子，生气站起来时看得到站着的腿（2026-12-11 Fumi 想看到下半身）
 
     this.phase = c.phase;
@@ -164,7 +201,18 @@ export class CustomerView {
   private greetMaxX(): number {
     const L = this.L;
     const reach = (this.bubbleReach() + 28) * L.ss;
-    return Math.max(L.seatX[this.seat], Math.min(L.door.quietX, L.W - L.safe.right - 8 - reach));
+    return Math.max(this.seatX(), Math.min(L.door.quietX, L.W - L.safe.right - 8 - reach));
+  }
+
+  /** 座位的横坐标；还在门口等着时是门槛 */
+  private seatX(): number {
+    return this.seat === null ? this.L.door.queueX : this.L.seatX[this.seat];
+  }
+
+  /** 门外 → 门槛这一段：t 从 0（门外）到 1（站在门槛上） */
+  private doorAt(t: number): { x: number; feet: number; k: number } {
+    const d = this.L.door;
+    return { x: d.outX + (d.queueX - d.outX) * t, feet: d.outY + (this.L.feetY - d.outY) * t, k: DOOR_SHRINK + (1 - DOOR_SHRINK) * t };
   }
 
   /** 气泡从人（小尾巴尖）往外伸多远（还没乘缩放）：说话的字会跟着人缩小放大，气泡也会变宽 */
@@ -191,6 +239,108 @@ export class CustomerView {
   }
 
   // ---------------- 事件 ----------------
+
+  /** 走到门口站好了：头上一小条耐心茶杯（还没点单） */
+  queued(): void {
+    this.phase = 'queued';
+    this.showQueueTag();
+  }
+
+  /** 有座位空出来了：从门口走过去坐 */
+  goSit(seat: number, stool?: Phaser.GameObjects.Image): void {
+    this.seat = seat;
+    this.stool = stool;
+    this.fromQueue = true;
+    this.phase = 'entering';
+    this.root.setDepth(10 + seat * 0.1);
+    this.bubbleLayer.setDepth(16 + seat * 0.1);
+    if (this.mode === 'queue') this.hideBubble();
+  }
+
+  /**
+   * 门口等着时头上的一条：宣纸色的小条，五个耐心茶杯，尽量正对着头顶。
+   * 右边是门和屏幕边（留 8），左边是最右边那张桌子客人的点单气泡（也留 8，不盖住他的茶杯）：
+   * 一排放不下就排成两排（上三下二）；两排还放不下就整条缩小。
+   */
+  private showQueueTag(): void {
+    const L = this.L;
+    this.clearPulse();
+    this.bubble.removeAll(true);
+    this.speech = undefined;
+    this.icons.length = 0;
+    this.checks.length = 0;
+    this.cups.length = 0;
+    this.mode = 'queue';
+    const k = this.root.scaleX || L.ss;
+    // 能放的左右边界（还没乘缩放，以头顶为 0）。root.x 用站好的门槛位置算（站好的那一刻人可能还差一点没到）
+    // 左边要躲开的是最右边那张桌子客人的气泡：点单（BUB_W 宽），或者他说话时更宽的气泡（最长一行的字，
+    // 气泡图右边有约 10 的透明边）。他的气泡画在这条上面，躲不开就会盖住最后剩下的那个茶杯
+    const lastSeat = L.seatX[L.seatX.length - 1];
+    const speechW = MAX_SPEECH_CHARS * 2 * this.speechPt() + 4 + 48 - 10;
+    const minX = (lastSeat + (Math.max(BUB_W, speechW) - TAIL_X + 14) * L.ss + 8 - L.door.queueX) / k;
+    const maxX = (L.W - L.safe.right - 8 - L.door.queueX) / k;
+    const room = maxX - minX;
+    const oneRow = CUPS * TAG_GAP + 24;
+    const perRow = Math.ceil(CUPS / 2);
+    const twoRows = perRow * TAG_GAP + 24;
+    const rows = room >= oneRow ? 1 : 2;
+    const f = rows === 1 ? 1 : Math.max(0.6, Math.min(1, room / twoRows));
+    this.tagCup = TAG_CUP * f;
+    const gap = TAG_GAP * f;
+    const w = (rows === 1 ? oneRow : twoRows) * f;
+    const rowH = this.tagCup + 6 * f;
+    const h = rows * rowH + 16 * f;
+    // 中心尽量在头顶正上方；左右挪到边界以内（两边都顶到时，以右边为准：不出屏幕）
+    const cx = Math.min(maxX - w / 2, Math.max(minX + w / 2, 0));
+    this.tagRect = { left: cx - w / 2, right: cx + w / 2, top: -h - 12 };
+    this.bubble.setPosition(0, -BODY_H - 4);
+    const g = this.scene.add.graphics();
+    g.fillStyle(COLOR.creamN, 0.95);
+    g.fillRoundedRect(cx - w / 2, -h, w, h, 14 * f);
+    g.lineStyle(3, COLOR.inkN, 0.55);
+    g.strokeRoundedRect(cx - w / 2, -h, w, h, 14 * f);
+    // 小尖角指着头顶（条挪开了也还在条的范围里）
+    const tipX = Math.max(cx - w / 2 + 16, Math.min(cx + w / 2 - 16, 0));
+    g.fillStyle(COLOR.creamN, 0.95);
+    g.fillTriangle(tipX - 12, -1, tipX + 12, -1, tipX, 12);
+    this.bubble.add(g);
+    for (let i = 0; i < CUPS; i++) {
+      const row = rows === 1 ? 0 : i < perRow ? 0 : 1;
+      const inRow = rows === 1 ? CUPS : row === 0 ? perRow : CUPS - perRow;
+      const col = rows === 1 || row === 0 ? i : i - perRow;
+      const x = cx + (col - (inRow - 1) / 2) * gap;
+      const y = -h + 8 * f + rowH * row + rowH / 2;
+      const cup = this.scene.add.image(x, y, 'cup_full').setDisplaySize(this.tagCup, this.tagCup * 0.95);
+      this.cups.push(cup);
+      this.bubble.add(cup);
+    }
+    this.setCups(this.shownCups, false);
+    this.popBubble();
+  }
+
+  /**
+   * 点在这位站着的客人身上了吗：门口排队的（连头上的耐心条）、门口等得生气要走的、正在进门出门走路的。
+   * 坐在桌边的不算（点桌子那一列另有判定）。返回 'queue'：门口排队等座位的；'walk'：别的；不在他身上：null
+   */
+  standingHit(x: number, y: number): 'queue' | 'walk' | null {
+    const atDoor = this.seat === null;
+    const walking = this.phase === 'entering' || this.phase === 'leaving';
+    if (this.phase === 'gone' || (!atDoor && !walking)) return null;
+    const queue = atDoor && (this.phase === 'queueing' || this.phase === 'queued');
+    // 头上的耐心条（排两行时比人高、也比人往右）：点在条上也算点他
+    const t = this.tagRect;
+    if (queue && this.mode === 'queue' && t) {
+      const s = this.bubbleLayer.scaleX;
+      const by = this.bubbleLayer.y + this.bubble.y * s;
+      if (x >= this.root.x + t.left * s && x <= this.root.x + t.right * s && y >= by + t.top * s && y <= by) return 'queue';
+    }
+    // 人的图：右门板（coverX 往右）后面的那一截看不见，不算
+    const b = this.body.getBounds();
+    const right = Math.min(b.right, this.L.door.coverX);
+    const top = b.top - (queue ? 10 * this.root.scaleY : 0);
+    if (x < b.left || x > right || y < top || y > b.bottom) return null;
+    return queue ? 'queue' : 'walk';
+  }
 
   /** 坐下了，想一想点什么 */
   seated(): void {
@@ -240,7 +390,7 @@ export class CustomerView {
     const gap = 96;
     order.forEach((item, i) => {
       const x = cx + (i - (order.length - 1) / 2) * gap;
-      const img = this.scene.add.image(x, iconY, teaTexture(item, true));
+      const img = this.scene.add.image(x, iconY, itemTexture(item));
       const s = Math.min(76 / img.width, 76 / img.height);
       img.setScale(s);
       img.setData('base', s);
@@ -273,8 +423,9 @@ export class CustomerView {
   setCups(n: number, animate = true): void {
     const before = this.shownCups;
     this.shownCups = n;
+    const size = this.mode === 'queue' ? this.tagCup : 42;
     this.cups.forEach((cup, i) => {
-      cup.setTexture(i < n ? 'cup_full' : 'cup_empty').setDisplaySize(42, 40);
+      cup.setTexture(i < n ? 'cup_full' : 'cup_empty').setDisplaySize(size, size * 0.95);
     });
     // 掉了一个：那个茶杯抖一下
     if (animate && n < before && this.cups[n]) {
@@ -295,8 +446,8 @@ export class CustomerView {
     // 茶摆到他的茶桌上
     const L = this.L;
     const n = this.onTable.length;
-    const x = L.seatX[this.seat] + (n === 0 ? 30 : -50) * L.ss;
-    const cup = this.scene.add.image(x, L.tableTop + 44 * L.ss, teaTexture(item, true)).setOrigin(0.5, 1).setDepth(25);
+    const x = this.seatX() + (n === 0 ? 30 : -50) * L.ss;
+    const cup = this.scene.add.image(x, L.tableTop + 44 * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
     cup.setScale(0.62 * L.ss);
     this.onTable.push(cup);
   }
@@ -305,7 +456,7 @@ export class CustomerView {
   tableSpot(): { x: number; y: number } {
     const L = this.L;
     const n = this.onTable.length;
-    return { x: L.seatX[this.seat] + (n === 0 ? 30 : -50) * L.ss, y: L.tableTop + 10 * L.ss };
+    return { x: this.seatX() + (n === 0 ? 30 : -50) * L.ss, y: L.tableTop + 10 * L.ss };
   }
 
   /** 头顶（金币从这里飞出去） */
@@ -314,6 +465,8 @@ export class CustomerView {
   }
 
   impatient(): void {
+    // 在门口等着：不说话（气泡会挡住最右边那张桌子客人的点单），换成不耐烦的样子就够了
+    if (this.mode === 'queue') return;
     this.say('impatient');
   }
 
@@ -325,6 +478,12 @@ export class CustomerView {
   angry(): void {
     this.clearPulse();
     this.leftAngry = true;
+    // 在门口等得生气了：不说话，只换成生气的样子（声音照样有）。说话的气泡没地方放：右边是门和屏幕边，
+    // 左边是最右边那张桌子客人的点单（他的气泡画在上面，这句话会被挡住大半）
+    if (this.seat === null) {
+      this.hideBubble();
+      return;
+    }
     this.say('angry');
   }
 
@@ -335,7 +494,7 @@ export class CustomerView {
     const L = this.L;
     this.bubbleLeft = this.root.x - this.bubbleReach() * this.root.scaleX > L.hudX + L.hudW + 8;
     // 要走的客人的气泡放到别人的气泡下面：从邻座头上经过时，不挡住邻座的点单和茶杯（还是在门板上面）
-    this.bubbleLayer.setDepth(15.5 + this.seat * 0.01);
+    this.bubbleLayer.setDepth(15.5 + (this.seat ?? 3.5) * 0.01);
     if (!angry) this.say('bye');
     else if (this.bubbleLeft && this.mode === 'speech' && this.speech && !this.speechInOrder) this.showSpeech(this.speechLine, false);
     // 桌上的茶慢慢收走
