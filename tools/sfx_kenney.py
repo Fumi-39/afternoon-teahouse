@@ -1,7 +1,7 @@
 """
-用 Kenney 的 CC0 音效素材做几个音效的「试听候选」，只放在音效试听页上比较。
-（v0.2.1 时游戏里用过其中 7 个；2026-12-12 Fumi 说代码做的更好，v0.2.2 起游戏里的音效全部回到 make_sfx.py 合成，
- 这个脚本不再往游戏里放东西，以前的 --install 开关也拿掉了。）
+用 Kenney 的 CC0 音效素材做几个音效的「试听候选」；--install 把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）。
+（v0.2.1 时游戏里用过其中 7 个；v0.2.2 全部换回 make_sfx.py 合成；2026-12-18 Fumi 在试听页上一个一个比过，
+ 定了 6 个用这里的候选，见 PICKS。端给客人还是 make_sfx.py 做的。）
 
 素材：kenney.nl 官方页面下载的 5 个音效包（许可都是 CC0，公有领域，不用署名）：
   impact-sounds（Impact Sounds 1.0）、interface-sounds（Interface Sounds 1.0）、rpg-audio（RPG Audio）、
@@ -11,10 +11,13 @@
 用法：
   python tools/sfx_kenney.py --src F:/teahouse-tools/scratch/sfx-dl
   python tools/sfx_kenney.py --src F:/teahouse-tools/scratch/sfx-dl --only open_a,tap_b   # 只重做这几个
+  python tools/sfx_kenney.py --install                                                    # 选定的放进游戏（不用 --src）
 
 写：
   public/samples/sfx/<候选>.mp3      试听候选：单声道、48000Hz、LAME VBR -q:a 4（和游戏里的音效一样）
-  public/samples/sfx/<音效>_now.mp3  v0.2.0 时游戏里的代码版（试听页上的「v0.2.0」）。这个脚本只读不写：游戏里现在是 v0.2.2 的新版本，不能再复制过来
+  public/samples/sfx/<音效>_now.mp3  v0.2.0 时游戏里的代码版（试听页上的「v0.2.0」）。这个脚本只读不写
+                                     （button_now、canister_now 由 make_sfx.py 照 v0.2.0 的配方写，见那边的 KENNEY_IN_GAME）
+  src/assets/sfx/<音效>.mp3          只有 --install 写：把 PICKS 里选定的候选原样复制进游戏
   <草稿目录>/wav/<候选>.wav           编码前的波形（32 位浮点）
   <草稿目录>/overview.png            一览图（波形、频谱、开头结尾 5 毫秒）
   <草稿目录>/stats.json              每个候选的检查数字（从 MP3 解码回来量的）
@@ -35,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -51,6 +55,7 @@ import make_sfx as ms  # noqa: E402
 SR = ms.SR
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "samples" / "sfx"
+GAME_SFX = ROOT / "src" / "assets" / "sfx"
 DEFAULT_SCRATCH = Path("F:/teahouse-tools/scratch/sfx-kenney")
 
 LIMIT_DB = -4.0         # WAV 峰值上限（MP3 编码会多出零点几 dB）
@@ -266,6 +271,18 @@ CANDS: list[Cand] = [
 # 每个音效：v0.2.0 时游戏里的代码版（<音效>_now.mp3，一览图里拿来比较；place 是 v0.2.1 新加的，没有 v0.2.0 的版本）
 NOW = ["open", "close", "button", "tap", "canister", "serve"]
 
+# 游戏里用哪个候选（2026-12-18 Fumi 在试听页上一个一个比过定的）：--install 把它们原样复制成 src/assets/sfx/<音效>.mp3。
+# 前 4 个就是 v0.2.1 游戏里用过的；放茶叶换成「茶叶 B」，放到出餐台换成「托盘 A」（v0.2.1 是 canister_c、place_c）。
+# 端给客人不在这里：用 make_sfx.py 在 v0.2.2 做的代码版。这 6 个 make_sfx.py 不往游戏里写（那边的 KENNEY_IN_GAME）。
+PICKS = {
+    "open": "open_a",
+    "close": "close_c",
+    "button": "button_a",
+    "tap": "tap_a",
+    "canister": "canister_b",
+    "place": "place_a",
+}
+
 
 # ---------------------------------------------------------------- 处理
 
@@ -370,8 +387,17 @@ def main():
     ap.add_argument("--src", default="", help="下载的 Kenney 包所在的文件夹（每个包一个子文件夹，解压在 <包>/x/）")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     ap.add_argument("--only", default="", help="只重做这几个候选，用逗号分开")
+    ap.add_argument("--install", action="store_true", help="不做候选，只把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）")
     args = ap.parse_args()
 
+    if args.install:
+        # 两个脚本要说好同一批音效：这里放进游戏的，make_sfx.py 就不能再往游戏里写，反过来也一样
+        if set(PICKS) != set(ms.KENNEY_IN_GAME):
+            sys.exit(f"PICKS 和 make_sfx.py 的 KENNEY_IN_GAME 对不上：{sorted(PICKS)} / {sorted(ms.KENNEY_IN_GAME)}")
+        for sound, cid in PICKS.items():
+            shutil.copyfile(OUT_DIR / f"{cid}.mp3", GAME_SFX / f"{sound}.mp3")
+            print(f"游戏里的 {sound}.mp3 ← 候选 {cid}")
+        return
     if not args.src:
         sys.exit("做候选要给 --src（下载的 Kenney 包所在的文件夹）")
 

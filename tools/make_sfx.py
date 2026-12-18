@@ -1,15 +1,17 @@
 """
-游戏音效（19 个，另有 2 个只给试听页）：全部用代码合成，不用任何外部素材。
-（2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，又全部换回代码合成：
- 打开/关上面板、拿起茶、放到出餐台、端给客人重新做了，按钮、放茶叶用回原来的。Kenney 的只留在试听页作比较。）
+用代码合成音效：21 个配方，游戏里用其中 13 个，另外 8 个只写到音效试听页上作比较。不用任何外部素材。
+（2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，v0.2.2 又全部换回代码合成；
+ 12-18 Fumi 在试听页上一个一个比过，定了：打开/关上面板、按按钮、拿起茶、放茶叶、放到出餐台这 6 个用 Kenney 的
+ （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。）
 
 用法：
-  python tools/make_sfx.py                  # 生成全部 21 个音效（19 个游戏用 + 2 个试听用），再全部检查一遍、画一览图
+  python tools/make_sfx.py                  # 生成全部 21 个（13 个游戏用 + 8 个只给试听页），再全部检查一遍、画一览图
   python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 21 个）
 
 写：
-  src/assets/sfx/<id>.mp3          游戏里用的音效：单声道、48000Hz、LAME VBR -q:a 4
-  public/samples/sfx/<id>_v022.mp3  SAMPLE_COPIES 里的几个再复制一份给音效试听页（v0.2.2 新做的）
+  src/assets/sfx/<id>.mp3          游戏里用的音效（13 个）：单声道、48000Hz、LAME VBR -q:a 4
+  public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 6 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
+  public/samples/sfx/<id>_v022.mp3  SAMPLE_COPIES 里的（端给客人）再复制一份给音效试听页
   public/samples/sfx/<id>.mp3      sample=True 的（折扇）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
@@ -42,8 +44,15 @@ SR = 48000
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src" / "assets" / "sfx"
 SAMPLE_DIR = ROOT / "public" / "samples" / "sfx"
-# v0.2.2 新做的几个，复制给音效试听页（和以前的代码版、Kenney 的候选放在一起比）
-SAMPLE_COPIES = ["open", "close", "tap", "place", "serve"]
+# 游戏里用 Kenney 的 6 个（2026-12-18 Fumi 定的，由 tools/sfx_kenney.py --install 放进游戏）：
+# 这里的代码版只写到试听页上的这些文件，不碰 src/assets/sfx/ 里的。
+# open/close/tap/place 是 v0.2.2 做的（试听页上的「v0.2.2」），button/canister 是 v0.2.0 的配方（试听页上的「v0.2.0」）
+KENNEY_IN_GAME = {
+    "open": "open_v022", "close": "close_v022", "tap": "tap_v022", "place": "place_v022",
+    "button": "button_now", "canister": "canister_now",
+}
+# 游戏里用的代码版，再复制一份给音效试听页（文件名 <id>_v022.mp3，和 Kenney 的候选放在一起比）
+SAMPLE_COPIES = ["serve"]
 DEFAULT_SCRATCH = Path(os.environ.get("TEAHOUSE_SFX_SCRATCH", "F:/teahouse-tools/scratch/sfx"))
 BASE_SEED = 20261211
 
@@ -347,7 +356,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（19 个游戏用 + 2 个只给试听页的折扇）
+# ---------------------------------------------------------------- 音效配方（21 个：13 个游戏用；游戏里改用 Kenney 的 6 个和 2 个折扇只给试听页）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -375,7 +384,8 @@ def cup_modes(rng, f0):
     return modes
 
 
-# 游戏里的那只小茶杯（拿起、放到托盘、端上桌都是它，所以三个声音里杯子的音一样）。基音 2349Hz = D7，在 D 宫里
+# v0.2.2 的那只小茶杯（拿起、放到托盘、端上桌都是它，所以三个声音里杯子的音一样；12-18 起游戏里只有「端给客人」用它）。
+# 基音 2349Hz = D7，在 D 宫里
 CUP = cup_modes(rng_for("cup"), 2349.3)
 
 
@@ -940,13 +950,20 @@ def draw_overview(rows, path):
 
 # ---------------------------------------------------------------- 主程序
 
+def in_game(sid):
+    """这个配方做出来的是不是游戏里用的（不是只给试听页的折扇，也不是游戏里改用 Kenney 的那 6 个）"""
+    return not SOUNDS[sid]["sample"] and sid not in KENNEY_IN_GAME
+
+
 def mp3_path_for(sid):
-    """游戏音效放 src/assets/sfx/，只给试听页的放 public/samples/sfx/"""
+    """游戏音效放 src/assets/sfx/；只给试听页的（折扇、游戏里改用 Kenney 的代码版）放 public/samples/sfx/"""
+    if sid in KENNEY_IN_GAME:
+        return SAMPLE_DIR / f"{KENNEY_IN_GAME[sid]}.mp3"
     return (SAMPLE_DIR if SOUNDS[sid]["sample"] else OUT_DIR) / f"{sid}.mp3"
 
 
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的 19 个游戏音效和 2 个试听用的")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：13 个游戏用 + 8 个只给试听页")
     ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
@@ -992,7 +1009,7 @@ def main():
         mp3_path = mp3_path_for(sid)
         wav_path = wav_dir / f"{sid}.wav"
         if not mp3_path.exists():
-            print(f"缺 {sid}.mp3，跳过")
+            print(f"缺 {mp3_path.relative_to(ROOT).as_posix()}，跳过")
             continue
         dec = decode(ffmpeg, mp3_path)
         st = measure(dec)
@@ -1004,7 +1021,7 @@ def main():
         st["limiter_db"] = limiter_db.get(sid, old.get(sid, {}).get("limiter_db"))
         st["zh"] = spec["zh"]
         results[sid] = st
-        if not spec["sample"]:
+        if in_game(sid):
             total_bytes += st["bytes"]
         rows.append((sid, spec["zh"], dec, st, st["bytes"]))
 
@@ -1028,8 +1045,9 @@ def main():
               f"{st['true_peak_dbfs']:6.1f} {st['rms100_dbfs']:7.1f} {st['k100_db']:6.1f} {st['phone_k100_db']:6.1f} "
               f"{st['clipped_samples']:4d} {st['head5_rel_db']:6.1f} {st['tail5_rel_db']:6.1f} {st['onset_ms']:6.2f} "
               f"{st['low300_pct']:6.1f} {st['above5k_pct']:5.1f} {st['centroid_hz']:6d} {st['limiter_db'] or 0:6.1f}")
-    n_game = sum(1 for s in results if not SOUNDS[s]["sample"])
-    print(f"\n游戏里 {n_game} 个，{total_bytes / 1024:.1f} KB（另有 {len(results) - n_game} 个只给试听页）")
+    n_game = sum(1 for s in results if in_game(s))
+    print(f"\n游戏里用的代码版 {n_game} 个，{total_bytes / 1024:.1f} KB（另有 {len(results) - n_game} 个只给试听页；"
+          f"游戏里还有 {len(KENNEY_IN_GAME)} 个是 Kenney 的，不在这里）")
     if "combo" in results:
         print("combo 升高后：", {k: v for k, v in results["combo"].items() if k.startswith("rate")})
 
