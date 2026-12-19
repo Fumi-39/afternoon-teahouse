@@ -38,6 +38,8 @@ const ROW = {
 };
 // 茶罐有三个，canisterSlot 要算三次
 const ROW_W = Object.values(ROW).reduce((a, b) => a + b, 0) + ROW.canisterSlot * 2;
+/** 出餐托盘上三格的间距（不缩放时）；一样东西画得比这个宽，挨着的两样就叠在一起了（CounterView.serveItemScale） */
+export const SERVE_GAP = 112;
 /** 一只蒸笼（泥炉）占多宽、和左边隔多远：放在出餐托盘和小木桶中间，一只一只往右排 */
 const STEAMER_W = 190;
 const STEAMER_GAP = 30;
@@ -149,8 +151,8 @@ export function layoutFor(W: number, H: number, safe: Insets, btnH: number, seal
   // 柜台上东西的底边：下面还要放茶罐的名字，并且躲开 iPhone 底部的横条
   const baseY = Math.min(752, H - safe.bottom - 50);
   const brewX = [teaTrayX - 72 * s, teaTrayX + 72 * s];
-  // 托盘红色的盘面大约是中心左右各 172：三杯往中间收（原来 128，最左边那杯放到盘沿上了，看起来歪）
-  const serveGap = 112;
+  // 托盘红色的盘面大约是中心左右各 170：三杯往中间收（原来 128，最左边那杯放到盘沿上了，看起来歪）
+  const serveGap = SERVE_GAP;
   const serveX = [serveTrayX - serveGap * s, serveTrayX, serveTrayX + serveGap * s];
   const half = (cx: number, w: number): [number, number] => [cx - w / 2, cx + w / 2];
 
@@ -191,8 +193,9 @@ export function layoutFor(W: number, H: number, safe: Insets, btnH: number, seal
     serveTrayX,
     serveTrayW: ROW.serveTray * s,
     serveX,
-    // 杯底放在红色盘面的中间（原来放在盘子前沿上）
-    serveY: baseY - 40 * s,
+    // 出餐托盘上东西的底边：站在红色盘面靠前、前沿上面一点（和茶盘上的茶一样）。
+    // 托盘 2026-12-19 照茶盘的角度重画后矮了（112 → 93 高），从 40 改成 33
+    serveY: baseY - 33 * s,
     bucketX,
     steamerX,
     hit: {

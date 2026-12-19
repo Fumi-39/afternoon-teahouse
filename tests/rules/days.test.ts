@@ -64,7 +64,11 @@ for (const plan of Object.values(DAYS)) {
       for (const pose of STAND_POSES) names.add(`${c.kind}_${pose}`);
       for (const pose of SIT_POSES) names.add(`${c.kind}_sit_${pose}`);
     }
-    if ((plan.steamers ?? []).length > 0) names.add('stove');
+    // 泥炉和盖在蒸笼上的锅前沿（stove_front，tools/day1_art.py 从泥炉的图里切出来的）
+    if ((plan.steamers ?? []).length > 0) {
+      names.add('stove');
+      names.add('stove_front');
+    }
     for (const s of plan.steamers ?? []) {
       names.add(steamerTexture(s.item, false));
       names.add(steamerTexture(s.item, true));

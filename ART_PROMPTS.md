@@ -671,3 +671,71 @@ An original chibi character, about 2.5 heads tall: Xiaoman, a warm, hardworking 
 ```
 An original chibi character, about 2.5 heads tall: Xiaoman's grandmother, the retired former owner of the teahouse, a dignified, kind and quietly proud elderly lady in her late seventies. She must look clearly different from the grandma in the first reference image: she wears NO glasses; she has short, neat, softly waved snow-white hair, held back on one side with a simple dark wooden hair comb; she stands upright and elegant; she has a calm, knowing smile and gentle laugh lines around her eyes. She wears a long-sleeved deep chestnut-brown traditional Chinese jacket with a standing collar, a subtle tone-on-tone cloud pattern and cloth frog buttons down the front, a long, plain charcoal-grey skirt to her ankles and black cloth shoes, and a small pale-green jade bangle on one wrist. She holds a small round purple-clay (zisha) teapot carefully in both hands in front of her. Full body, standing, turned slightly toward the viewer in a three-quarter view facing the right side of the picture (the same angle as the references). Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, feet fully visible.
 ```
+
+## 11. D6：照柜台的角度重画蒸笼、小笼包、出餐托盘，还有第 3 天的桂花糕（2026-12-19，Fumi 试玩第 2 天后提的）
+
+Fumi 发现：
+- 蒸笼和小笼包是从很高的地方往下看的（笼口差不多是正圆），放在小泥炉上、端到茶桌上，角度都对不上；
+- 出餐托盘也比旁边的茶盘看得高，像一块平放的牌子；红色的边还有锯齿（锯齿是小克处理时描边弄出来的，原图是干净的，处理脚本另外改）。
+
+柜台上已经定了的东西，都是「从正前方稍微往下看」：小泥炉、茶盘、玻璃杯、木桶，圆口看起来是很扁的椭圆，前面的侧面看得清楚。这次照这个角度重画。
+第 3 天的笼装桂花糕、盘装桂花糕（D5a-3、D5a-4）也是一样的问题，一起重画，省得做第 3 天时再等一轮。
+
+角度参考图：`art_ref/counter_angle.png`。这张是小克把已经定了的泥炉（d5a-1 v3）、茶盘（c6a-3 v1）、绿茶（b1-4 v3）、木桶（c6a-5 v1）按游戏里的相对大小拼成的，放在米白底上。
+
+改图的几条照 D5 的做法：每一张都拿同一个变体号的「重画」那张来改（D6-2、D6-3 改 D6-1 的同号；D6-6 改 D6-5 的同号），这样笼子、盘子一模一样，游戏里换图时不跳。
+
+每条提示词怎么拼：
+- 重画的几条（D6-1、D6-5）：内容段 + 下面的「角度 REFERENCE」+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE；
+- 出餐托盘（D6-4）：内容段 + 它自己的 REFERENCE 段 + 第 8 节的 STRETCH RULES + 第 2 节的 STYLE；
+- 改图的几条（D6-2、D6-3、D6-6）：内容段 + 第 2 节的 OBJECT RULES + 第 2 节的 STYLE（不用 REFERENCE 段）。
+中间空一行。
+
+角度 REFERENCE（重画的几条用，代替通用的）：
+```
+REFERENCE: The first attached image shows four objects that are already in the game: a clay stove, a wooden tea tray, a glass of green tea and a wooden bucket. Match them exactly in viewing angle: seen from the front and only slightly from above (about 20 degrees), so every round opening or rim appears as a thin, flat ellipse only about one quarter as tall as it is wide, and the front side of each object is clearly visible. The second attached image shows the dish to redraw: keep its design, its colors and its details, but NOT its high, top-down viewing angle. Match the first image in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+```
+
+在手机上的大小（审图时按这个缩小看）：蒸笼、点心约 56pt 宽；出餐托盘约 200pt 宽，和茶盘一样高。
+
+### D6-1　一笼小笼包（重画：照柜台的角度）
+透明背景，OBJECT。参考图按这个顺序传：`art_ref/counter_angle.png`、`art_ref/xiaolongbao.png`。比例 3:2（横）。
+```
+A round bamboo steamer basket of xiaolongbao soup dumplings, open with no lid: the same basket and the same dumplings as in the second reference image (warm golden-brown woven bamboo, a neat woven rim, a small bamboo clip on the front, plump pale dumplings with fine twisted pleats on top, resting on fresh green cabbage leaves), but seen from the much lower viewing angle of the first reference image. The top rim of the basket is a thin, flat ellipse, and the woven bamboo side wall is clearly visible below it as a wide band. The basket is wide and fairly shallow: about two and a half times as wide as the height of its side wall. Seven plump dumplings are piled in a gentle mound so that their pleated tops rise clearly above the rim; the front rim hides only their lower parts, and a few cabbage leaf edges peek out. The bottom edge of the basket is also a flat ellipse, so the basket sits level on a stove or a table. Bold, simple silhouette, recognizable as a steamer of dumplings when shown about 56 points wide on a phone.
+```
+
+### D6-2　盖着盖子的一笼（改图：给 D6-1 同号的那张盖上盖子）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6-1_steamer_xlb_vN.png`（N 和这张的变体号一样）。比例 3:2（横）。
+```
+Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, viewing angle, woven side wall, rim, clip, outline, highlights and colors, and the same framing and margins. Put its matching woven bamboo lid on top: a low, slightly domed round lid of the same warm golden-brown bamboo, woven in the same style, fitting snugly on the rim and seen from the same low angle, with a few neat concentric rings of woven bamboo strips on top and a small bamboo knob in the center. The dumplings and the cabbage leaves are now hidden under the lid, so none of them are visible. Nothing else changes.
+```
+
+### D6-3　笼里装着桂花糕的一笼（改图：把 D6-1 同号那张里的小笼包换成桂花糕）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6-1_steamer_xlb_vN.png`（N 和这张的变体号一样）。比例 3:2（横）。
+```
+Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, viewing angle, woven side wall, rim, clip, outline, highlights and colors, and the same framing and margins. Change only what is inside it: remove all of the dumplings and all of the cabbage leaves, and fill the basket instead with freshly steamed osmanthus rice cakes resting on a piece of pale steamed cotton cloth: neat, soft, pale cream-white square cakes, slightly translucent, with tiny golden osmanthus flower specks mixed inside, stacked in a low, tidy pile so that their tops show clearly above the rim. The cakes are plain: no honey, no syrup and no flowers on top. Nothing else changes.
+```
+
+### D6-4　出餐托盘（重画：和茶盘一样的角度、高矮、边框）
+和茶盘还是要一眼分得开：朱红漆、两头各一个云纹小把手。游戏里可能把中间横向拉长，所以用 STRETCH RULES。
+透明背景，STRETCH。参考图按这个顺序传：`art_inbox/c6a-3_tea_tray_v1.png`（茶盘）、`art_inbox/c6a-4_serve_tray_v2.png`（原来的出餐托盘）。比例选最宽的（约 4:1；给不了就 3:1）。
+它自己的 REFERENCE 段：
+```
+REFERENCE: The first attached image is the wooden tea tray that sits right next to this tray in the game: match its viewing angle, its depth, its rim height and its thickness exactly. The second attached image is the red serving tray being replaced: keep its vermilion lacquer color and its two small cloud-scroll handles, but NOT its high, top-down viewing angle. Match the first image in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+```
+内容段：
+```
+A long, low rectangular serving tray of warm vermilion-red lacquered wood, with one small carved cloud-scroll handle at each short end, drawn exactly like the wooden tea tray in the first reference image in viewing angle, depth, rim and thickness: seen from the front and only slightly from above, so its flat inside is a narrow band, a low raised rim of darker red-brown wood runs all around it, and the front face of the rim is visible as a thin strip along the bottom. In the picture it is about five times as wide as it is tall. The inside is a smooth, plain, evenly colored lacquer surface, completely empty, with soft highlights from the upper left. Clean, smooth, even edges.
+```
+
+### D6-5　淋了蜜的桂花糕（重画：照柜台的角度）
+透明背景，OBJECT。参考图按这个顺序传：`art_ref/counter_angle.png`、`art_ref/osmanthus_cake.png`。比例 3:2（横）。
+```
+A small round porcelain plate of three osmanthus rice cakes glazed with osmanthus honey: the same plate and the same cakes as in the second reference image (a cream-white plate with a thin celadon-green rim and a painted osmanthus branch, soft pale cream-white square cakes, glossy amber honey syrup on top with golden osmanthus flowers), but seen from the much lower viewing angle of the first reference image. The plate is a thin, flat ellipse with its front edge visible; the three cakes stand on it as small soft blocks, two at the back and one in front, so their front sides and their honey-glazed tops are both visible, with a little honey running down their sides and pooling on the plate. Bold, simple silhouette, recognizable when shown about 56 points wide on a phone.
+```
+
+### D6-6　原味桂花糕（改图：把 D6-5 同号那张上的蜜去掉）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6-5_cake_honey_vN.png`（N 和这张的变体号一样）。比例 3:2（横）。
+```
+Edit the attached image. Keep the plate exactly the same: the same shape, size, position, viewing angle, painted rim and branch decoration, outline, highlights and colors, and the same framing and margins. Keep the three cakes in exactly the same shape, size and position. Change only their tops and the plate around them: remove all of the glossy amber honey syrup, all of the drips and pools of syrup, and all of the golden osmanthus flowers sitting on top of and around the cakes. The cakes are now plain: soft, matte, pale cream-white square rice cakes with only a few tiny golden osmanthus specks mixed inside them, and the plate around them is clean. Nothing else changes.
+```

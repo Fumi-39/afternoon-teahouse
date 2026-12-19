@@ -6,7 +6,7 @@ import type { DayState, ItemId, SteamerPlan, Spot, TeaId } from '../../game/rule
 import { itemTexture, steamerTexture, teaTexture } from '../../game/images';
 import { CATALOG } from '../../data/catalog';
 import { COLOR, text } from '../../ui/widgets';
-import { COUNTER_TOP, type DayLayout } from './dayLayout';
+import { COUNTER_TOP, SERVE_GAP, type DayLayout } from './dayLayout';
 
 export const TEAS: TeaId[] = ['green', 'red', 'chrysanthemum'];
 const TEA_LABEL: Record<TeaId, string> = { green: '绿茶', red: '红茶', chrysanthemum: '菊花' };
@@ -17,7 +17,11 @@ const LIFT = 16;
 /** 进度圈：填充的颜色（青绿，和暖色的店堂分得开）、半径 */
 const RING_FILL = 0x4f9a7e;
 const RING_R = 24;
-/** 蒸笼的底边坐在锅里：从泥炉底边往上泥炉高度的这么多 */
+/**
+ * 蒸笼的底边坐在锅里：从泥炉底边往上泥炉高度的这么多。
+ * 蒸笼图底下有 7 像素空白，所以看得见的笼底在泥炉图的第 46 行左右，比锅前沿（第 41 行）低一点，
+ * 被盖在上面的锅前沿（stove_front）挡住
+ */
 const BASKET_SEAT = 0.58;
 
 export type CounterHit =
@@ -93,6 +97,10 @@ export class CounterView {
       const x = L.steamerX[i];
       const stove = scene.add.image(x, L.baseY, 'stove').setOrigin(0.5, 1).setScale(s).setDepth(D);
       this.stoves.push(stove);
+      // 锅的前沿和外壁（stove_front，tools/day1_art.py 从泥炉的图里切出来的）再画一层盖在蒸笼上面：
+      // 笼底藏在锅沿后面，看起来是坐在锅里，不是摆在锅前面（2026-12-19）。它只留泥炉完全不透明的地方、
+      // 颜色和泥炉逐像素一样，空着时叠上去看不出来（泥炉边上半透明的那一圈不会叠两遍变深）
+      scene.add.image(x, L.baseY, 'stove_front').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.5);
       this.baskets.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
       // 泥炉下面写蒸的是什么（和茶罐一样，不只靠图认）
       text(scene, x, L.baseY + 2, CATALOG.items[p.item].name, 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
@@ -120,7 +128,7 @@ export class CounterView {
   sync(state: DayState, brewMs: number, selected: Spot | null): void {
     const now = this.scene.time.now;
     const L = this.L;
-    let glowAt: { x: number; y: number; h: number } | null = null;
+    let glowAt: { x: number; y: number; w: number; h: number } | null = null;
 
     state.brew.forEach((slot, i) => {
       const dry = this.brewDry[i];
@@ -145,7 +153,7 @@ export class CounterView {
         this.nextSteam[i] = now + 520;
         this.steam(L.brewX[i], y - done.displayHeight * 0.85);
       }
-      if (isSel) glowAt = { x: L.brewX[i], y: y - done.displayHeight / 2, h: done.displayHeight };
+      if (isSel) glowAt = { x: L.brewX[i], y: y - done.displayHeight / 2, w: done.displayWidth, h: done.displayHeight };
       // 拿在手上的也照样画（泡好了打勾），不然看不出泡好了没有
       if (slot.phase === 'brewing') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, slot.elapsedMs / Math.max(1, brewMs), false, now);
       else if (slot.phase === 'ready') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, 1, true, now);
@@ -177,7 +185,7 @@ export class CounterView {
       else this.steamRingPos[i] = this.drawRing(ring, x, top, 1, true, now);
       const n = slot.phase === 'ready' ? slot.count : 0;
       this.steamCount[i].setVisible(n > 1).setText(`×${n}`).setY(y - 20 * L.s);
-      if (isSel) glowAt = { x, y: y - basket.displayHeight / 2, h: basket.displayHeight };
+      if (isSel) glowAt = { x, y: y - basket.displayHeight / 2, w: basket.displayWidth, h: basket.displayHeight };
     });
 
     state.serve.forEach((item, i) => {
@@ -188,13 +196,17 @@ export class CounterView {
         return;
       }
       const y = L.serveY - (isSel ? LIFT : 0);
-      img.setTexture(itemTexture(item)).setVisible(true).setY(y);
-      if (isSel) glowAt = { x: L.serveX[i], y: y - img.displayHeight / 2, h: img.displayHeight };
+      img.setTexture(itemTexture(item)).setScale(this.serveItemScale(item)).setVisible(true).setY(y);
+      if (isSel) glowAt = { x: L.serveX[i], y: y - img.displayHeight / 2, w: img.displayWidth, h: img.displayHeight };
     });
 
-    const g = glowAt as { x: number; y: number; h: number } | null;
+    const g = glowAt as { x: number; y: number; w: number; h: number } | null;
     if (g) {
-      this.glow.setVisible(true).setPosition(g.x, g.y).setDisplaySize(g.h * 1.9, g.h * 1.9);
+      // 光圈按高度算；扁的东西（照柜台角度画的蒸笼、小笼包，约 2:1）再按宽度保底，左右也露得出光。
+      // 茶杯的宽高比都不超过 1.27（=1.9/1.5；最宽的菊花茶 120×99 是 1.21），按高度那个大，光圈和以前一样
+      // （2026-12-19 复查时发现扁的东西光圈比东西还窄）。换茶的图时留意这个比例
+      const d = Math.max(g.h * 1.9, g.w * 1.5);
+      this.glow.setVisible(true).setPosition(g.x, g.y).setDisplaySize(d, d);
     } else {
       this.glow.setVisible(false);
     }
@@ -263,6 +275,16 @@ export class CounterView {
     return { x: this.L.steamerX[index], y: this.basketBottom() - h / 2 - (lifted ? LIFT : 0) };
   }
 
+  /**
+   * 出餐台上一样东西画多大：一般是 s × serveScale。点心（一笼小笼包、一盘桂花糕）的图比一杯茶宽
+   * （2026-12-19 照柜台的角度重画以后约 2:1），再缩到一格宽（SERVE_GAP），挨着的两样才不会叠在一起。
+   * 茶的图都不比一格宽，大小和以前一样。
+   */
+  serveItemScale(item: ItemId): number {
+    const w = this.scene.textures.get(itemTexture(item)).getSourceImage().width as number;
+    return this.L.s * Math.min(this.L.serveScale, SERVE_GAP / Math.max(1, w));
+  }
+
   /** 蒸笼上那一笼画多大（换成点心的图飞出去时，从这个大小开始缩） */
   steamerItemScale(item: ItemId): number {
     const basketW = (this.scene.textures.get('steamer_lid').getSourceImage().width as number) * this.L.s;
@@ -276,7 +298,7 @@ export class CounterView {
    */
   spotPos(spot: Spot, item?: ItemId, lifted = false): { x: number; y: number } {
     const L = this.L;
-    const scale = spot.at === 'serve' ? L.s * L.serveScale : L.s;
+    const scale = spot.at === 'serve' ? (item ? this.serveItemScale(item) : L.s * L.serveScale) : L.s;
     if (spot.at === 'steam') return this.steamerPos(spot.index, lifted);
     const h = item ? (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * scale : 100 * L.s;
     const up = lifted ? LIFT : 0;

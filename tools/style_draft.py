@@ -205,16 +205,30 @@ def fit_box(img: Image.Image, box: tuple[int, int]) -> Image.Image:
     return pm
 
 
-def add_outline(img: Image.Image, px: float) -> Image.Image:
-    """沿外轮廓加一圈统一粗细的深茶褐描边（在导出尺寸上加，所以所有图看起来一样粗）"""
+def add_outline(img: Image.Image, px: float, aa: bool = False) -> Image.Image:
+    """沿外轮廓加一圈统一粗细的深茶褐描边（在导出尺寸上加，所以所有图看起来一样粗）
+
+    aa=True：在 4 倍大小上算描边再缩回来，描边带抗锯齿。
+    不加的话，长长的、差不多水平的边（托盘的上下沿）上，描边会一格一格地跳，看着像锯齿（2026-12-19 Fumi 指出）。
+    """
     if px <= 0:
         return img
     pad = int(np.ceil(px)) + 2
     base = Image.new("RGBA", (img.width + pad * 2, img.height + pad * 2), (0, 0, 0, 0))
     base.paste(img, (pad, pad))
     a = np.asarray(base)[..., 3].astype(np.float32) / 255
-    dist = ndimage.distance_transform_edt(a < 0.5)
-    ring = np.clip(px + 0.5 - dist, 0, 1)
+    if aa:
+        k = 4
+        h, w = a.shape
+        big = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w * k, h * k), Image.BILINEAR))
+        # 这里量的是到最近的「里面那格小像素」（放大后的）中心的距离，比轮廓线（透明度 0.5 的地方）远半个小像素，
+        # 所以加回 0.5 / k；这样直边上和下面那种描边一样粗（2026-12-19 复查时量过：px=1.5、2 都对上）。
+        # 弧线和斜边上下面那种本来就偏粗一点，这种细一点，多在 0.1 像素以内（45° 斜边最多约 0.11），看不出来
+        dist = ndimage.distance_transform_edt(big < 128) / k  # 换算回导出像素
+        ring = np.clip(px + 0.5 / k - dist, 0, 1).reshape(h, k, w, k).mean(axis=(1, 3))
+    else:
+        dist = ndimage.distance_transform_edt(a < 0.5)
+        ring = np.clip(px + 0.5 - dist, 0, 1)
     ring = np.maximum(ring, a)
     stroke = np.zeros((base.height, base.width, 4), np.uint8)
     stroke[..., :3] = INK

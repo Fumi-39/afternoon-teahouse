@@ -32,9 +32,10 @@ KINDS = {
     "canister": {"box_pt": (50, 64), "outline_px": 2.0, "soft_edge": False},
     "kettle": {"box_pt": (80, 72), "outline_px": 2.0, "soft_edge": False},
     "bucket": {"box_pt": (62, 58), "outline_px": 2.0, "soft_edge": False},
-    # 两种托盘在游戏里会把中间一段横向拉长（九宫格），这里只导出一个适中的长度
-    "tray_tea": {"box_pt": (150, 50), "outline_px": 1.5, "soft_edge": False},
-    "tray_serve": {"box_pt": (200, 66), "outline_px": 1.5, "soft_edge": False},
+    # 两种托盘在游戏里会把中间一段横向拉长（九宫格），这里只导出一个适中的长度。
+    # aa：描边带抗锯齿（托盘长长的上下沿，不加的话描边一格一格地跳，像锯齿；2026-12-19 起）
+    "tray_tea": {"box_pt": (150, 50), "outline_px": 1.5, "soft_edge": False, "aa": True},
+    "tray_serve": {"box_pt": (200, 66), "outline_px": 1.5, "soft_edge": False, "aa": True},
     "table": {"box_pt": (130, 66), "outline_px": 2.0, "soft_edge": False},
     # 纸：对话框、目标、结算单、暂停菜单，四边都会拉长；导出大一点，四个角才清楚
     "panel": {"box_pt": (300, 150), "outline_px": 0.0, "soft_edge": False},
@@ -47,7 +48,11 @@ KINDS = {
     # 第 2 天起（2026-12-18 D5）：泥炉和放在上面的蒸笼。盖着的蒸笼、打开的一笼小笼包用同一个框，
     # 两张图是同一张原图改出来的，大小、位置几乎一样，蒸好时换图不跳
     "stove": {"box_pt": (90, 60), "outline_px": 2.0, "soft_edge": False},
-    "steamer": {"box_pt": (70, 70), "outline_px": 2.0, "soft_edge": False},
+    "steamer": {"box_pt": (70, 70), "outline_px": 2.0, "soft_edge": False, "aa": True},
+    # 端给客人的点心（小笼包、桂花糕；2026-12-19 D6 照柜台的角度重画以后）：从前面稍微往下看，图是扁的（约 2:1），
+    # 所以框比 food 宽（72pt，比一杯茶宽一些，和真的一笼、一盘差不多）；描边带抗锯齿。
+    # 出餐台上一格放不下这么宽，游戏里会缩到一格宽（CounterView.serveItemScale）
+    "dish": {"box_pt": (72, 60), "outline_px": 2.0, "soft_edge": True, "aa": True},
 }
 
 # 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
@@ -66,7 +71,8 @@ JOBS = [
     ("c6a-1_canisters_v1.png", "canister", ["canister_green", "canister_red", "canister_chrys"]),
     ("c6a-2_kettle_v3.png", "kettle", ["kettle"]),
     ("c6a-3_tea_tray_v1.png", "tray_tea", ["tray_tea"]),
-    ("c6a-4_serve_tray_v2.png", "tray_serve", ["tray_serve"]),
+    # 出餐托盘：2026-12-19 D6 照茶盘的角度重画，3 号（高矮、前沿厚薄最接近茶盘；1 号太扁太薄）
+    ("d6-4_serve_tray_v3.png", "tray_serve", ["tray_serve"]),
     ("c6a-5_bucket_v1.png", "bucket", ["bucket"]),
     ("c6a-6_red_tea_pair_v2.png", "food", ["tea_red_dry", "tea_red"]),
     ("c6a-7_chrys_tea_pair_v2.png", "food", ["tea_chrys_dry", "tea_chrys"]),
@@ -87,11 +93,13 @@ JOBS = [
     ("c6c-2_hand_v2.png", "hand", ["hand"]),
     ("c6c-3_steam_v1.png", "steam", ["steam"]),
     ("c6c-4_petal_sparkle_v2.png", "fx", ["petal", "sparkle"]),
-    # 第 2 天（D5，小克挑的：泥炉 v3、盖笼 v2，拼在一起蒸笼刚好坐在锅里）
+    # 第 2 天（D5）：泥炉 v3
     ("d5a-1_stove_v3.png", "stove", ["stove"]),
-    ("d5a-2_steamer_lid_v2.png", "steamer", ["steamer_lid"]),
-    ("b1-5_xiaolongbao_v2.png", "steamer", ["steamer_xlb"]),
-    ("b1-5_xiaolongbao_v2.png", "food", ["xiaolongbao"]),
+    # 蒸笼和小笼包（2026-12-19 D6 照柜台的角度重画，小克挑的 1 号：三个帮手分别看角度、放大看毛病、看手机上认不认得出，
+    # 两个排第一、一个排第二；2 号的笼壁像两层叠着、盖笼和开笼对不上）。盖笼、打开的一笼是同一张改出来的，换图不跳
+    ("d6-2_steamer_lid_v1.png", "steamer", ["steamer_lid"]),
+    ("d6-1_steamer_xlb_v1.png", "steamer", ["steamer_xlb"]),
+    ("d6-1_steamer_xlb_v1.png", "dish", ["xiaolongbao"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）
@@ -108,6 +116,12 @@ COPIES = {
     "b1-7b_btn_paper_v2.webp": "btn_paper",
     "b1-7c_btn_seal_v2.webp": "btn_seal",
 }
+
+# 泥炉的「锅前沿」那一层（2026-12-19）：蒸笼坐进锅里，锅的前沿和锅外壁要挡住笼底，看起来才是坐在锅里，
+# 不是摆在锅前面。从处理好的 stove.webp 里只留下锅内口前沿那条弧线以下的部分，存成 stove_front.webp，
+# 游戏里画在蒸笼上面（CounterView）。弧线是在 stove.webp（188×126）上量的：锅内口是个椭圆，
+# 中心 (94, 25.5)、半宽 81、半高 15.5（量了 7 列，前沿亮边的位置都差不到 1 像素）。换了泥炉的图要重新量。
+STOVE_LIP = (94.0, 25.5, 81.0, 15.5)
 
 TITLE_SRC = "c6c-5_title_xingkai_v2.png"
 TITLE_W = 1000  # 标题字导出的宽度（像素）；游戏里按屏幕缩放
@@ -129,7 +143,7 @@ def process(src: str, kind: str, names: list[str]) -> None:
         full = sd.stylize(part, cfg["soft_edge"])
         box = (cfg["box_pt"][0] * sd.SCALE, cfg["box_pt"][1] * sd.SCALE)
         export = sd.sharpen(sd.fit_box(full, box))
-        export = sd.add_outline(export, cfg["outline_px"])
+        export = sd.add_outline(export, cfg["outline_px"], cfg.get("aa", False))
         export.save(OUT / f"{name}.webp", "WEBP", quality=90, method=6)
         sheet = sd.review_sheet(name, original, full, export, method, kind)
         sheet.convert("RGB").save(REVIEW / f"{name}.png")
@@ -251,6 +265,27 @@ def make_title() -> None:
     print(f"title: {TITLE_SRC}；{img.width}×{img.height}px，{kb:.1f}KB")
 
 
+def make_stove_front() -> None:
+    src = OUT / "stove.webp"
+    if not src.exists():
+        print("跳过 stove_front：还没有 stove.webp")
+        return
+    arr = np.asarray(Image.open(src).convert("RGBA")).astype(np.float32)
+    h, w = arr.shape[:2]
+    cx, cy, a, b = STOVE_LIP
+    dx = np.clip(np.abs(np.arange(w) - cx) / a, 0, 1)
+    lip = cy + b * np.sqrt(1 - dx**2)  # 每一列：锅前沿亮边的上沿在第几行（锅口两头以外取椭圆中线）
+    keep = np.clip(np.arange(h)[:, None] - lip[None, :] + 1, 0, 1)  # 上沿那一行按小数部分留一半，边是软的
+    # 只留泥炉本来就完全不透明的地方：泥炉边上那一圈半透明的抗锯齿像素不留，空泥炉叠上它不会把描边叠两遍变深。
+    # 蒸笼真正被挡住的那一块（锅前沿后面）泥炉都是不透明的，挡笼底的效果不变（2026-12-19 复查时量过）
+    keep = keep * (arr[..., 3] >= 250)
+    arr[..., 3] *= keep
+    out = Image.fromarray(arr.astype(np.uint8), "RGBA")
+    # 无损存：颜色和读进来的 stove.webp 逐像素一样，叠在泥炉上看不出接缝
+    out.save(OUT / "stove_front.webp", "WEBP", lossless=True, method=6)
+    print(f"stove_front: 从 stove.webp 切出锅前沿以下，{w}×{h}px")
+
+
 def make_bubble_mirror() -> None:
     """气泡的另一边（小尾巴在右下）：客人往门口走时气泡放在人的左边用。
     不整张左右翻：左上角的阳光高光要留在左上角（屋里的光从左边来）。上面照原样，
@@ -292,6 +327,8 @@ def main() -> None:
         process_trio(src, names, head_px)
     if not only or only in SEATED_STOOL[1]:
         process_stool(*SEATED_STOOL)
+    if not only or only in "stove_front":
+        make_stove_front()
     if not only or only in "title":
         make_title()
     if not only or only in "bubble_r":

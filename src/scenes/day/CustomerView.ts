@@ -17,6 +17,23 @@ const SIT_H = 306;
 const BUB_W = 300;
 const BUB_H_ORDER = 182;
 const BUB_H_SPEECH = 150;
+/**
+ * 点单气泡里的图标：茶放进 76×76 的框，两样隔 96。
+ * 点心（一笼、一盘）的图是扁的（2026-12-19 照柜台的角度重画以后约 2:1）：框放宽到 104，不然在气泡里只有一条；
+ * 有点心时两样隔 112，才不会挨在一起。
+ */
+const ICON = 76;
+const ICON_WIDE = 104;
+const ICON_GAP = 96;
+const ICON_GAP_WIDE = 112;
+const isWideIcon = (w: number, h: number): boolean => w > h * 1.4;
+/**
+ * 端上桌的东西：底边站在桌面上（茶桌图 table.webp 125 高，桌面在第 10～14 行；第 20～45 行是桌子前面的牙板）。
+ * 原来是 44，站在牙板上，看起来悬在桌子前面（2026-12-19 换成照柜台角度画的点心以后很明显，帮手量出来的）
+ */
+const ON_TABLE_Y = 14;
+/** 桌上的东西画多大（桌子远一点，比柜台上小） */
+export const ON_TABLE_SCALE = 0.62;
 /** 气泡原图里小尾巴尖的位置（离左边、离底边） */
 const TAIL_X = 52;
 const TAIL_UP = 6;
@@ -387,16 +404,21 @@ export class CustomerView {
     const cx = this.innerX();
     const top = -h + TAIL_UP;
     const iconY = top + 28 + rowH / 2;
-    const gap = 96;
+    const anyWide = order.some((item) => {
+      const src = this.scene.textures.get(itemTexture(item)).getSourceImage() as { width: number; height: number };
+      return isWideIcon(src.width, src.height);
+    });
+    const gap = anyWide ? ICON_GAP_WIDE : ICON_GAP;
     order.forEach((item, i) => {
       const x = cx + (i - (order.length - 1) / 2) * gap;
       const img = this.scene.add.image(x, iconY, itemTexture(item));
-      const s = Math.min(76 / img.width, 76 / img.height);
+      const wide = isWideIcon(img.width, img.height);
+      const s = Math.min((wide ? ICON_WIDE : ICON) / img.width, ICON / img.height);
       img.setScale(s);
       img.setData('base', s);
       this.icons.push(img);
-      // 上过了的打一个勾（不只靠颜色变淡）
-      const check = text(this.scene, x + 26, iconY + 18, '✓', 22, { color: COLOR.red, bold: true, stroke: COLOR.cream, strokePx: 6 }).setOrigin(0.5);
+      // 上过了的打一个勾（不只靠颜色变淡）；宽的点心勾往右挪一点，还是在图的右下角
+      const check = text(this.scene, x + (wide ? 40 : 26), iconY + 18, '✓', 22, { color: COLOR.red, bold: true, stroke: COLOR.cream, strokePx: 6 }).setOrigin(0.5);
       const done = this.servedFlags[i] === true;
       check.setVisible(done && !speech);
       img.setVisible(!speech);
@@ -443,20 +465,21 @@ export class CustomerView {
         this.checks[i]?.setVisible(true);
       }
     }
-    // 茶摆到他的茶桌上
+    // 茶、点心摆到他的茶桌上
     const L = this.L;
     const n = this.onTable.length;
     const x = this.seatX() + (n === 0 ? 30 : -50) * L.ss;
-    const cup = this.scene.add.image(x, L.tableTop + 44 * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
-    cup.setScale(0.62 * L.ss);
+    const cup = this.scene.add.image(x, L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
+    cup.setScale(ON_TABLE_SCALE * L.ss);
     this.onTable.push(cup);
   }
 
-  /** 桌上的茶的位置（上菜飞过去的终点） */
-  tableSpot(): { x: number; y: number } {
+  /** 桌上那一样的中心（上菜飞过去的终点，落下来和摆好的位置一样，不跳） */
+  tableSpot(item: ItemId): { x: number; y: number } {
     const L = this.L;
     const n = this.onTable.length;
-    return { x: this.seatX() + (n === 0 ? 30 : -50) * L.ss, y: L.tableTop + 10 * L.ss };
+    const h = (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * ON_TABLE_SCALE * L.ss;
+    return { x: this.seatX() + (n === 0 ? 30 : -50) * L.ss, y: L.tableTop + ON_TABLE_Y * L.ss - h / 2 };
   }
 
   /** 头顶（金币从这里飞出去） */

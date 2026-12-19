@@ -48,14 +48,25 @@ GROUPS = [
     ("title", "c6c-5_title_xingkai", 130),
 ]
 
-# 第 2 天起（2026-12-18 卡 D5）：工作台用的那张有红框；三个新人物还没选，等 Fumi 挑（没有红框）
+# 第 2 天起（2026-12-18 卡 D5）：工作台用的那张有红框；三个新人物 Fumi 12-19 选好了（见 FUMI_PICKS）。
+# 蒸笼和出餐托盘 12-19 照柜台的角度重画了（卡 D6），对比图（day2/d6_before_after、d6_stove、d6_tray）是照游戏里的摆法拼的，
+# 不在这里做（草稿脚本 d6_samples.py，不进仓库，见 AGENT_LOG「卡 D6 的挑图」）；
+# 这里只有第 3 天要用的桂花糕（还没选，没有红框）
 DAY2_GROUPS = [
     ("stove", "d5a-1_stove", 220),
-    ("steamer_lid", "d5a-2_steamer_lid", 240),
+    ("d6_cake_honey", "d6-5_cake_honey", 200),
+    ("d6_cake_plain", "d6-6_cake_plain", 200),
     ("student", "d5b-1_student_wait", 420),
     ("xiaoman", "d5b-2_xiaoman", 420),
     ("waipo", "d5b-3_waipo", 420),
 ]
+
+# 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的三个人物
+FUMI_PICKS = {
+    "d5b-1_student_wait": 2,
+    "d5b-2_xiaoman": 1,
+    "d5b-3_waipo": 2,
+}
 
 PAPER = (243, 230, 207)
 INK = (74, 46, 28)
@@ -64,8 +75,8 @@ MAX_W = 1400
 
 
 def chosen_versions() -> dict[str, int]:
-    """day1_art.py 里每个前缀选的是第几张"""
-    picks: dict[str, int] = {}
+    """day1_art.py 里每个前缀选的是第几张（加上 FUMI_PICKS）"""
+    picks: dict[str, int] = dict(FUMI_PICKS)
     srcs = [src for src, _, _ in day1_art.JOBS] + [day1_art.TITLE_SRC]
     for src in srcs:
         m = re.match(r"(.+)_v(\d)\.png$", src)

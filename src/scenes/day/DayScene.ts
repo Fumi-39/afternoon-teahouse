@@ -13,7 +13,7 @@ import { COLOR, button, text } from '../../ui/widgets';
 import { openSettings } from '../settingsPanel';
 import { computeLayout, COUNTER_TOP, DOOR_COVER, ROOM_W, type DayLayout } from './dayLayout';
 import { CounterView, TEAS, type CounterHit } from './CounterView';
-import { CustomerView } from './CustomerView';
+import { CustomerView, ON_TABLE_SCALE } from './CustomerView';
 import { HUD_H, Hud } from './Hud';
 import { Pointer, Toast, noteDialog, openPanel, petals, resultsPanel, storyDialog } from './panels';
 
@@ -504,7 +504,7 @@ export class DayScene extends Phaser.Scene {
             this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held),
             FLY_MS,
             this.counter.steamerItemScale(e.item),
-            L.s * L.serveScale,
+            this.counter.serveItemScale(e.item),
             undefined,
             70,
           );
@@ -578,7 +578,7 @@ export class DayScene extends Phaser.Scene {
           this.counter.hideServe(e.to, FLY_MS);
           // 拿着的是这一杯：从拿起来的高度起飞，落到出餐台后还拿在手上（也是抬高的）
           const held = this.selected?.at === 'brew' && this.selected.index === e.from;
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos({ at: 'brew', index: e.from }, e.item, held), this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held), FLY_MS, L.s, L.s * L.serveScale, undefined, 70);
+          this.counter.fly(itemTexture(e.item), this.counter.spotPos({ at: 'brew', index: e.from }, e.item, held), this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held), FLY_MS, L.s, this.counter.serveItemScale(e.item), undefined, 70);
           if (held) this.selected = { at: 'serve', index: e.to };
           if (this.tut === 'brewing' || this.tut === 'place') {
             this.tutServe = e.to;
@@ -594,9 +594,9 @@ export class DayScene extends Phaser.Scene {
           if (!v) break;
           // 茶杯落到客人桌上时「嗒」一声（和放到出餐台一样，在落下的那一刻响）
           this.time.delayedCall(FLY_MS - 40, () => audio.playSfx('serve'));
-          const to = v.tableSpot();
+          const to = v.tableSpot(e.item);
           // 端上去、倒掉的一定是拿在手上的那一样：从拿起来的高度起飞
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), 0.62 * L.ss, () => v.served(e.item), 110);
+          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), ON_TABLE_SCALE * L.ss, () => v.served(e.item), 110);
           break;
         }
         case 'notWanted':
@@ -632,7 +632,7 @@ export class DayScene extends Phaser.Scene {
   /** 茶盘、出餐台、蒸笼上的东西画多大（出餐台上的小一点，蒸笼上的那一笼大一点） */
   private spotScale(spot: Spot, item: ItemId): number {
     if (spot.at === 'steam') return this.counter.steamerItemScale(item);
-    return spot.at === 'serve' ? this.L.s * this.L.serveScale : this.L.s;
+    return spot.at === 'serve' ? this.counter.serveItemScale(item) : this.L.s;
   }
 
   private onOrderShown(id: number, order: ItemId[]): void {
