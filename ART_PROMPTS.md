@@ -739,3 +739,31 @@ A small round porcelain plate of three osmanthus rice cakes glazed with osmanthu
 ```
 Edit the attached image. Keep the plate exactly the same: the same shape, size, position, viewing angle, painted rim and branch decoration, outline, highlights and colors, and the same framing and margins. Keep the three cakes in exactly the same shape, size and position. Change only their tops and the plate around them: remove all of the glossy amber honey syrup, all of the drips and pools of syrup, and all of the golden osmanthus flowers sitting on top of and around the cakes. The cakes are now plain: soft, matte, pale cream-white square rice cakes with only a few tiny golden osmanthus specks mixed inside them, and the plate around them is clean. Nothing else changes.
 ```
+
+## 12. D6b：蒸笼加高（2026-12-19，Fumi 看了 v0.3.1 提的）
+
+Fumi 说：蒸笼底部可以再高一点，让底看起来厚一点。这样一层层叠起来的时候比较合理，上面一层的底可以当下面一层的盖子。
+
+量了现在用的 d6-1 v1（游戏里 148×71）：竹壁（从前沿到底边）大约 20 像素高，笼子 133 像素宽，竹壁只有宽度的 15%。真的竹蒸笼一层的高度大约是直径的三成。
+上次 D6-1 的提示词写的是「宽是竹壁高的两倍半」，画出来却是六倍多：画图模型会把笼子画得比要求的扁。所以这次三个变体分别要求加高到 1.5 倍、2 倍、2.5 倍，给 Fumi 一个范围挑。
+
+三张都在 Fumi 选定的 `art_inbox/d6-1_steamer_xlb_v1.png` 上改（竹编、竹扣、颜色、角度不变），盖笼和笼装桂花糕再拿同号的加高那张改（和 D6 的做法一样，换图不跳）。
+
+每条提示词怎么拼：内容段 + 第 2 节的 OBJECT RULES + 第 2 节的 STYLE（都是改图，不用 REFERENCE 段），中间空一行。
+
+### D6b-1　加高的一笼小笼包（改图：把 d6-1 v1 的竹壁加高）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6-1_steamer_xlb_v1.png`（三个变体都改这一张）。比例 3:2（横）。
+内容段里的 {HEIGHT} 按变体换：v1 `one and a half times`，v2 `twice`，v3 `two and a half times`。
+```
+Edit the attached image. Keep the same round bamboo steamer basket of xiaolongbao: the same width, the same low viewing angle, the same thin flat elliptical rim, the same woven bamboo, the same small bamboo clip, outline, colors and light. Change only its height: make the woven bamboo side wall (the band below the front rim) {HEIGHT} as tall as it is now, by extending the basket downward, so it looks like a proper, sturdy steamer tier with a thick base rather than a shallow tray. The bottom edge stays a flat ellipse so the basket sits level, and the bamboo clip stays on the front of the wall. The dumplings now sit down inside the deeper basket on their cabbage leaves: their pleated tops reach the rim and peek only slightly above it, so that a second identical basket could be stacked on top of this one without crushing them, its base closing this basket like a lid. Keep the transparent background; the canvas may be taller, with similar margins.
+```
+
+### D6b-2　盖着盖子的一笼（改图：给 D6b-1 同号的那张盖上盖子）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6b-1_steamer_xlb_vN.png`（N 和这张的变体号一样）。比例 3:2（横）。
+内容段和 D6-2 一字不差（上面第 11 节）。
+
+### D6b-3　笼里装着桂花糕的一笼（改图：把 D6b-1 同号那张里的小笼包换成桂花糕）
+透明背景。参考图（也是要改的原图）：`art_inbox/d6b-1_steamer_xlb_vN.png`（N 和这张的变体号一样）。比例 3:2（横）。
+```
+Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, viewing angle, woven side wall, rim, clip, outline, highlights and colors, and the same framing and margins. Change only what is inside it: remove all of the dumplings and all of the cabbage leaves, and fill the basket instead with freshly steamed osmanthus rice cakes resting on a piece of pale steamed cotton cloth: neat, soft, pale cream-white square cakes, slightly translucent, with tiny golden osmanthus flower specks mixed inside, stacked in a low, tidy pile inside the basket so that their tops reach the rim and peek only slightly above it. The cakes are plain: no honey, no syrup and no flowers on top. Nothing else changes.
+```

@@ -71,8 +71,8 @@ JOBS = [
     ("c6a-1_canisters_v1.png", "canister", ["canister_green", "canister_red", "canister_chrys"]),
     ("c6a-2_kettle_v3.png", "kettle", ["kettle"]),
     ("c6a-3_tea_tray_v1.png", "tray_tea", ["tray_tea"]),
-    # 出餐托盘：2026-12-19 D6 照茶盘的角度重画，3 号（高矮、前沿厚薄最接近茶盘；1 号太扁太薄）
-    ("d6-4_serve_tray_v3.png", "tray_serve", ["tray_serve"]),
+    # 出餐托盘：2026-12-19 D6 照茶盘的角度重画。小克先挑了 3 号，Fumi 看了 v0.3.1 说 2 号的角度更好，换成 2 号
+    ("d6-4_serve_tray_v2.png", "tray_serve", ["tray_serve"]),
     ("c6a-5_bucket_v1.png", "bucket", ["bucket"]),
     ("c6a-6_red_tea_pair_v2.png", "food", ["tea_red_dry", "tea_red"]),
     ("c6a-7_chrys_tea_pair_v2.png", "food", ["tea_chrys_dry", "tea_chrys"]),
@@ -95,11 +95,12 @@ JOBS = [
     ("c6c-4_petal_sparkle_v2.png", "fx", ["petal", "sparkle"]),
     # 第 2 天（D5）：泥炉 v3
     ("d5a-1_stove_v3.png", "stove", ["stove"]),
-    # 蒸笼和小笼包（2026-12-19 D6 照柜台的角度重画，小克挑的 1 号：三个帮手分别看角度、放大看毛病、看手机上认不认得出，
-    # 两个排第一、一个排第二；2 号的笼壁像两层叠着、盖笼和开笼对不上）。盖笼、打开的一笼是同一张改出来的，换图不跳
-    ("d6-2_steamer_lid_v1.png", "steamer", ["steamer_lid"]),
-    ("d6-1_steamer_xlb_v1.png", "steamer", ["steamer_xlb"]),
-    ("d6-1_steamer_xlb_v1.png", "dish", ["xiaolongbao"]),
+    # 蒸笼和小笼包：2026-12-19 D6 照柜台的角度重画（d6-1 v1），Fumi 看了 v0.3.1 说底要厚一点、叠起来才合理，
+    # 卡 D6b 在 d6-1 v1 上把竹壁加高，小克挑 1 号（竹壁是原来的 1.6 倍；2 号一样高，但盖子竹缝里有绿色、粉色的脏点；
+    # 3 号最厚，可放到托盘和点单气泡里像竹桶、包子露得最少）。盖笼、打开的一笼是同一张改出来的，换图不跳
+    ("d6b-2_steamer_lid_v1.png", "steamer", ["steamer_lid"]),
+    ("d6b-1_steamer_xlb_v1.png", "steamer", ["steamer_xlb"]),
+    ("d6b-1_steamer_xlb_v1.png", "dish", ["xiaolongbao"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）

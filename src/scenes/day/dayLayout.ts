@@ -194,8 +194,9 @@ export function layoutFor(W: number, H: number, safe: Insets, btnH: number, seal
     serveTrayW: ROW.serveTray * s,
     serveX,
     // 出餐托盘上东西的底边：站在红色盘面靠前、前沿上面一点（和茶盘上的茶一样）。
-    // 托盘 2026-12-19 照茶盘的角度重画后矮了（112 → 93 高），从 40 改成 33
-    serveY: baseY - 33 * s,
+    // 托盘 2026-12-19 照茶盘的角度重画后矮了（112 → 99 高，Fumi 选的 d6-4 2 号），从 40 改成 31：
+    // 托盘图（408×99）的红色盘面在第 24～68 行，第 69 行起是前沿，东西底边放在第 68 行
+    serveY: baseY - 31 * s,
     bucketX,
     steamerX,
     hit: {

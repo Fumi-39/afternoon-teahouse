@@ -50,8 +50,9 @@ GROUPS = [
 
 # 第 2 天起（2026-12-18 卡 D5）：工作台用的那张有红框；三个新人物 Fumi 12-19 选好了（见 FUMI_PICKS）。
 # 蒸笼和出餐托盘 12-19 照柜台的角度重画了（卡 D6），对比图（day2/d6_before_after、d6_stove、d6_tray）是照游戏里的摆法拼的，
-# 不在这里做（草稿脚本 d6_samples.py，不进仓库，见 AGENT_LOG「卡 D6 的挑图」）；
-# 这里只有第 3 天要用的桂花糕（还没选，没有红框）
+# 不在这里做（草稿脚本 d6_samples.py，不进仓库，见 AGENT_LOG「卡 D6 的挑图」）；12-19 蒸笼加高（卡 D6b）的 day2/d6b_stove、d6b_stack
+# 也一样，是草稿脚本 d6b_samples.py 拼的（见 AGENT_LOG「卡 D6b 的挑图」）；
+# 这里只有第 3 天要用的桂花糕（Fumi 让小克挑，挑了 2 号，见 FUMI_PICKS）
 DAY2_GROUPS = [
     ("stove", "d5a-1_stove", 220),
     ("d6_cake_honey", "d6-5_cake_honey", 200),
@@ -61,11 +62,15 @@ DAY2_GROUPS = [
     ("waipo", "d5b-3_waipo", 420),
 ]
 
-# 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的三个人物
+# 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的三个人物，和交给小克挑的桂花糕
 FUMI_PICKS = {
     "d5b-1_student_wait": 2,
     "d5b-2_xiaoman": 1,
     "d5b-3_waipo": 2,
+    # 第 3 天的桂花糕：Fumi 2026-12-19 说「都还行，小克选一个喜欢的」，小克挑 2 号（盘子的角度最贴柜台；
+    # 淋蜜和原味的糕叠在一起比过，换图不跳；1 号淋蜜和原味在手机上分得最不清，3 号盘子上有一颗浮着的红果）
+    "d6-5_cake_honey": 2,
+    "d6-6_cake_plain": 2,
 }
 
 PAPER = (243, 230, 207)

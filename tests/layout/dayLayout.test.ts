@@ -64,14 +64,15 @@ for (const sc of SCREENS) {
     const b = layoutFor(sc.W, 860, sc.safe, BTN_H, SEAL, 0);
     assert.deepEqual(a, b);
     // 下面的数是 v0.2.3（还没有蒸笼的版本）在这三种屏幕上算出来的，钉在这里：以后改摆法不能动到第 1 天的横向位置。
-    // 纵向的有意改过：v0.3.1 出餐托盘照茶盘的角度重画、矮了，托盘上东西的底边 serveY 从 baseY − 40s 改成 baseY − 33s
+    // 纵向的有意改过：v0.3.1 出餐托盘照茶盘的角度重画、矮了（112 → 93 高），托盘上东西的底边 serveY 从 baseY − 40s 改成 33s；
+    // v0.3.2 换成 Fumi 选的托盘 2 号（99 高），改成 baseY − 31s
     const r = (x: number) => Math.round(x * 100) / 100;
     const got = {
       s: r(a.s), canisterX: a.canisterX.map(r), kettleX: r(a.kettleX), brewX: a.brewX.map(r),
       serveX: a.serveX.map(r), serveTrayX: r(a.serveTrayX), bucketX: r(a.bucketX), seatX: a.seatX.map(r),
     };
     assert.deepEqual(got, DAY1_V023[sc.name]);
-    assert.equal(r(a.serveY), r(a.baseY - 33 * a.s));
+    assert.equal(r(a.serveY), r(a.baseY - 31 * a.s));
   });
 
   test(`${sc.name}：门口排队的位子在门槛上，最右边那张桌子的右边`, () => {
