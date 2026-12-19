@@ -12,7 +12,7 @@ import { hasSeen, recordDay, rememberSeen, services } from '../../game/services'
 import { COLOR, button, text } from '../../ui/widgets';
 import { openSettings } from '../settingsPanel';
 import { computeLayout, COUNTER_TOP, DOOR_COVER, ROOM_W, type DayLayout } from './dayLayout';
-import { CounterView, TEAS, type CounterHit } from './CounterView';
+import { COLD_TINT, CounterView, TEAS, type CounterHit } from './CounterView';
 import { CustomerView, ON_TABLE_SCALE } from './CustomerView';
 import { HUD_H, Hud } from './Hud';
 import { Pointer, Toast, noteDialog, openPanel, petals, resultsPanel, storyDialog } from './panels';
@@ -56,6 +56,8 @@ export class DayScene extends Phaser.Scene {
   private pendingPause = false;
   /** 进来的时候是竖着拿的（画面按竖屏的宽度排的）：横过来以后、还没开门营业，就按横屏重新排一次 */
   private builtCovered = false;
+  /** 正在倒掉的是凉了的东西（飞去小木桶的那一个也画成凉的颜色） */
+  private discardingCold = false;
   private dayData: { day?: number } = {};
   private onVisibility = () => {
     if (document.hidden) this.autoPause();
@@ -342,6 +344,11 @@ export class DayScene extends Phaser.Scene {
           return;
         }
         if (!this.tutAllows(`brew:${hit.index}`)) return;
+        // 凉了的茶（docs/rules.md 3.8）：点一下是拿起来（再点小木桶倒掉），不往出餐台放，免得占着出餐台
+        if (slot.phase === 'ready' && st.heat.brew[hit.index]?.cold) {
+          this.toggle({ at: 'brew', index: hit.index });
+          break;
+        }
         const holding = this.selected?.at === 'brew' && this.selected.index === hit.index;
         // 泡好了：点一下放到出餐台（不用再点出餐台；泡着时就拿在手上的，泡好后点它也一样放过去）。
         // 出餐台满了就拿在手上（拿着的再点一下：放下），可以直接端给客人或倒掉。
@@ -361,9 +368,10 @@ export class DayScene extends Phaser.Scene {
         if (!slot) return;
         const here: Spot = { at: 'steam', index: hit.index };
         const holding = this.selected?.at === 'steam' && this.selected.index === hit.index;
-        // 蒸好了：点一下放到出餐台（和泡好的茶一样）；出餐台满了就拿在手上，拿着的再点一下：放下
+        // 蒸好了：点一下放到出餐台（和泡好的茶一样）；出餐台满了就拿在手上，拿着的再点一下：放下。
+        // 凉了的（docs/rules.md 3.8）：点一下是拿起来，再点小木桶倒掉
         if (slot.phase === 'ready') {
-          if (!this.plan.autoToCounter && (!holding || st.serve.includes(null))) {
+          if (!this.plan.autoToCounter && !st.heat.steam[hit.index]?.cold && (!holding || st.serve.includes(null))) {
             const r = this.sim.tapSteamer(hit.index);
             this.handle(r.events);
             if (!r.ok) this.toggle(here);
@@ -391,9 +399,11 @@ export class DayScene extends Phaser.Scene {
           this.tip(HINTS.bucketFirst);
           return;
         }
+        this.discardingCold = this.isCold(this.selected);
         const r = this.sim.discard(this.selected);
         this.select(null);
         this.handle(r.events);
+        this.discardingCold = false;
         break;
       }
     }
@@ -418,6 +428,12 @@ export class DayScene extends Phaser.Scene {
     if (r.reason === 'notWanted') this.handle(r.events);
     else if (r.reason === 'notReady') this.tip(HINTS.notReady);
     else if (r.reason === 'empty') this.select(null);
+    else if (r.reason === 'cold') {
+      // 凉了：客人摇摇头（东西还拿在手上，可以去倒掉）
+      this.views.get(c.id)?.shake();
+      services.audio.playSfx('wrong');
+      this.tip(HINTS.coldServe);
+    }
   }
 
   private toggle(spot: Spot): void {
@@ -428,11 +444,24 @@ export class DayScene extends Phaser.Scene {
 
   private select(spot: Spot | null): void {
     this.selected = spot;
-    const item = spot ? this.itemAt(spot) : null;
+    const item = this.heldForPulse();
     for (const v of this.views.values()) v.pulse(item);
     // 教学：拿起来了就指客人；放下了就回去指茶
     if (this.tut === 'pick' && spot?.at === 'serve') this.tutStep('give');
     else if (this.tut === 'give' && !spot) this.tutStep('pick');
+  }
+
+  /** 拿在手上的东西（凉了的不算：客人都不要，气泡里的图不跳） */
+  private heldForPulse(): ItemId | null {
+    if (!this.selected || this.isCold(this.selected)) return null;
+    return this.itemAt(this.selected);
+  }
+
+  /** 这一格里做好的东西凉了没有（docs/rules.md 3.8） */
+  private isCold(spot: Spot): boolean {
+    const h = this.sim.state.heat;
+    const list = spot.at === 'brew' ? h.brew : spot.at === 'steam' ? h.steam : h.serve;
+    return list[spot.index]?.cold === true;
   }
 
   private itemAt(spot: Spot): ItemId | null {
@@ -492,13 +521,14 @@ export class DayScene extends Phaser.Scene {
             const p = this.counter.steamerPos(e.steamer);
             this.hint('hint-steamReady', HINTS.steamReady, { x: p.x, y: L.baseY + 6 }, true);
           }
+          this.coolIntro();
           break;
         }
         case 'steamToCounter': {
           this.time.delayedCall(FLY_MS - 40, () => audio.playSfx('place'));
           this.counter.hideServe(e.to, FLY_MS);
           const held = this.selected?.at === 'steam' && this.selected.index === e.steamer;
-          this.counter.fly(
+          const img = this.counter.fly(
             itemTexture(e.item),
             this.counter.steamerPos(e.steamer, held),
             this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held),
@@ -508,6 +538,8 @@ export class DayScene extends Phaser.Scene {
             undefined,
             70,
           );
+          // 凉了的（以后有「小伙计」时他照样端，docs/rules.md 3.8）：飞的这一路也是凉的颜色，落地不变色
+          if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
           // 拿着的是这一笼、蒸笼里也拿空了：落到出餐台后还拿在手上
           if (held && this.sim.state.steam[e.steamer]?.phase === 'idle') this.selected = { at: 'serve', index: e.to };
           break;
@@ -520,7 +552,7 @@ export class DayScene extends Phaser.Scene {
           break;
         case 'orderShown':
           this.views.get(e.id)?.queueOrder(e.order);
-          if (this.selected) this.views.get(e.id)?.pulse(this.itemAt(this.selected));
+          if (this.selected) this.views.get(e.id)?.pulse(this.heldForPulse());
           this.onOrderShown(e.id, e.order);
           break;
         case 'patience':
@@ -541,10 +573,21 @@ export class DayScene extends Phaser.Scene {
         case 'brewFull': {
           this.counter.canisterHop(e.tea, null);
           audio.playSfx('wrong', { volume: 0.7 });
-          // 只说一次，所以按茶盘现在的样子挑最用得上的一句：有泡好的就放过去（马上空出位子），
-          // 有只放了茶叶的就先冲水（不冲水永远泡不好），都在泡就等一下
-          const phases = this.sim.state.brew.map((b) => b.phase);
-          const msg = phases.includes('ready') ? HINTS.brewFull : phases.includes('leaves') ? HINTS.brewFullLeaves : HINTS.brewFullWait;
+          // 只说一次，所以按茶盘现在的样子挑最用得上的一句：有泡好的（热的）就放过去（马上空出位子），
+          // 有只放了茶叶的就先冲水（不冲水永远泡不好），都在泡就等一下。
+          // 泡好的都凉了（docs/rules.md 3.8）：点它是拿起来、不往出餐台放，要倒掉才空得出位子。
+          // 这句用小提醒说（不记存档），「茶盘满了」那句留到以后有热茶的时候再说
+          const st = this.sim.state;
+          const warm = st.brew.some((b, i) => b.phase === 'ready' && !st.heat.brew[i]?.cold);
+          const cold = st.brew.some((b, i) => b.phase === 'ready' && st.heat.brew[i]?.cold);
+          if (!warm && cold) {
+            // 手上拿着的就是凉茶：再点它就放下了，只说点小木桶
+            const held = this.selected?.at === 'brew' && this.isCold(this.selected);
+            this.tip(held ? HINTS.brewFullColdHeld : HINTS.brewFullCold);
+            break;
+          }
+          const phases = st.brew.map((b) => b.phase);
+          const msg = warm ? HINTS.brewFull : phases.includes('leaves') ? HINTS.brewFullLeaves : HINTS.brewFullWait;
           this.hint('hint-brewFull', msg);
           break;
         }
@@ -571,6 +614,7 @@ export class DayScene extends Phaser.Scene {
             this.tutBrew = e.slot;
             this.tutStep('place');
           }
+          this.coolIntro();
           break;
         case 'toCounter': {
           // 茶杯落到出餐台上时轻轻一声（「小伙计」自己端过去时也一样）
@@ -578,7 +622,9 @@ export class DayScene extends Phaser.Scene {
           this.counter.hideServe(e.to, FLY_MS);
           // 拿着的是这一杯：从拿起来的高度起飞，落到出餐台后还拿在手上（也是抬高的）
           const held = this.selected?.at === 'brew' && this.selected.index === e.from;
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos({ at: 'brew', index: e.from }, e.item, held), this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held), FLY_MS, L.s, this.counter.serveItemScale(e.item), undefined, 70);
+          const img = this.counter.fly(itemTexture(e.item), this.counter.spotPos({ at: 'brew', index: e.from }, e.item, held), this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held), FLY_MS, L.s, this.counter.serveItemScale(e.item), undefined, 70);
+          // 凉了的（以后有「小伙计」时他照样端）：飞的这一路也是凉的颜色
+          if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
           if (held) this.selected = { at: 'serve', index: e.to };
           if (this.tut === 'brewing' || this.tut === 'place') {
             this.tutServe = e.to;
@@ -619,10 +665,27 @@ export class DayScene extends Phaser.Scene {
           break;
         case 'discarded': {
           const to = { x: L.bucketX, y: L.baseY - 90 * L.s };
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), 0.3 * L.s, () => {
+          const img = this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), 0.3 * L.s, () => {
             this.counter.bucketHop();
             audio.playSfx('bucket');
           });
+          if (this.discardingCold) img.setTint(COLD_TINT);
+          break;
+        }
+        case 'cooled': {
+          // 凉了（docs/rules.md 3.8）：「凉」字小圆牌弹出来；拿在手上的这一样凉了，客人气泡里的图不再跳
+          this.counter.coldPop(e.at);
+          if (this.selected && this.selected.at === e.at.at && this.selected.index === e.at.index) {
+            for (const v of this.views.values()) v.pulse(null);
+          }
+          // 第一次凉：说一句，小手从下往上指着它（不挡住上面的「凉」字小圆牌）。
+          // 别的第一次提示还没看完就排在后面；轮到时这一格已经倒掉了（或放上了热的）就这次不说，下次凉了再说
+          const at = e.at;
+          const x = at.at === 'brew' ? L.brewX[at.index] : at.at === 'steam' ? L.steamerX[at.index] : L.serveX[at.index];
+          const y = at.at === 'brew' ? L.brewY : at.at === 'steam' ? L.baseY : L.serveY;
+          // 说的时候已经拿在手上了：再点它就放下了，只说点小木桶
+          const held = () => this.selected?.at === at.at && this.selected.index === at.index;
+          this.hint('hint-cooled', () => (held() ? HINTS.cooledHeld : HINTS.cooled), { x, y: y + 6 }, true, () => this.isCold(at));
           break;
         }
       }
@@ -700,26 +763,43 @@ export class DayScene extends Phaser.Scene {
 
   // ---------------- 提示 ----------------
 
-  /** 第一次碰到时提示一次（记进存档，以后不再提示） */
-  private hint(id: string, msg: string, pointAt?: { x: number; y: number }, fromBelow = false): void {
+  /**
+   * 第一次碰到时提示一次（记进存档，以后不再提示）。
+   * still：排在后面、轮到它时再看一眼还该不该说（比如小手要指的那样东西还在不在）；不该说就这次不说，下次碰到再说。
+   * msg 也可以是一个函数：轮到它说的时候再挑哪一句（比如那样东西这时候是不是拿在手上）
+   */
+  private hint(id: string, msg: string | (() => string), pointAt?: { x: number; y: number }, fromBelow = false, still?: () => boolean): void {
     if (this.tut || hasSeen(id)) return;
+    if (still && !still()) return;
     // 上一条第一次提示还没看完：排在它后面再说，不把它挤掉（挤掉了就再也看不到了）
     const wait = this.hintUntil - this.time.now;
     if (wait > 0) {
       this.time.delayedCall(wait + 200, () => {
-        if (this.stage === 'business') this.hint(id, msg, pointAt, fromBelow);
+        if (this.stage === 'business') this.hint(id, msg, pointAt, fromBelow, still);
       });
       return;
     }
     rememberSeen(id);
     this.hintUntil = this.time.now + 3800;
-    this.toast.show(msg, 3800);
+    this.toast.show(typeof msg === 'function' ? msg() : msg, 3800);
     if (pointAt) {
       this.pointer.point(pointAt.x, pointAt.y, fromBelow);
       this.time.delayedCall(3800, () => {
         if (!this.tut) this.pointer.hide();
       });
     }
+  }
+
+  /**
+   * 会凉的一天（第 2 天起，docs/rules.md 3.8），第一次做好东西时说一句「要趁热端」。
+   * 别的第一次提示（蒸好了、点一下放过去）先说，这句排在后面。
+   * 有蒸笼的一天，等「蒸好了」那句说过了再说：「蒸好了」不排队（轮到它时那一笼可能已经拿走了），
+   * 第一杯茶先泡好时这句要是先说了，正好蒸好的第一笼就没有「蒸好了」和小手（v0.3.3 复查时发现的）
+   */
+  private coolIntro(): void {
+    if (this.plan.coolMs === undefined) return;
+    if ((this.plan.steamers ?? []).length > 0 && !this.plan.autoToCounter && !hasSeen('hint-steamReady')) return;
+    this.hint('hint-coolIntro', HINTS.coolIntro);
   }
 
   /** 点的顺序不对时的小提醒（不记存档；隔一会儿才会再说） */

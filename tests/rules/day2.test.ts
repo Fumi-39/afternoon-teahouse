@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { CATALOG } from '../../src/data/catalog.ts';
 import { DAY1, DAY2, DAYS } from '../../src/data/days.ts';
 
-test('第二天沿用第一天的座位和茶台，按 8.2 增加一只单层蒸笼、一个排队位并换三档目标', () => {
+test('第二天沿用第一天的座位和茶台，按 8.2 增加一只单层蒸笼、一个排队位、做好 15 秒后凉并换三档目标', () => {
   // 3.1、3.6 允许显式关掉小伙计、指定单层。8.2 要求省略 queueSlowdown，沿用 4.6 的默认值 2。
+  // coolMs 是规则说明 v3（2026-12-19）加的（3.8、8.2），小克照说明补进期望值。
   const { customers, steamLayers = 1, autoToCounter = false, ...settings } = DAY2;
   assert.equal(customers.length, 17);
   assert.equal(steamLayers, 1);
@@ -12,7 +13,7 @@ test('第二天沿用第一天的座位和茶台，按 8.2 增加一只单层蒸
   assert.deepEqual(settings, {
     day: 2, seats: 3, seatPreference: [1, 0, 2], seatDepth: [1, 0.75, 0.5],
     brewSpots: 2, serveSlots: 3, brewMs: 3000, targets: [165, 290, 395],
-    steamers: [{ item: 'xiaolongbao', cookMs: 6000 }], queueSpots: 1,
+    steamers: [{ item: 'xiaolongbao', cookMs: 6000 }], queueSpots: 1, coolMs: 15000,
   });
 });
 

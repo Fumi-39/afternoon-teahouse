@@ -74,6 +74,11 @@ export interface DayPlan {
   queueSpots?: number;
   /** 在门口等时耐心减得慢几倍（不写是 2；只能是 1、2、4） */
   queueSlowdown?: number;
+  /**
+   * 做好的茶和点心放多久会凉（毫秒，docs/rules.md 3.8）：凉了客人不要，只能倒掉。
+   * 不写就不会凉（v2 的老规则）。2026-12-19 Fumi 试玩后加的：不能靠提前做好一大堆来过关
+   */
+  coolMs?: number;
   customers: PlannedCustomer[];
 }
 
@@ -114,6 +119,14 @@ export interface SteamSlot {
   count: number;
 }
 
+/** 一样做好的东西还热不热（docs/rules.md 3.8） */
+export interface Heat {
+  /** 还剩几成热：1 是刚做好，0 是凉了。这个位子不是做好的东西（空着、还在泡、还在蒸），或者这一天不会凉，是 1 */
+  warmth: number;
+  /** 凉了（客人不要，只能倒掉） */
+  cold: boolean;
+}
+
 /** queueing：进门走到门口站好；queued：在门口等座位（docs/rules.md 4.6） */
 export type CustomerPhase = 'queueing' | 'queued' | 'entering' | 'ordering' | 'waiting' | 'happy' | 'angry' | 'leaving' | 'gone';
 
@@ -150,6 +163,8 @@ export interface DayState {
   steam: SteamSlot[];
   /** 出餐台每格放的东西，空格为 null */
   serve: (ItemId | null)[];
+  /** 做好的东西凉没凉（docs/rules.md 3.8）：每个位子一项，顺序和 brew、steam、serve 一样（蒸笼按最上面那一笼算） */
+  heat: { brew: Heat[]; steam: Heat[]; serve: Heat[] };
   /** 现在在店里的客人（包括走路中的；gone 的不在这里） */
   customers: CustomerState[];
   /** 到店表上还没进门的客人有几位（包括下面的 outside） */
@@ -163,7 +178,7 @@ export interface DayState {
   angryCount: number;
 }
 
-export type ServeFailReason = 'empty' | 'notReady' | 'notWaiting' | 'notWanted';
+export type ServeFailReason = 'empty' | 'notReady' | 'notWaiting' | 'cold' | 'notWanted';
 
 export type DayEvent =
   | { type: 'customerArrive'; id: number; kind: CustomerKind; seat: number; walkMs: number }
@@ -193,7 +208,9 @@ export type DayEvent =
   | { type: 'steamBusy'; steamer: number }
   | { type: 'steamReady'; steamer: number; item: SnackId; count: number }
   | { type: 'steamToCounter'; steamer: number; to: number; item: SnackId }
-  | { type: 'steamCounterFull'; steamer: number };
+  | { type: 'steamCounterFull'; steamer: number }
+  /** 做好的东西凉了（docs/rules.md 3.8）：at 是它这时候在哪里（蒸笼里的两笼一起凉，只报一次） */
+  | { type: 'cooled'; at: Spot; item: ItemId };
 
 export type ServeResult =
   | { ok: true; events: DayEvent[] }

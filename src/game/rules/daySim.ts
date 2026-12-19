@@ -4,6 +4,8 @@
 // 时间的算法：每一件事都在它真正到点的那一毫秒发生。tick 里先找「下一件事什么时候到点」，
 // 一步走到那里、处理掉，再找下一件；所以一次 tick 10 秒和分成 625 次 16 毫秒，结果完全一样。
 // 耐心在内部乘 8 存成整数（坐着：普通模式每毫秒减 8，轻松模式减 4；在门口排队更慢，最慢每毫秒减 1），不会有小数误差。
+// 变凉（docs/rules.md 3.8）用一只自己的「变凉时钟」：普通模式 1 毫秒走 2，轻松模式走 1（凉得慢一半），教学时停住；
+// 每样做好的东西记下它做好时变凉时钟走到哪里，走过 coolMs × 2 就凉了。东西从茶盘、蒸笼挪到出餐台，这个记号跟着走。
 
 import type {
   BrewSlot,
@@ -16,6 +18,7 @@ import type {
   DayResult,
   DaySimOptions,
   DayState,
+  Heat,
   ItemId,
   ServeFailReason,
   ServeResult,
@@ -48,6 +51,14 @@ const PU = 8;
 const RELAXED_FLOOR = PU;
 /** 进门走到门口站好、从门口走出去：走路基准的多少（docs/rules.md 4.6） */
 const QUEUE_WALK = 0.4;
+/** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走 1 格，凉得慢一半） */
+const COOL_UNIT = 2;
+
+/** 一样做好的东西：什么时候做好的（变凉时钟走到哪里）、报没报过「凉了」 */
+interface Made {
+  madeAt: number;
+  coldSent: boolean;
+}
 
 interface Cust {
   id: number;
@@ -71,12 +82,12 @@ interface Cust {
   impatientSent: boolean;
 }
 
-interface Slot extends BrewSlot {
+interface Slot extends BrewSlot, Made {
   /** 这一杯泡好了却走不到出餐台，已经报过 counterFull */
   fullNotified: boolean;
 }
 
-interface Steam extends SteamSlot {
+interface Steam extends SteamSlot, Made {
   /** 蒸多久 */
   cookMs: number;
   /** 这一批蒸好了却走不到出餐台，已经报过 steamCounterFull */
@@ -101,6 +112,12 @@ export class DaySim {
   private readonly brew: Slot[];
   private readonly steamers: Steam[];
   private readonly serveSlots: (ItemId | null)[];
+  /** 出餐台每格那一样是什么时候做好的（和 serveSlots 一一对应；空格的不用看） */
+  private readonly serveMade: Made[];
+  /** 变凉时钟（见文件开头） */
+  private coolClock = 0;
+  /** 走过多少格就凉了：coolMs × COOL_UNIT；这一天不会凉是无穷大 */
+  private readonly coolLimit: number;
   private readonly layers: number;
   private readonly queueSpots: number;
   private readonly queueSlowdown: number;
@@ -123,6 +140,8 @@ export class DaySim {
       elapsedMs: 0,
       readyAtMs: 0,
       fullNotified: false,
+      madeAt: 0,
+      coldSent: false,
     }));
     this.steamers = (plan.steamers ?? []).map((sp) => ({
       phase: 'idle' as const,
@@ -132,8 +151,12 @@ export class DaySim {
       readyAtMs: 0,
       count: 0,
       fullNotified: false,
+      madeAt: 0,
+      coldSent: false,
     }));
     this.serveSlots = Array.from({ length: plan.serveSlots }, () => null);
+    this.serveMade = Array.from({ length: plan.serveSlots }, () => ({ madeAt: 0, coldSent: false }));
+    this.coolLimit = plan.coolMs === undefined ? Infinity : Math.max(0, plan.coolMs) * COOL_UNIT;
     this.layers = Math.max(1, Math.floor(plan.steamLayers ?? 1));
     this.queueSpots = Math.max(0, Math.floor(plan.queueSpots ?? 0));
     const slow = plan.queueSlowdown ?? 2;
@@ -196,6 +219,13 @@ export class DaySim {
     for (const s of this.steamers) {
       if (s.phase === 'steaming') consider(s.cookMs - s.elapsedMs);
     }
+    // 做好的东西哪一样先凉
+    const cr = this.coolRate();
+    if (cr > 0 && this.coolLimit !== Infinity) {
+      for (const m of this.madeItems()) {
+        if (!m.made.coldSent) consider(Math.ceil((m.made.madeAt + this.coolLimit - this.coolClock) / cr));
+      }
+    }
 
     const next = this.plan.customers[this.nextPlanned];
     if (next && this.canEnter()) {
@@ -216,9 +246,16 @@ export class DaySim {
     return 0;
   }
 
+  /** 变凉时钟 1 毫秒走几格：教学时（holdArrivals）停住，轻松模式慢一半 */
+  private coolRate(): number {
+    if (this.held) return 0;
+    return this.relaxed ? COOL_UNIT / 2 : COOL_UNIT;
+  }
+
   private advance(step: number, events: DayEvent[]): void {
     this.now += step;
     if (!this.held) this.arrivalClock += step;
+    this.coolClock += step * this.coolRate();
     for (const c of this.custs) {
       if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
@@ -249,6 +286,7 @@ export class DaySim {
       changed = this.processAngry(events) || changed;
       changed = this.processBrew(events) || changed;
       changed = this.processSteam(events) || changed;
+      changed = this.processCool(events) || changed;
       if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
       if (!changed && events.length === before) return;
     }
@@ -441,6 +479,8 @@ export class DaySim {
         s.phase = 'ready';
         s.readyAtMs = this.now;
         s.fullNotified = false;
+        s.madeAt = this.coolClock;
+        s.coldSent = false;
         events.push({ type: 'teaReady', slot: i, tea: s.tea as TeaId });
         changed = true;
       }
@@ -457,11 +497,64 @@ export class DaySim {
         s.readyAtMs = this.now;
         s.count = this.layers;
         s.fullNotified = false;
+        s.madeAt = this.coolClock;
+        s.coldSent = false;
         events.push({ type: 'steamReady', steamer: i, item: s.item, count: s.count });
         changed = true;
       }
     });
     return changed;
+  }
+
+  // ---------------- 变凉（docs/rules.md 3.8） ----------------
+
+  /** 现在所有做好的东西：泡好的茶、蒸好的点心（每只蒸笼算一项）、出餐台上的，按这个顺序、编号从小到大 */
+  private madeItems(): { at: Spot; item: ItemId; made: Made }[] {
+    const out: { at: Spot; item: ItemId; made: Made }[] = [];
+    this.brew.forEach((s, i) => {
+      if (s.phase === 'ready' && s.tea) out.push({ at: { at: 'brew', index: i }, item: s.tea, made: s });
+    });
+    this.steamers.forEach((s, i) => {
+      if (s.phase === 'ready') out.push({ at: { at: 'steam', index: i }, item: s.item, made: s });
+    });
+    this.serveSlots.forEach((item, i) => {
+      if (item) out.push({ at: { at: 'serve', index: i }, item, made: this.serveMade[i] });
+    });
+    return out;
+  }
+
+  private isCold(m: Made): boolean {
+    return this.coolClock - m.madeAt >= this.coolLimit;
+  }
+
+  /** 到时间的变凉：每样东西只报一次 cooled（挪到出餐台以后不再报） */
+  private processCool(events: DayEvent[]): boolean {
+    if (this.coolLimit === Infinity) return false;
+    let changed = false;
+    for (const m of this.madeItems()) {
+      if (m.made.coldSent || !this.isCold(m.made)) continue;
+      m.made.coldSent = true;
+      events.push({ type: 'cooled', at: { ...m.at }, item: m.item });
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** 这一格里做好的东西凉了没有（不是做好的东西：没凉） */
+  private coldAt(spot: Spot): boolean {
+    return this.madeItems().some((m) => m.at.at === spot.at && m.at.index === spot.index && this.isCold(m.made));
+  }
+
+  private heatOf(m: Made | null): Heat {
+    if (!m || this.coolLimit === Infinity) return { warmth: 1, cold: false };
+    const cold = this.isCold(m);
+    const warmth = this.coolLimit === 0 ? 0 : Math.max(0, 1 - (this.coolClock - m.madeAt) / this.coolLimit);
+    return { warmth: cold ? 0 : warmth, cold };
+  }
+
+  /** 东西挪到出餐台第 to 格：做好的时刻跟着走 */
+  private carryMade(to: number, from: Made): void {
+    this.serveMade[to] = { madeAt: from.madeAt, coldSent: from.coldSent };
   }
 
   /** 做好的茶和点心自己走到出餐台（只在 plan.autoToCounter 时） */
@@ -499,12 +592,14 @@ export class DaySim {
         const s = this.brew[p.i];
         const item = s.tea as TeaId;
         this.serveSlots[to] = item;
+        this.carryMade(to, s);
         this.clearSlot(s);
         events.push({ type: 'toCounter', from: p.i, to, item });
       } else {
         const s = this.steamers[p.i];
         const item = s.item;
         this.serveSlots[to] = item;
+        this.carryMade(to, s);
         this.takeSteam(s);
         events.push({ type: 'steamToCounter', steamer: p.i, to, item });
       }
@@ -521,6 +616,8 @@ export class DaySim {
     s.elapsedMs = 0;
     s.readyAtMs = 0;
     s.fullNotified = false;
+    s.madeAt = 0;
+    s.coldSent = false;
   }
 
   private clearSlot(s: Slot): void {
@@ -529,6 +626,8 @@ export class DaySim {
     s.elapsedMs = 0;
     s.readyAtMs = 0;
     s.fullNotified = false;
+    s.madeAt = 0;
+    s.coldSent = false;
   }
 
   // ---------------- 玩家的操作 ----------------
@@ -583,6 +682,7 @@ export class DaySim {
     }
     const item = s.tea as TeaId;
     this.serveSlots[to] = item;
+    this.carryMade(to, s);
     this.clearSlot(s);
     events.push({ type: 'toCounter', from: slot, to, item });
     this.processDue(events);
@@ -612,6 +712,7 @@ export class DaySim {
       } else {
         const item: SnackId = s.item;
         this.serveSlots[to] = item;
+        this.carryMade(to, s);
         this.takeSteam(s);
         events.push({ type: 'steamToCounter', steamer: index, to, item });
         ok = true;
@@ -634,8 +735,10 @@ export class DaySim {
   }
 
   private takeFrom(spot: Spot): void {
-    if (spot.at === 'serve') this.serveSlots[spot.index] = null;
-    else if (spot.at === 'steam') this.takeSteam(this.steamers[spot.index]);
+    if (spot.at === 'serve') {
+      this.serveSlots[spot.index] = null;
+      this.serveMade[spot.index] = { madeAt: 0, coldSent: false };
+    } else if (spot.at === 'steam') this.takeSteam(this.steamers[spot.index]);
     else this.clearSlot(this.brew[spot.index]);
   }
 
@@ -649,6 +752,8 @@ export class DaySim {
     if (spot.at === 'steam' && this.steamers[spot.index].phase !== 'ready') return fail('notReady');
     const c = this.custs.find((x) => x.id === customerId);
     if (!c || c.phase !== 'waiting') return fail('notWaiting');
+    // 凉了：客人不要（docs/rules.md 3.8）
+    if (this.coldAt(spot)) return fail('cold');
     const left = [...c.order];
     for (const done of c.served) left.splice(left.indexOf(done), 1);
     if (!left.includes(item)) {
@@ -723,7 +828,7 @@ export class DaySim {
     return events;
   }
 
-  /** 让到店时钟停住（教学时用） */
+  /** 让到店时钟停住（教学时用）；做好的东西变凉也一起停住（docs/rules.md 3.8） */
   holdArrivals(hold: boolean): void {
     this.held = hold;
   }
@@ -760,6 +865,11 @@ export class DaySim {
       brew: this.brew.map((s) => ({ phase: s.phase, tea: s.tea, elapsedMs: s.elapsedMs, readyAtMs: s.readyAtMs })),
       steam: this.steamers.map((s) => ({ phase: s.phase, item: s.item, elapsedMs: s.elapsedMs, readyAtMs: s.readyAtMs, count: s.count })),
       serve: [...this.serveSlots],
+      heat: {
+        brew: this.brew.map((s) => this.heatOf(s.phase === 'ready' ? s : null)),
+        steam: this.steamers.map((s) => this.heatOf(s.phase === 'ready' ? s : null)),
+        serve: this.serveSlots.map((item, i) => this.heatOf(item ? this.serveMade[i] : null)),
+      },
       customers,
       waitingToArrive: this.plan.customers.length - this.nextPlanned,
       outside: this.plan.customers.slice(this.nextPlanned).filter((c) => c.atMs <= this.arrivalClock).length,

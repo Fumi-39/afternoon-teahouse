@@ -1,8 +1,10 @@
 // 柜台：三个茶罐、水壶、茶盘（两个泡茶的位子）、出餐托盘（三格）、（第 2 天起）蒸笼、小木桶。
 // 茶盘、托盘、蒸笼上放的东西每帧照着规则的状态画（sync），这样不会和规则对不上；动画（冲水、冒热气、闪光、飞）另外加。
 // 蒸笼：空着时泥炉上只有一口锅；点一下放上一笼开始蒸（盖着盖子、冒热气、小圆圈转）；蒸好了打开盖子露出点心。
+// 变凉（第 2 天起，docs/rules.md 3.8）：做好的东西都冒热气；快凉了热气又淡又少；凉了不冒热气、颜色发灰发蓝，
+// 再挂一个「凉」字小圆牌（不只靠颜色）。茶盘、蒸笼上的小圆牌就挂在打勾的小圆圈那里（点它也算点这样东西）。
 import Phaser from 'phaser';
-import type { DayState, ItemId, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
+import type { DayState, Heat, ItemId, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
 import { itemTexture, steamerTexture, teaTexture } from '../../game/images';
 import { CATALOG } from '../../data/catalog';
 import { COLOR, text } from '../../ui/widgets';
@@ -23,6 +25,13 @@ const RING_R = 24;
  * 被盖在上面的锅前沿（stove_front）挡住
  */
 const BASKET_SEAT = 0.58;
+/** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
+export const COLD_TINT = 0xa2b2c4;
+/** 「凉」字小圆牌的墨色（青灰，和暖色的店堂分得开） */
+const COLD_INK = 0x3e5f73;
+const COLD_INK_CSS = '#3e5f73';
+/** 热度剩不到这么多（docs/rules.md 3.8 的 warmth）：快凉了，热气又淡又少 */
+const COOLING_SOON = 1 / 3;
 
 export type CounterHit =
   | { type: 'canister'; tea: TeaId }
@@ -61,6 +70,17 @@ export class CounterView {
   /** 一笼刚放上锅时往下落的那一小段（sync 每帧按它画；不能直接动图的 y，sync 每帧都会重新摆一次） */
   private readonly basketDrop: { y: number }[] = [];
   private readonly cookMs: number[] = [];
+  /** 「凉」字小圆牌：茶盘每个位子、每只蒸笼、出餐台每一格各一个 */
+  private readonly brewTag: Phaser.GameObjects.Container[] = [];
+  private readonly steamTag: Phaser.GameObjects.Container[] = [];
+  private readonly serveTag: Phaser.GameObjects.Container[] = [];
+  /**
+   * 出餐台上的「凉」字小圆牌这一帧挂在哪里（没挂就是 null）：点在牌子上也算点这样东西。
+   * 牌子挂在东西上方，高的茶杯拿起来时会伸到柜台上沿以上，和茶桌叠在一起（v0.3.3 复查时发现点牌子上沿算成了点客人）
+   */
+  private readonly serveTagPos: ({ x: number; y: number; r: number } | null)[] = [];
+  /** 出餐台上热的东西下一缕热气什么时候冒 */
+  private readonly nextServeSteam: number[] = [];
 
   constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = []) {
     this.scene = scene;
@@ -92,6 +112,7 @@ export class CounterView {
       this.ringPos.push(null);
       this.brewHiddenUntil.push(0);
       this.nextSteam.push(0);
+      this.brewTag.push(this.makeColdTag(D + 8));
     }
     steamers.forEach((p, i) => {
       const x = L.steamerX[i];
@@ -117,11 +138,42 @@ export class CounterView {
       this.nextPuff.push(0);
       this.basketDrop.push({ y: 0 });
       this.cookMs.push(p.cookMs);
+      this.steamTag.push(this.makeColdTag(D + 8));
     });
     for (let i = 0; i < L.serveX.length; i++) {
       this.serveImg.push(scene.add.image(L.serveX[i], L.serveY, 'tea_green').setOrigin(0.5, 1).setScale(s * L.serveScale).setDepth(D + 5).setVisible(false));
       this.serveHiddenUntil.push(0);
+      this.nextServeSteam.push(0);
+      this.serveTag.push(this.makeColdTag(D + 8));
+      this.serveTagPos.push(null);
     }
+  }
+
+  /** 「凉」字小圆牌的半径（和打勾的小圆圈一样大，挂在同一个地方） */
+  private tagR(): number {
+    return (RING_R + 5) * this.L.s;
+  }
+
+  /** 一个「凉」字小圆牌：宣纸色的圆、青灰的边和字（藏着，sync 里按状态显示） */
+  private makeColdTag(depth: number): Phaser.GameObjects.Container {
+    const r = this.tagR();
+    const g = this.scene.add.graphics();
+    g.fillStyle(COLOR.creamN, 0.97);
+    g.fillCircle(0, 0, r);
+    g.lineStyle(Math.max(2, 4 * this.L.s), COLD_INK, 1);
+    g.strokeCircle(0, 0, r);
+    const t = text(this.scene, 0, 1, '凉', 17, { bold: true, color: COLD_INK_CSS }).setOrigin(0.5);
+    return this.scene.add.container(0, 0, [g, t]).setDepth(depth).setVisible(false);
+  }
+
+  /**
+   * 热气按热度冒（docs/rules.md 3.8）：凉了不冒（null）；快凉了间隔拉长、热气小一点淡一点；
+   * 不会凉的一天（第 1 天）一直是热的
+   */
+  private steamStyle(h: Heat | undefined): { every: number; big: number; alpha: number } | null {
+    if (h?.cold) return null;
+    if (h && h.warmth < COOLING_SOON) return { every: 2.2, big: 0.75, alpha: 0.45 };
+    return { every: 1, big: 1, alpha: 1 };
   }
 
   /** 每帧：照着规则的状态画茶盘和托盘；selected 是玩家拿起来的那一样 */
@@ -138,25 +190,34 @@ export class CounterView {
       const ring = this.rings[i];
       ring.clear();
       this.ringPos[i] = null;
+      const tag = this.brewTag[i];
+      tag.setVisible(false);
       if (slot.phase === 'empty' || !slot.tea || now < this.brewHiddenUntil[i]) {
         dry.setVisible(false);
         done.setVisible(false);
         return;
       }
+      const heat = slot.phase === 'ready' ? state.heat.brew[i] : undefined;
+      const cold = heat?.cold === true;
       dry.setTexture(teaTexture(slot.tea, false)).setVisible(slot.phase !== 'ready').setY(y);
       done.setTexture(teaTexture(slot.tea, true)).setY(y);
+      if (cold) done.setTint(COLD_TINT);
+      else done.clearTint();
       if (slot.phase === 'leaves') done.setVisible(false);
       else if (slot.phase === 'brewing') done.setVisible(true).setAlpha(Math.min(1, slot.elapsedMs / Math.max(1, brewMs)));
       else done.setVisible(true).setAlpha(1);
-      // 泡着、泡好了都冒热气
-      if ((slot.phase === 'brewing' || slot.phase === 'ready') && now >= this.nextSteam[i]) {
-        this.nextSteam[i] = now + 520;
-        this.steam(L.brewX[i], y - done.displayHeight * 0.85);
+      // 泡着、泡好了都冒热气（快凉了又淡又少，凉了不冒）
+      const st = this.steamStyle(heat);
+      if ((slot.phase === 'brewing' || slot.phase === 'ready') && st && now >= this.nextSteam[i]) {
+        this.nextSteam[i] = now + 520 * st.every;
+        this.steam(L.brewX[i], y - done.displayHeight * 0.85, st.big, st.alpha);
       }
       if (isSel) glowAt = { x: L.brewX[i], y: y - done.displayHeight / 2, w: done.displayWidth, h: done.displayHeight };
-      // 拿在手上的也照样画（泡好了打勾），不然看不出泡好了没有
-      if (slot.phase === 'brewing') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, slot.elapsedMs / Math.max(1, brewMs), false, now);
-      else if (slot.phase === 'ready') this.ringPos[i] = this.drawRing(ring, L.brewX[i], y - done.displayHeight, 1, true, now);
+      // 拿在手上的也照样画（泡好了打勾），不然看不出泡好了没有；凉了：打勾的小圆圈换成「凉」字小圆牌
+      const top = y - done.displayHeight;
+      if (slot.phase === 'brewing') this.ringPos[i] = this.drawRing(ring, L.brewX[i], top, slot.elapsedMs / Math.max(1, brewMs), false, now);
+      else if (cold) this.ringPos[i] = this.showTag(tag, L.brewX[i], this.ringY(top));
+      else if (slot.phase === 'ready') this.ringPos[i] = this.drawRing(ring, L.brewX[i], top, 1, true, now);
     });
 
     state.steam.forEach((slot, i) => {
@@ -166,22 +227,30 @@ export class CounterView {
       ring.clear();
       this.steamRingPos[i] = null;
       const isSel = selected?.at === 'steam' && selected.index === i;
+      const tag = this.steamTag[i];
+      tag.setVisible(false);
       if (slot.phase === 'idle') {
         basket.setVisible(false);
         this.steamCount[i].setVisible(false);
         return;
       }
+      const heat = slot.phase === 'ready' ? state.heat.steam[i] : undefined;
+      const cold = heat?.cold === true;
       const x = L.steamerX[i];
       const y = this.basketBottom() - (isSel ? LIFT : 0) + (this.basketDrop[i]?.y ?? 0);
       basket.setTexture(steamerTexture(slot.item, slot.phase === 'ready')).setVisible(true).setY(y);
+      if (cold) basket.setTint(COLD_TINT);
+      else basket.clearTint();
       const top = y - basket.displayHeight;
-      // 在蒸：热气一阵一阵往上冒（比泡茶的大、密）；蒸好了：慢慢冒
-      if (now >= this.nextPuff[i]) {
-        this.nextPuff[i] = now + (slot.phase === 'steaming' ? 300 : 650);
-        this.steam(x + Phaser.Math.Between(-36, 36) * L.s, top + 18 * L.s, slot.phase === 'steaming' ? 1.25 : 0.9);
+      // 在蒸：热气一阵一阵往上冒（比泡茶的大、密）；蒸好了：慢慢冒；快凉了又淡又少，凉了不冒
+      const st = this.steamStyle(heat);
+      if (st && now >= this.nextPuff[i]) {
+        this.nextPuff[i] = now + (slot.phase === 'steaming' ? 300 : 650 * st.every);
+        this.steam(x + Phaser.Math.Between(-36, 36) * L.s, top + 18 * L.s, (slot.phase === 'steaming' ? 1.25 : 0.9) * st.big, st.alpha);
       }
       const cook = this.cookMs[i] ?? 1;
       if (slot.phase === 'steaming') this.steamRingPos[i] = this.drawRing(ring, x, top, slot.elapsedMs / Math.max(1, cook), false, now);
+      else if (cold) this.steamRingPos[i] = this.showTag(tag, x, this.ringY(top));
       else this.steamRingPos[i] = this.drawRing(ring, x, top, 1, true, now);
       const n = slot.phase === 'ready' ? slot.count : 0;
       this.steamCount[i].setVisible(n > 1).setText(`×${n}`).setY(y - 20 * L.s);
@@ -191,12 +260,29 @@ export class CounterView {
     state.serve.forEach((item, i) => {
       const img = this.serveImg[i];
       const isSel = selected?.at === 'serve' && selected.index === i;
+      const tag = this.serveTag[i];
+      tag.setVisible(false);
+      this.serveTagPos[i] = null;
       if (!item || now < this.serveHiddenUntil[i]) {
         img.setVisible(false);
         return;
       }
+      const heat = state.heat.serve[i];
       const y = L.serveY - (isSel ? LIFT : 0);
       img.setTexture(itemTexture(item)).setScale(this.serveItemScale(item)).setVisible(true).setY(y);
+      if (heat?.cold) {
+        img.setTint(COLD_TINT);
+        // 出餐台上没有小圆圈：小圆牌挂在这样东西的正上方，下半个圆压着东西的上沿
+        this.serveTagPos[i] = this.showTag(tag, L.serveX[i], y - img.displayHeight - this.tagR() * 0.35);
+      } else {
+        img.clearTint();
+      }
+      // 出餐台上热的东西也冒一小缕热气（快凉了又淡又少）
+      const st = this.steamStyle(heat);
+      if (st && now >= this.nextServeSteam[i]) {
+        this.nextServeSteam[i] = now + 800 * st.every;
+        this.steam(L.serveX[i], y - img.displayHeight * 0.8, 0.7 * st.big, st.alpha);
+      }
       if (isSel) glowAt = { x: L.serveX[i], y: y - img.displayHeight / 2, w: img.displayWidth, h: img.displayHeight };
     });
 
@@ -219,7 +305,7 @@ export class CounterView {
   private drawRing(g: Phaser.GameObjects.Graphics, cx: number, top: number, frac: number, done: boolean, now: number): { x: number; y: number; r: number } {
     const s = this.L.s;
     const r = RING_R * s;
-    const cy = top - r - 14 * s;
+    const cy = this.ringY(top);
     const f = Math.max(0, Math.min(1, frac));
     g.setAlpha(done ? 0.8 + 0.2 * Math.sin(now / 220) : 1);
     // 宣纸色的底、深茶色的边
@@ -246,19 +332,42 @@ export class CounterView {
     return { x: cx, y: cy, r: r + 5 * s };
   }
 
+  /** 进度圈（和「凉」字小圆牌）的圆心高度：top 是东西顶上 */
+  private ringY(top: number): number {
+    return top - RING_R * this.L.s - 14 * this.L.s;
+  }
+
+  /** 把「凉」字小圆牌摆到 (x, y)（圆心）显示出来；返回圆心和半径（点在牌子上也算点这样东西） */
+  private showTag(tag: Phaser.GameObjects.Container, x: number, y: number): { x: number; y: number; r: number } {
+    tag.setPosition(x, y).setVisible(true);
+    return { x, y, r: this.tagR() };
+  }
+
+  /** 刚凉的那一刻：小圆牌「噗」地弹出来（sync 只管位置和显不显示，不碰大小） */
+  coldPop(spot: Spot): void {
+    const tag = spot.at === 'brew' ? this.brewTag[spot.index] : spot.at === 'steam' ? this.steamTag[spot.index] : this.serveTag[spot.index];
+    if (!tag) return;
+    this.scene.tweens.killTweensOf(tag);
+    tag.setScale(0.3);
+    this.scene.tweens.add({ targets: tag, scale: 1, duration: 320, ease: 'Back.out' });
+  }
+
   /**
-   * 点在哪个泡茶位的进度圈上（圈外再宽 14，手指点偏一点也算）；没有就是 null。
+   * 点在哪个泡茶位、蒸笼的进度圈（或「凉」字小圆牌）上，或者出餐台上的「凉」字小圆牌上
+   * （圈外再宽 14，手指点偏一点也算）；没有就是 null。
    * 手上拿着东西时，柜台上沿以上只认画出来的圈：端着茶去点中间那张桌子的桌腿，不被圈抢走。
    */
   ringAt(x: number, y: number, holding = false): CounterHit | null {
     const pad = holding && y < COUNTER_TOP ? 2 : 14;
+    const on = (p: { x: number; y: number; r: number } | null) => p !== null && Math.hypot(x - p.x, y - p.y) <= p.r + pad;
     for (let i = 0; i < this.ringPos.length; i++) {
-      const p = this.ringPos[i];
-      if (p && Math.hypot(x - p.x, y - p.y) <= p.r + pad) return { type: 'brew', index: i };
+      if (on(this.ringPos[i])) return { type: 'brew', index: i };
     }
     for (let i = 0; i < this.steamRingPos.length; i++) {
-      const p = this.steamRingPos[i];
-      if (p && Math.hypot(x - p.x, y - p.y) <= p.r + pad) return { type: 'steamer', index: i };
+      if (on(this.steamRingPos[i])) return { type: 'steamer', index: i };
+    }
+    for (let i = 0; i < this.serveTagPos.length; i++) {
+      if (on(this.serveTagPos[i])) return { type: 'serve', index: i };
     }
     return null;
   }
@@ -453,13 +562,13 @@ export class CounterView {
     return img;
   }
 
-  /** 一缕热气往上飘；big：大小（蒸笼的热气大一点） */
-  steam(x: number, y: number, big = 1): void {
+  /** 一缕热气往上飘；big：大小（蒸笼的热气大一点）；alpha：浓淡（快凉了淡一点） */
+  steam(x: number, y: number, big = 1, alpha = 1): void {
     const img = this.scene.add.image(x + Phaser.Math.Between(-10, 10), y, 'steam').setDepth(47).setAlpha(0).setScale(0.7 * this.L.s * big);
     this.scene.tweens.add({
       targets: img,
       y: y - 50 * big,
-      alpha: { from: 0.85, to: 0 },
+      alpha: { from: 0.85 * alpha, to: 0 },
       scale: 1.0 * this.L.s * big,
       duration: 1500,
       ease: 'Sine.out',

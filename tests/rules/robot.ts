@@ -10,6 +10,16 @@ export interface RobotOptions {
   relaxed?: boolean;
   /** 蒸笼空着、还没人要时也先蒸上（高手的做法：蒸好的留在笼里不占地方） */
   presteam?: boolean;
+  /**
+   * 囤货：没事做时三种茶各泡好这么多杯放着（2026-12-19 Fumi 试玩时发现提前做好一大堆就很容易，
+   * 所以加了变凉，docs/rules.md 3.8）。用来看变凉以后囤货还占不占便宜；一般和 presteam 一起开
+   */
+  stock?: number;
+  /**
+   * 旧的算法（v0.3.2 以前）：茶台上泡好的茶一律当作泡着时就拿在手上了，端过去都只算 2 下。
+   * 不开（默认）：画面上一次只能拿一样，泡好以后手上端过、倒过别的，这杯就不在手上了（见 readySpot 上面的说明）
+   */
+  freeHand?: boolean;
   /** 最长玩多久（防止卡住，默认 15 分钟） */
   limitMs?: number;
 }
@@ -39,25 +49,53 @@ function missing(c: CustomerState): ItemId[] {
 }
 
 /**
+ * 机器人的手（画面上一次只能拿一样）：
+ * - 茶还在泡的时候点它就拿起来了，泡好直接端过去只算 2 下（拿起来、点客人）。点茶罐、水壶、蒸笼不会把手上的放下，
+ *   所以只要泡着的时候手空过一下，就当它拿在手上了。
+ * - 可是要是一直到泡好，手上都拿着别的（正在端、正在倒），或者泡好以后又端过、倒过别的，这杯就不在手上：
+ *   出餐台有空位时点泡好的茶，是先放到出餐台（DayScene 的 tapCounter），再拿起来端过去，要 3 下；
+ *   出餐台满了才是点它拿起来（2 下）。
+ * - 算法：记下上一次端、倒（两下）做完、手空出来的时刻 freeAt。这杯泡好的时刻（readyAtMs）不比 freeAt 晚，
+ *   就不在手上（泡着的时候手一直没空过，或者泡好以后手上又换过东西）。
+ * 2026-12-19 v0.3.3 复查时改的（两轮）：以前一律算 2 下（RobotOptions.freeHand），囤好的茶就算多了
+ * （囤着的茶等客人点的时候，手上早端过别的了）。docs/rules.md 8.2 有几种算法的数。
+ */
+interface Hand {
+  /** 上一次端出去、倒掉东西（手上换过东西）做完、手空出来的时刻 */
+  freeAt: number;
+}
+
+/**
  * 做好了、能直接端的那一样在哪里：先出餐台，再茶台，再蒸笼。
- * - 茶台上泡好的茶：机器人当作茶还在泡的时候就先拿在手上了（画面上可以这样：点正在泡的那杯就拿起来），
- *   所以直接端过去只算 2 下。不先拿的话，出餐台有空位时点泡好的茶会先放到出餐台，要 3 下（docs/rules.md 8.2 有两种算法的数）。
+ * - 茶台上泡好的茶：见上面 Hand 的说明。
  * - 蒸笼里蒸好的不能先拿（还在蒸时点它只会提示「还在蒸呢」）：出餐台有空位时点蒸好的蒸笼，那一笼先放到出餐台
  *   （DayScene 的 tapCounter），只有出餐台满了才能直接拿
  */
 function readySpot(st: DayState, item: ItemId): Spot | null {
-  const s = st.serve.indexOf(item);
+  // 凉了的不算（客人不要，docs/rules.md 3.8）
+  const s = st.serve.findIndex((x, i) => x === item && !st.heat.serve[i].cold);
   if (s >= 0) return { at: 'serve', index: s };
-  const b = st.brew.findIndex((x) => x.phase === 'ready' && x.tea === item);
+  const b = st.brew.findIndex((x, i) => x.phase === 'ready' && x.tea === item && !st.heat.brew[i].cold);
   if (b >= 0) return { at: 'brew', index: b };
   if (st.serve.includes(null)) return null;
-  const m = st.steam.findIndex((x) => x.phase === 'ready' && x.item === item);
+  const m = st.steam.findIndex((x, i) => x.phase === 'ready' && x.item === item && !st.heat.steam[i].cold);
   if (m >= 0) return { at: 'steam', index: m };
   return null;
 }
 
+/** 凉了的东西在哪里（先茶盘、再蒸笼、再出餐台）；没有就是 null */
+function coldSpot(st: DayState): Spot | null {
+  const b = st.heat.brew.findIndex((h) => h.cold);
+  if (b >= 0) return { at: 'brew', index: b };
+  const m = st.heat.steam.findIndex((h) => h.cold);
+  if (m >= 0) return { at: 'steam', index: m };
+  const s = st.heat.serve.findIndex((h) => h.cold);
+  if (s >= 0) return { at: 'serve', index: s };
+  return null;
+}
+
 /** 看一眼、点一下（或两下）：返回这次点了几下（0：没什么可做） */
-function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[]): number {
+function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[], hand: Hand): number {
   const st = sim.state;
   // 先顾耐心少的
   const waiting = st.customers.filter((c) => c.phase === 'waiting').sort((a, b) => a.patience - b.patience);
@@ -67,9 +105,17 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[]):
     for (const item of missing(c)) {
       const spot = readySpot(st, item);
       if (!spot) continue;
+      // 茶台上的这杯不在手上（见 Hand），出餐台又有空位：点它是先放到出餐台（一下），下一回再从出餐台端
+      if (!opt.freeHand && spot.at === 'brew' && st.serve.includes(null) && st.brew[spot.index].readyAtMs <= hand.freeAt) {
+        events.push(...sim.moveToCounter(spot.index).events);
+        return 1;
+      }
       const r = sim.serve(spot, c.id);
       events.push(...r.events);
-      if (r.ok) return 2;
+      if (r.ok) {
+        hand.freeAt = st.nowMs + 2 * opt.tapMs;
+        return 2;
+      }
     }
   }
 
@@ -77,7 +123,7 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[]):
   if (st.serve.includes(null)) {
     for (const c of waiting) {
       for (const item of missing(c)) {
-        const m = st.steam.findIndex((x) => x.phase === 'ready' && x.item === item);
+        const m = st.steam.findIndex((x, i) => x.phase === 'ready' && x.item === item && !st.heat.steam[i].cold);
         if (m >= 0) {
           events.push(...sim.tapSteamer(m).events);
           return 1;
@@ -86,7 +132,15 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[]):
     }
   }
 
-  // 还缺多少：客人要的 − 已经有的（出餐台、茶台、蒸笼里的，做好的和正在做的都算）
+  // 1c. 凉了的倒掉：点它、再点小木桶（两下；茶盘上、蒸笼里凉了的，画面上点一下是拿起来，不往出餐台放）
+  const cold = coldSpot(st);
+  if (cold) {
+    events.push(...sim.discard(cold).events);
+    hand.freeAt = st.nowMs + 2 * opt.tapMs;
+    return 2;
+  }
+
+  // 还缺多少：客人要的 − 已经有的（出餐台、茶台、蒸笼里的，做好的和正在做的都算；凉了的不算，上面刚倒掉）
   const demand = new Map<ItemId, number>();
   for (const c of waiting) for (const it of missing(c)) demand.set(it, (demand.get(it) ?? 0) + 1);
   const supply = new Map<ItemId, number>();
@@ -140,6 +194,27 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[]):
     events.push(...sim.tapKettle());
     return 1;
   }
+
+  // 6. 囤货（opt.stock）：没别的事做，三种茶各备几杯
+  const stock = opt.stock ?? 0;
+  if (stock > 0) {
+    // 茶盘满了、出餐台有空：泡好的放过去，空出茶盘
+    if (!brewFree && counterFree) {
+      const i = st.brew.findIndex((b) => b.phase === 'ready');
+      if (i >= 0) {
+        events.push(...sim.moveToCounter(i).events);
+        return 1;
+      }
+    }
+    if (brewFree) {
+      for (const t of TEAS) {
+        if ((supply.get(t as TeaId) ?? 0) < stock) {
+          events.push(...sim.tapCanister(t as TeaId));
+          return 1;
+        }
+      }
+    }
+  }
   return 0;
 }
 
@@ -149,10 +224,18 @@ export function playDay(plan: DayPlan, opt: RobotOptions): RobotRun {
   const events: DayEvent[] = [...sim.tick(0)];
   const limit = opt.limitMs ?? 900_000;
   let taps = 0;
+  const hand: Hand = { freeAt: -Infinity };
   while (!sim.finished && sim.state.nowMs < limit) {
-    const n = act(sim, plan, opt, events);
+    const n = act(sim, plan, opt, events, hand);
     taps += n;
-    events.push(...sim.tick(Math.max(1, n) * opt.tapMs));
+    // 一小段一小段地走（画面上每一帧最多 100 毫秒），最后一位客人走的那一帧走完就关门，和画面一样：
+    // 关门以后才凉的不算（v0.3.3 第二轮复查时发现「凉了几样」把关门后凉的也算进去了）
+    let left = Math.max(1, n) * opt.tapMs;
+    while (left > 0 && !sim.finished) {
+      const step = Math.min(100, left);
+      events.push(...sim.tick(step));
+      left -= step;
+    }
   }
   return { result: sim.result(), events, ms: sim.state.nowMs, taps, finished: sim.finished };
 }

@@ -24,7 +24,7 @@ export const DAY1: DayPlan = {
   ],
 };
 
-// 第 2 天「蒸笼冒热气」：加小笼包（一只蒸笼）和门口排队；客人分三阵来，一般手速下中间那阵会有人在门口等（docs/rules.md 8.2）。
+// 第 2 天「蒸笼冒热气」：加小笼包（一只蒸笼）和门口排队，做好的东西放久了会凉；客人分三阵来，一般手速下中间那阵会有人在门口等（docs/rules.md 8.2）。
 // 第一位要小笼包的奶奶是教学客人（第一次玩时耐心不掉）。目标按机器人试玩定（tools/botplay.ts，docs/rules.md 8.2）。
 export const DAY2: DayPlan = {
   day: 2,
@@ -37,6 +37,8 @@ export const DAY2: DayPlan = {
   brewMs: 3000,
   steamers: [{ item: 'xiaolongbao', cookMs: 6000 }],
   queueSpots: 1,
+  // 做好 15 秒后凉（docs/rules.md 3.8；2026-12-19 Fumi 试玩后加的：不能靠提前做好一大堆来过关）
+  coolMs: 15000,
   customers: [
     // 第一阵：街坊来吃早点
     { kind: 'grandma', atMs: 0, order: ['xiaolongbao'], tutorial: true },
