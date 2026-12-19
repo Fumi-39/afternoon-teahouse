@@ -53,6 +53,8 @@ KINDS = {
     # 所以框比 food 宽（72pt，比一杯茶宽一些，和真的一笼、一盘差不多）；描边带抗锯齿。
     # 出餐台上一格放不下这么宽，游戏里会缩到一格宽（CounterView.serveItemScale）
     "dish": {"box_pt": (72, 60), "outline_px": 2.0, "soft_edge": True, "aa": True},
+    # 第 3 天的蜜罐（2026-12-19 D7 照柜台的角度重画）：矮胖、木勺往右上伸，图是横的（约 4:3）
+    "honey": {"box_pt": (60, 50), "outline_px": 2.0, "soft_edge": False, "aa": True},
 }
 
 # 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
@@ -101,6 +103,13 @@ JOBS = [
     ("d6b-2_steamer_lid_v1.png", "steamer", ["steamer_lid"]),
     ("d6b-1_steamer_xlb_v1.png", "steamer", ["steamer_xlb"]),
     ("d6b-1_steamer_xlb_v1.png", "dish", ["xiaolongbao"]),
+    # 第 3 天：笼装桂花糕用和小笼包同号（1 号）加高的那一笼改的（换图不跳）；
+    # 盘装的原味、淋蜜 Fumi 让小克挑，挑了 d6-5 / d6-6 的 2 号（盘子最贴柜台的角度，两张轮廓几乎重合，换图不跳）
+    ("d6b-3_steamer_cake_v1.png", "steamer", ["steamer_cake"]),
+    ("d6-6_cake_plain_v2.png", "dish", ["osmanthus"]),
+    ("d6-5_cake_honey_v2.png", "dish", ["osmanthus_honey"]),
+    # 蜜罐：D7 三张先用 1 号（蜜从罐口流下来、木勺上挂着一滴，最清楚），等 Fumi 挑
+    ("d7-1_honey_v1.png", "honey", ["honey_pot"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）

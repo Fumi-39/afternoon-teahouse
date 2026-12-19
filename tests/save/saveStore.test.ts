@@ -231,7 +231,58 @@ test('未来版本只读已知字段，缺失字段补默认值', () => {
     days: { '7': { bestStars: 2, bestTotal: 29, plays: 1 } },
     settings: { ...defaults.settings, relaxed: true },
   });
+  // v0.3.4 起：新版写的存档读出来照样能玩，但记成 newer（不往里写，见下面几条）
+  assert.equal(store.lastLoad, 'newer');
+});
+
+test('不降级：读到新版的主存档，照样能玩，但不写，主存档和备份原文都不动', () => {
+  const newer = JSON.stringify({ version: SAVE_VERSION + 1, wallet: 80, newThing: { a: 1 } });
+  const backup = storedWallet(5);
+  const storage = new MemoryStorage([[SAVE_KEY, newer], [BACKUP_KEY, backup]]);
+  const store = createSaveStore(storage);
+  const data = store.load();
+  assert.equal(data.wallet, 80);
+  assert.equal(store.lastLoad, 'newer');
+  assert.equal(store.save({ ...data, wallet: 99 }), false);
+  assert.equal(storage.get(SAVE_KEY), newer);
+  assert.equal(storage.get(BACKUP_KEY), backup);
+});
+
+test('不降级：读的时候是同版本，后来别的页面写进了新版的存档，这一边就不再写', () => {
+  const storage = new MemoryStorage([[SAVE_KEY, storedWallet(10)]]);
+  const store = createSaveStore(storage);
+  assert.equal(store.load().wallet, 10);
   assert.equal(store.lastLoad, 'ok');
+  assert.equal(store.save({ ...defaults, wallet: 20 }), true);
+  const newer = JSON.stringify({ version: SAVE_VERSION + 1, wallet: 300 });
+  storage.setItem(SAVE_KEY, newer);
+  const backupBefore = storage.get(BACKUP_KEY);
+  assert.equal(store.save({ ...defaults, wallet: 21 }), false);
+  assert.equal(storage.get(SAVE_KEY), newer);
+  assert.equal(storage.get(BACKUP_KEY), backupBefore);
+});
+
+test('不降级：主存档坏了、备份是新版的，也记成 newer、不写', () => {
+  const newer = JSON.stringify({ version: SAVE_VERSION + 2, wallet: 7 });
+  const storage = new MemoryStorage([[SAVE_KEY, '{坏'], [BACKUP_KEY, newer]]);
+  const store = createSaveStore(storage);
+  assert.equal(store.load().wallet, 7);
+  assert.equal(store.lastLoad, 'newer');
+  assert.equal(store.save({ ...defaults, wallet: 8 }), false);
+  assert.equal(storage.get(SAVE_KEY), '{坏');
+  assert.equal(storage.get(BACKUP_KEY), newer);
+  assert.equal(storage.get(CORRUPT_KEY), '{坏');
+});
+
+test('不降级只挡新版：主存档是坏的、旧版的、同版本的，都照常写', () => {
+  for (const previous of ['{坏', JSON.stringify({ version: 1, wallet: 3 }), storedWallet(4), JSON.stringify({ version: 'x' })]) {
+    const storage = new MemoryStorage([[SAVE_KEY, previous]]);
+    const store = createSaveStore(storage);
+    store.load();
+    assert.notEqual(store.lastLoad, 'newer');
+    assert.equal(store.save({ ...defaults, wallet: 12 }), true, previous);
+    assert.equal(JSON.parse(storage.get(SAVE_KEY) as string).wallet, 12);
+  }
 });
 
 test('读和写都清洗钱包、音量、模式、提示和非法日期记录', () => {

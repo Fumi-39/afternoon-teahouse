@@ -36,7 +36,7 @@ export function pickLine(kind: CustomerKind, situation: LineSituation): string {
   return list[i];
 }
 
-/** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气）。每句不超过 24 个字 */
+/** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气；第 3 天：桂花蜜飘香）。每句不超过 24 个字 */
 export interface StoryLine {
   who: '奶奶' | '小满';
   text: string;
@@ -54,6 +54,13 @@ export const STORY: Record<number, StoryLine[]> = {
     { who: '小满', text: '外婆教我包的小笼包！今天开始茶和点心一起卖。' },
     { who: '奶奶', text: '皮薄汤多，要趁热吃。先给奶奶留一笼呀！' },
     { who: '小满', text: '好嘞！早上客人多，大家稍等一会儿就好。' },
+  ],
+  // 第 3 天「桂花蜜飘香」：桂花糕有原味、淋蜜两种，小对话里先说清楚
+  3: [
+    { who: '奶奶', text: '哟，好香的桂花味！小满今天又做了什么新点心？' },
+    { who: '小满', text: '桂花糕！外婆做的桂花蜜，淋上去更香甜。' },
+    { who: '奶奶', text: '我要淋蜜的！有人爱原味，你可别弄混了。' },
+    { who: '小满', text: '记住啦：原味的直接端，淋蜜的先点糕再点蜜罐！' },
   ],
 };
 
@@ -100,4 +107,15 @@ export const HINTS = {
   // 茶盘满了、泡好的都凉了（点它是拿起来，倒掉才空得出位子；小提醒，不记存档）
   brewFullCold: '茶盘满了：凉了的茶点它，再点小木桶倒掉。',
   brewFullColdHeld: '茶盘满了：手上的凉茶，点小木桶倒掉。',
+  // 第 3 天起的蜜罐（docs/rules.md 3.7）
+  honey: '要淋蜜的：点一下桂花糕，再点蜜罐淋上。',
+  // 同一句，桂花糕已经拿在手上的时候（再点它就放下了）
+  honeyHeld: '要淋蜜的：手上的桂花糕，点蜜罐淋上。',
+  honeyFirst: '先点出餐台上的桂花糕，再点蜜罐。',
+  honeyOnCounter: '桂花糕先放到出餐台上，才能淋蜜。',
+  honeyCakeOnly: '只有桂花糕能淋蜜。',
+  honeyAgain: '这块已经淋过蜜了，可以端过去。',
+  honeyCold: '凉了，淋蜜也没用：点小木桶倒掉。',
+  needHoney: '这位要淋蜜的：先点蜜罐淋上，再端过去。',
+  needPlain: '这位要原味的，不用淋蜜。',
 };

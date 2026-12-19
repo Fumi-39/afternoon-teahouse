@@ -22,7 +22,7 @@ export function itemTexture(item: string): string {
 
 /**
  * 蒸笼上的图：盖着（在蒸、还没蒸）和打开（蒸好了）。
- * 桂花糕的那几张（steamer_cake、osmanthus、osmanthus_honey）做第 3 天时放进来；
+ * 桂花糕的那几张（steamer_cake、osmanthus、osmanthus_honey）第 3 天（v0.3.4）放进来了；
  * tests/rules/days.test.ts 会检查每一天用到的图都在，缺了测试就不过
  */
 export function steamerTexture(item: string, open: boolean): string {

@@ -79,6 +79,8 @@ export interface DayPlan {
    * 不写就不会凉（v2 的老规则）。2026-12-19 Fumi 试玩后加的：不能靠提前做好一大堆来过关
    */
   coolMs?: number;
+  /** 柜台上有蜜罐（docs/rules.md 3.7，第 3 天起）：出餐台上的原味桂花糕可以淋上桂花蜜。不写就没有 */
+  honey?: boolean;
   customers: PlannedCustomer[];
 }
 
@@ -180,6 +182,9 @@ export interface DayState {
 
 export type ServeFailReason = 'empty' | 'notReady' | 'notWaiting' | 'cold' | 'notWanted';
 
+/** 淋蜜不成的原因（docs/rules.md 3.7 的顺序） */
+export type DrizzleFailReason = 'noHoney' | 'empty' | 'notOnCounter' | 'notPlain' | 'cold';
+
 export type DayEvent =
   | { type: 'customerArrive'; id: number; kind: CustomerKind; seat: number; walkMs: number }
   | { type: 'customerSeated'; id: number }
@@ -210,11 +215,17 @@ export type DayEvent =
   | { type: 'steamToCounter'; steamer: number; to: number; item: SnackId }
   | { type: 'steamCounterFull'; steamer: number }
   /** 做好的东西凉了（docs/rules.md 3.8）：at 是它这时候在哪里（蒸笼里的两笼一起凉，只报一次） */
-  | { type: 'cooled'; at: Spot; item: ItemId };
+  | { type: 'cooled'; at: Spot; item: ItemId }
+  /** 出餐台第 slot 格的原味桂花糕淋上了蜜（docs/rules.md 3.7） */
+  | { type: 'drizzled'; slot: number };
 
 export type ServeResult =
   | { ok: true; events: DayEvent[] }
   | { ok: false; reason: ServeFailReason; events: DayEvent[] };
+
+export type DrizzleResult =
+  | { ok: true; events: DayEvent[] }
+  | { ok: false; reason: DrizzleFailReason; events: DayEvent[] };
 
 export interface DayResult {
   day: number;

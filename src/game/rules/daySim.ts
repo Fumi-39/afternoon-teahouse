@@ -18,6 +18,8 @@ import type {
   DayResult,
   DaySimOptions,
   DayState,
+  DrizzleFailReason,
+  DrizzleResult,
   Heat,
   ItemId,
   ServeFailReason,
@@ -798,6 +800,25 @@ export class DaySim {
     this.servedCount++;
     events.push({ type: 'paid', id: c.id, price, tip, comboBonus: bonus, combo: this.combo, cups });
     this.setPhase(c, 'happy', HAPPY_MS);
+  }
+
+  /**
+   * 淋蜜（docs/rules.md 3.7）：出餐台上的一块原味桂花糕淋上桂花蜜，变成淋蜜的，还在原来那一格。
+   * 热度接着原味那一块算（不重新算）。不成的原因按这个顺序报第一条：noHoney、empty、notOnCounter、notPlain、cold
+   */
+  drizzle(spot: Spot): DrizzleResult {
+    const events: DayEvent[] = [];
+    const fail = (reason: DrizzleFailReason): DrizzleResult => ({ ok: false, reason, events });
+    if (!this.plan.honey) return fail('noHoney');
+    const item = this.itemAt(spot);
+    if (item === null) return fail('empty');
+    if (spot.at !== 'serve') return fail('notOnCounter');
+    if (item !== 'osmanthus') return fail('notPlain');
+    if (this.coldAt(spot)) return fail('cold');
+    this.serveSlots[spot.index] = 'osmanthusHoney';
+    events.push({ type: 'drizzled', slot: spot.index });
+    this.processDue(events);
+    return { ok: true, events };
   }
 
   /** 倒进小木桶 */

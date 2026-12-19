@@ -39,6 +39,7 @@ export type CounterHit =
   | { type: 'brew'; index: number }
   | { type: 'serve'; index: number }
   | { type: 'steamer'; index: number }
+  | { type: 'honey' }
   | { type: 'bucket' };
 
 export class CounterView {
@@ -47,6 +48,8 @@ export class CounterView {
   readonly canisters: Phaser.GameObjects.Image[] = [];
   readonly kettle: Phaser.GameObjects.Image;
   readonly bucket: Phaser.GameObjects.Image;
+  /** 蜜罐（第 3 天起；没有蜜罐的一天是 null） */
+  readonly honey: Phaser.GameObjects.Image | null = null;
   private readonly brewDry: Phaser.GameObjects.Image[] = [];
   private readonly brewDone: Phaser.GameObjects.Image[] = [];
   /** 泡茶位上方的进度圈（泡着时顺时针转满一圈；泡好了变成打勾，一闪一闪等玩家点） */
@@ -81,6 +84,10 @@ export class CounterView {
   private readonly serveTagPos: ({ x: number; y: number; r: number } | null)[] = [];
   /** 出餐台上热的东西下一缕热气什么时候冒 */
   private readonly nextServeSteam: number[] = [];
+  /** 这一格到 until 以前、放的还是 after 时，先照旧画成 item（淋蜜时蜜滴还没落到，先画原味的） */
+  private readonly serveShowAs: ({ item: ItemId; after: ItemId; until: number } | null)[] = [];
+  /** 出餐台每一格上的「蜜」字小圆牌（淋了蜜的桂花糕才显示） */
+  private readonly serveHoney: Phaser.GameObjects.Container[] = [];
 
   constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = []) {
     this.scene = scene;
@@ -98,8 +105,16 @@ export class CounterView {
     });
     this.kettle = scene.add.image(L.kettleX, L.baseY, 'kettle').setOrigin(0.5, 1).setScale(s).setDepth(D);
     scene.add.image(L.teaTrayX, L.baseY, 'tray_tea').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
-    scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
+    // 第 3 天起窄屏上托盘横着拉宽一点（dayLayout 的 serveTrayScaleX），三格才放得下
+    scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(L.serveTrayScaleX, s).setDepth(D - 1);
     this.bucket = scene.add.image(L.bucketX, L.baseY, 'bucket').setOrigin(0.5, 1).setScale(s).setDepth(D);
+    if (L.honeyX !== null) {
+      this.honey = scene.add.image(L.honeyX, L.baseY, 'honey_pot').setOrigin(0.5, 1).setScale(s).setDepth(D);
+      // 蜜罐下面也写名字（和茶罐、蒸笼一样，不只靠图认）
+      text(scene, L.honeyX, L.baseY + 2, '桂花蜜', 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
+        .setOrigin(0.5, 0)
+        .setDepth(D);
+    }
 
     // 选中时东西后面的一团暖光
     this.glow = scene.add.image(0, 0, 'glow').setDepth(D + 4).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
@@ -146,7 +161,24 @@ export class CounterView {
       this.nextServeSteam.push(0);
       this.serveTag.push(this.makeColdTag(D + 8));
       this.serveTagPos.push(null);
+      this.serveShowAs.push(null);
+      this.serveHoney.push(this.makeHoneyTag(D + 8));
     }
+  }
+
+  /**
+   * 一个「蜜」字小圆牌：蜜色的圆、深茶色的边和字（比「凉」小一点）。出餐台上淋了蜜的桂花糕左上角挂一个，
+   * 和客人点单气泡里的一样：原味、淋蜜不只靠颜色分（CLAUDE.md 第 2 节）
+   */
+  private makeHoneyTag(depth: number): Phaser.GameObjects.Container {
+    const r = this.tagR() * 0.8;
+    const g = this.scene.add.graphics();
+    g.fillStyle(0xf6d27a, 0.97);
+    g.fillCircle(0, 0, r);
+    g.lineStyle(Math.max(2, 3 * this.L.s), 0x8a4a12, 1);
+    g.strokeCircle(0, 0, r);
+    const t = text(this.scene, 0, 1, '蜜', 14, { bold: true, color: '#7a3c0e' }).setOrigin(0.5);
+    return this.scene.add.container(0, 0, [g, t]).setDepth(depth).setVisible(false);
   }
 
   /** 「凉」字小圆牌的半径（和打勾的小圆圈一样大，挂在同一个地方） */
@@ -263,19 +295,29 @@ export class CounterView {
       const tag = this.serveTag[i];
       tag.setVisible(false);
       this.serveTagPos[i] = null;
+      const honeyTag = this.serveHoney[i];
+      honeyTag.setVisible(false);
       if (!item || now < this.serveHiddenUntil[i]) {
         img.setVisible(false);
         return;
       }
       const heat = state.heat.serve[i];
       const y = L.serveY - (isSel ? LIFT : 0);
-      img.setTexture(itemTexture(item)).setScale(this.serveItemScale(item)).setVisible(true).setY(y);
+      // 淋蜜时蜜滴还没落到：先照旧画原味的
+      const as = this.serveShowAs[i];
+      const shown = as && now < as.until && as.after === item ? as.item : item;
+      img.setTexture(itemTexture(shown)).setScale(this.serveItemScale(shown)).setVisible(true).setY(y);
       if (heat?.cold) {
         img.setTint(COLD_TINT);
         // 出餐台上没有小圆圈：小圆牌挂在这样东西的正上方，下半个圆压着东西的上沿
         this.serveTagPos[i] = this.showTag(tag, L.serveX[i], y - img.displayHeight - this.tagR() * 0.35);
       } else {
         img.clearTint();
+        // 淋了蜜的（蜜滴落到以后）：左上角挂「蜜」字小圆牌（凉了就只挂「凉」：反正只能倒掉）
+        if (shown === 'osmanthusHoney') {
+          const r = this.tagR() * 0.8;
+          honeyTag.setPosition(L.serveX[i] - img.displayWidth / 2 + r * 0.6, y - img.displayHeight + r * 0.1).setVisible(true);
+        }
       }
       // 出餐台上热的东西也冒一小缕热气（快凉了又淡又少）
       const st = this.steamStyle(heat);
@@ -428,13 +470,14 @@ export class CounterView {
   hitTest(x: number, y: number): CounterHit | null {
     const L = this.L;
     if (y < COUNTER_TOP - 70) return null;
-    const half = (60 * L.s);
+    const half = L.hit.canisterHalf;
     for (let i = 0; i < TEAS.length; i++) {
       if (Math.abs(x - L.canisterX[i]) <= half) return { type: 'canister', tea: TEAS[i] };
     }
     const inR = (r: [number, number]) => x >= r[0] && x <= r[1];
     if (inR(L.hit.kettle)) return { type: 'kettle' };
     for (let i = 0; i < L.hit.brew.length; i++) if (inR(L.hit.brew[i])) return { type: 'brew', index: i };
+    if (L.hit.honey && inR(L.hit.honey)) return { type: 'honey' };
     for (let i = 0; i < L.hit.serve.length; i++) if (inR(L.hit.serve[i])) return { type: 'serve', index: i };
     for (let i = 0; i < L.hit.steamer.length; i++) if (inR(L.hit.steamer[i])) return { type: 'steamer', index: i };
     if (inR(L.hit.bucket)) return { type: 'bucket' };
@@ -480,6 +523,62 @@ export class CounterView {
     this.scene.tweens.killTweensOf(target);
     target.setAngle(0);
     this.scene.tweens.add({ targets: target, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => target.setAngle(0) });
+  }
+
+  /**
+   * 淋蜜（docs/rules.md 3.7）：蜜罐轻轻一提、一歪，一串金色的蜜滴从罐口抛到出餐台那一格的桂花糕上，再闪一下。
+   * 出餐台上的图（原味 → 淋蜜）由 sync 照规则的状态换；蜜滴落到以前先照旧画原味的（serveShowAs）。
+   * before：淋蜜以前是什么（原味桂花糕）；after：淋好了是什么
+   */
+  drizzleFx(slot: number, before: ItemId, after: ItemId): void {
+    const pot = this.honey;
+    if (!pot) return;
+    const s = this.L.s;
+    const LAND_MS = 420;
+    this.scene.tweens.killTweensOf(pot);
+    pot.setAngle(0).setY(this.L.baseY);
+    this.scene.tweens.add({ targets: pot, y: this.L.baseY - 10, angle: 8, duration: 140, yoyo: true, hold: 200, ease: 'Quad.out' });
+    // 拿在手上的这一块（抬高画的）的上沿
+    const target = this.spotPos({ at: 'serve', index: slot }, after, true);
+    const h = (this.scene.textures.get(itemTexture(after)).getSourceImage().height as number) * this.serveItemScale(after);
+    const landY = target.y - h * 0.25;
+    const from = { x: pot.x + pot.displayWidth * 0.1, y: this.L.baseY - pot.displayHeight * 0.85 };
+    this.serveShowAs[slot] = { item: before, after, until: this.scene.time.now + LAND_MS };
+    for (let n = 0; n < 5; n++) {
+      this.scene.time.delayedCall(40 + n * 45, () => {
+        // 一滴蜜：琥珀色的小圆点，深茶色的边（不用新图）
+        const drop = this.scene.add.graphics().setDepth(62);
+        const r = (7 - Math.abs(n - 2)) * s;
+        drop.fillStyle(0xe39a2d, 1).fillCircle(0, 0, r).lineStyle(Math.max(1.5, 2 * s), 0x8a4a12, 0.9).strokeCircle(0, 0, r);
+        drop.fillStyle(0xfff1c4, 0.9).fillCircle(-r * 0.35, -r * 0.35, r * 0.3);
+        const tx = target.x + (n - 2) * 10 * s;
+        drop.setPosition(from.x, from.y);
+        // 沿一道弧抛过去（和东西飞过去一样）
+        this.scene.tweens.addCounter({
+          from: 0,
+          to: 1,
+          duration: 260,
+          ease: 'Sine.inOut',
+          onUpdate: (tw) => {
+            const t = tw.getValue() ?? 0;
+            drop.setPosition(from.x + (tx - from.x) * t, from.y + (landY - from.y) * t - Math.sin(Math.PI * t) * 70 * s);
+          },
+          onComplete: () => drop.destroy(),
+        });
+      });
+    }
+    this.scene.time.delayedCall(LAND_MS - 20, () => {
+      this.sparkle(target.x - 22 * s, landY, 0.6);
+      this.sparkle(target.x + 24 * s, landY - 10 * s, 0.5);
+    });
+  }
+
+  /** 点了蜜罐但淋不了：蜜罐摇一摇 */
+  honeyNudge(): void {
+    if (!this.honey) return;
+    // 刚淋完蜜、蜜罐还提在半空时又点了一下：摇之前先放回柜台上（nudge 会停掉提起来的动画，不放回去就一直悬着）
+    this.honey.setY(this.L.baseY);
+    this.nudge(this.honey);
   }
 
   bucketHop(): void {

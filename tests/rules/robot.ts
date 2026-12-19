@@ -41,6 +41,11 @@ function isTea(item: ItemId): item is TeaId {
   return TEAS.includes(item);
 }
 
+/** 做的时候算哪一样：淋蜜的桂花糕是原味的那一块淋上蜜（docs/rules.md 3.7），蒸的、数够不够都按原味算 */
+function base(item: ItemId): ItemId {
+  return item === 'osmanthusHoney' ? 'osmanthus' : item;
+}
+
 /** 这位客人还没上的东西 */
 function missing(c: CustomerState): ItemId[] {
   const left = [...c.order];
@@ -117,13 +122,25 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[], 
         return 2;
       }
     }
+    // 要淋蜜的、出餐台上有热的原味桂花糕：点它、点蜜罐（淋好了还拿在手上）、点客人，三下（docs/rules.md 3.7）
+    if (plan.honey && missing(c).includes('osmanthusHoney')) {
+      const s = st.serve.findIndex((x, i) => x === 'osmanthus' && !st.heat.serve[i].cold);
+      if (s >= 0) {
+        const spot: Spot = { at: 'serve', index: s };
+        events.push(...sim.drizzle(spot).events);
+        const r = sim.serve(spot, c.id);
+        events.push(...r.events);
+        hand.freeAt = st.nowMs + 3 * opt.tapMs;
+        return 3;
+      }
+    }
   }
 
-  // 1b. 蒸好了、有人要（出餐台还有空位）：点一下蒸笼，放到出餐台；下一下再端过去
+  // 1b. 蒸好了、有人要（出餐台还有空位）：点一下蒸笼，放到出餐台；下一下再端过去（要淋蜜的也先放过去）
   if (st.serve.includes(null)) {
     for (const c of waiting) {
       for (const item of missing(c)) {
-        const m = st.steam.findIndex((x, i) => x.phase === 'ready' && x.item === item && !st.heat.steam[i].cold);
+        const m = st.steam.findIndex((x, i) => x.phase === 'ready' && x.item === base(item) && !st.heat.steam[i].cold);
         if (m >= 0) {
           events.push(...sim.tapSteamer(m).events);
           return 1;
@@ -140,11 +157,12 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[], 
     return 2;
   }
 
-  // 还缺多少：客人要的 − 已经有的（出餐台、茶台、蒸笼里的，做好的和正在做的都算；凉了的不算，上面刚倒掉）
+  // 还缺多少：客人要的 − 已经有的（出餐台、茶台、蒸笼里的，做好的和正在做的都算；凉了的不算，上面刚倒掉）。
+  // 淋蜜的桂花糕按原味的算（base）：蒸一笼原味的，要淋蜜的也用得上
   const demand = new Map<ItemId, number>();
-  for (const c of waiting) for (const it of missing(c)) demand.set(it, (demand.get(it) ?? 0) + 1);
+  for (const c of waiting) for (const it of missing(c)) demand.set(base(it), (demand.get(base(it)) ?? 0) + 1);
   const supply = new Map<ItemId, number>();
-  const add = (it: ItemId, n = 1) => supply.set(it, (supply.get(it) ?? 0) + n);
+  const add = (it: ItemId, n = 1) => supply.set(base(it), (supply.get(base(it)) ?? 0) + n);
   for (const it of st.serve) if (it) add(it);
   for (const b of st.brew) if (b.tea) add(b.tea);
   const layers = plan.steamLayers ?? 1;

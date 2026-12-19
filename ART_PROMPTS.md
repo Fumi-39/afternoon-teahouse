@@ -767,3 +767,24 @@ Edit the attached image. Keep the same round bamboo steamer basket of xiaolongba
 ```
 Edit the attached image. Keep the round bamboo steamer basket exactly the same: the same shape, size, position, viewing angle, woven side wall, rim, clip, outline, highlights and colors, and the same framing and margins. Change only what is inside it: remove all of the dumplings and all of the cabbage leaves, and fill the basket instead with freshly steamed osmanthus rice cakes resting on a piece of pale steamed cotton cloth: neat, soft, pale cream-white square cakes, slightly translucent, with tiny golden osmanthus flower specks mixed inside, stacked in a low, tidy pile inside the basket so that their tops reach the rim and peek only slightly above it. The cakes are plain: no honey, no syrup and no flowers on top. Nothing else changes.
 ```
+
+## 13. D7：照柜台的角度重画蜜罐（2026-12-19，做第 3 天时）
+
+第 3 天柜台上加一个蜜罐（点缀台：先点桂花糕，再点蜜罐，就淋上了桂花蜜）。D5 画的蜜罐（d5a-5）是从比较高的地方往下看的：罐口是很圆的椭圆，看得见里面一大片蜜。柜台上已经定了的东西（茶罐、水壶、茶盘、泥炉、蒸笼、木桶）都是「从正前方稍微往下看」，圆口是很扁的椭圆。所以照 D6 的做法，在小克挑的 d5a-5 v2 上照柜台的角度重画。
+
+角度低了，罐里的蜜只露一窄条，所以让一点蜜从罐口前沿流下来，木勺上还挂着一滴，低角度也认得出是蜜罐。
+
+在手机上的大小（审图时按这个缩小看）：约 45pt 宽、55pt 高，放在茶盘和出餐托盘中间。
+
+每条提示词怎么拼：内容段 + 下面的 REFERENCE 段 + 第 2 节的 OBJECT RULES + 第 2 节的 STYLE，中间空一行。
+
+REFERENCE 段（和 D6 的「角度 REFERENCE」一样，只把第二张图说成蜜罐）：
+```
+REFERENCE: The first attached image shows four objects that are already in the game: a clay stove, a wooden tea tray, a glass of green tea and a wooden bucket. Match them exactly in viewing angle: seen from the front and only slightly from above (about 20 degrees), so every round opening or rim appears as a thin, flat ellipse only about one quarter as tall as it is wide, and the front side of each object is clearly visible. The second attached image shows the honey jar to redraw: keep its design, its colors and its details, but NOT its high viewing angle. Match the first image in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+```
+
+### D7-1　蜜罐（重画：照柜台的角度）
+透明背景，OBJECT。参考图按这个顺序传：`art_ref/counter_angle.png`、`art_inbox/d5a-5_honey_v2.png`。比例 1:1。
+```
+A small honey station for a teahouse counter: the same squat, round, cream-white porcelain honey jar as in the second reference image (a wide open mouth, a little hand-painted sprig of golden osmanthus flowers and green leaves on its side, filled to the brim with glossy amber osmanthus honey with tiny golden osmanthus flowers in it, a turned wooden honey dipper resting in the jar with its handle leaning out to the upper right and a slow drop of golden honey hanging from it, standing on a small, low, round dark honey-brown wooden stand), but seen from the much lower viewing angle of the first reference image. The open mouth of the jar is a thin, flat ellipse, so only a narrow sliver of the honey surface shows at the rim; a little glossy honey has run over the front of the rim and down the side of the jar, so it is clearly a honey jar even from this low angle. The round wooden stand is also a flat ellipse with its front edge visible, so the jar sits level on the counter. Bold, simple silhouette, clearly different from a closed tea canister, recognizable when shown about 50 points wide on a phone.
+```

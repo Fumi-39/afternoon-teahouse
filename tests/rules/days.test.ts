@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { DAYS } from '../../src/data/days.ts';
 import { CATALOG } from '../../src/data/catalog.ts';
 import { itemTexture, steamerTexture, teaTexture } from '../../src/game/textureNames.ts';
+import { HINTS, STORY, TUTORIAL } from '../../src/data/lines.ts';
 import { perfectTotal, playDay, replayPlan } from './robot.ts';
 
 const TEAS = ['green', 'red', 'chrysanthemum'];
@@ -42,6 +43,12 @@ for (const plan of Object.values(DAYS)) {
     assert.ok(run.result.total >= plan.targets[0], `只挣了 ${run.result.total} 文，不到一颗星的 ${plan.targets[0]} 文`);
   });
 
+  test(`第 ${plan.day} 天：有开门前的小对话，每句不超过 24 个字`, () => {
+    const story = STORY[plan.day];
+    assert.ok(story && story.length >= 2 && story.length <= 4);
+    for (const line of story) assert.ok([...line.text].length <= 24, `「${line.text}」超过 24 个字`);
+  });
+
   test(`第 ${plan.day} 天：三档目标一档比一档高，三星不超过满分`, () => {
     const [a, b, c] = plan.targets;
     assert.ok(a < b && b < c);
@@ -74,7 +81,18 @@ for (const plan of Object.values(DAYS)) {
       names.add(steamerTexture(s.item, true));
       names.add(itemTexture(s.item));
     }
+    // 蜜罐（第 3 天起）和淋了蜜的桂花糕
+    if (plan.honey) {
+      names.add('honey_pot');
+      names.add(itemTexture('osmanthusHoney'));
+    }
     const missingArt = [...names].filter((n) => !existsSync(artPath(n)));
     assert.deepEqual(missingArt, []);
   });
 }
+
+test('提示条里的每一行不超过 21 个字（妈妈的手机上一行放得下）', () => {
+  for (const msg of [...Object.values(HINTS), ...Object.values(TUTORIAL)]) {
+    for (const line of msg.split('\n')) assert.ok([...line].length <= 21, `「${line}」超过 21 个字`);
+  }
+});

@@ -93,6 +93,8 @@ export class CustomerView {
   private seatedPose = false;
   /** 现在气泡有多宽（话长的时候会比 BUB_W 宽） */
   private bubW = BUB_W;
+  /** 现在气泡的底图（点在它上面算点这位客人） */
+  private bubbleBg?: Phaser.GameObjects.Container;
   /** 门口耐心条上的茶杯画多大（地方不够时会缩小） */
   private tagCup = TAG_CUP;
   /** 门口耐心条在气泡里占的地方（还没乘缩放，左右以头顶为 0，上下以气泡的底为 0）：点在条上也算点他 */
@@ -425,6 +427,22 @@ export class CustomerView {
       if (done) img.setAlpha(0.35);
       this.checks.push(check);
       this.bubble.add([img, check]);
+      // 淋蜜的桂花糕：左上角挂一个「蜜」字小圆牌（原味、淋蜜不只靠颜色分，CLAUDE.md 第 2 节）
+      if (item === 'osmanthusHoney') {
+        const bx = x - (wide ? ICON_WIDE : ICON) / 2 + 6;
+        const by = iconY - 24;
+        const g = this.scene.add.graphics();
+        g.fillStyle(0xf6d27a, 1).fillCircle(bx, by, 20).lineStyle(3, 0x8a4a12, 1).strokeCircle(bx, by, 20);
+        const t = text(this.scene, bx, by, '蜜', 15, { bold: true, color: '#7a3c0e' }).setOrigin(0.5);
+        g.setVisible(!speech);
+        t.setVisible(!speech);
+        if (done) {
+          g.setAlpha(0.35);
+          t.setAlpha(0.35);
+        }
+        this.bubble.add([g, t]);
+        img.setData('badge', [g, t]);
+      }
     });
     const cupY = top + 28 + rowH + 28;
     for (let i = 0; i < CUPS; i++) {
@@ -462,6 +480,7 @@ export class CustomerView {
       this.servedFlags[i] = true;
       if (!this.speechInOrder) {
         this.icons[i]?.setAlpha(0.35);
+        for (const b of (this.icons[i]?.getData('badge') ?? []) as Phaser.GameObjects.Components.Alpha[]) b.setAlpha(0.35);
         this.checks[i]?.setVisible(true);
       }
     }
@@ -654,6 +673,17 @@ export class CustomerView {
     bg.setPosition(side * (w / 2 - TAIL_X), -h / 2 + TAIL_UP);
     this.bubble.setX(side * 14);
     this.bubble.add(bg);
+    this.bubbleBg = bg;
+  }
+
+  /**
+   * 点在这位坐着的客人的气泡上了吗（返回他的座位）。气泡比桌子那一列宽：最右边那张桌子的气泡右边一截
+   * 不在任何一列里，以前点那一截没反应（v0.3.4 改）
+   */
+  bubbleSeat(x: number, y: number): number | null {
+    // 只算坐着等上菜的：正在走（进门、付了钱出门）的客人说话的气泡会盖到别人的点单上，点到那里要算点那位坐着的
+    if (this.seat === null || this.phase !== 'waiting' || !this.bubble.visible || !this.bubbleBg?.active) return null;
+    return this.bubbleBg.getBounds().contains(x, y) ? this.seat : null;
   }
 
   private popBubble(): void {

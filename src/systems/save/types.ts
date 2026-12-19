@@ -47,7 +47,10 @@ export type LoadOutcome =
   | 'migrated' // 读到旧版，升级成了新版
   | 'recovered' // 主存档坏了，用备份恢复
   | 'corrupt' // 主存档和备份都读不出来，用默认值（坏的那份原样留在 CORRUPT_KEY）
-  | 'unavailable'; // 浏览器不让用 localStorage（比如无痕模式），这次只存在内存里
+  | 'unavailable' // 浏览器不让用 localStorage（比如无痕模式），这次只存在内存里
+  // 存档是更新的版本写的（比如手机上还开着旧版的页面、离线缓存还没换新）：照样读出认得的部分来玩，
+  // 但这一次不往手机里写（save 返回 false），免得旧版把新版存档里认不得的东西冲掉。2026-12-19 v0.3.4 加的
+  | 'newer';
 
 /** 一天打烊后，要记进存档的东西 */
 export interface DayOutcome {

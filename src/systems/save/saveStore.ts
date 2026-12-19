@@ -67,7 +67,7 @@ function sanitize(value: unknown): SaveData {
   return clean;
 }
 
-function decode(raw: string, migrations: Migrations): { data: SaveData; status: 'ok' | 'migrated' } | null {
+function decode(raw: string, migrations: Migrations): { data: SaveData; status: 'ok' | 'migrated' | 'newer' } | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
@@ -82,9 +82,21 @@ function decode(raw: string, migrations: Migrations): { data: SaveData; status: 
       if (!isRecord(next)) return null;
       record = { ...next, version: from + 1 };
     }
-    return { data: sanitize(record), status: version < SAVE_VERSION ? 'migrated' : 'ok' };
+    const status = version < SAVE_VERSION ? 'migrated' : version > SAVE_VERSION ? 'newer' : 'ok';
+    return { data: sanitize(record), status };
   } catch {
     return null;
+  }
+}
+
+/** 这份存档原文是不是更新的版本写的（读得出版本号、而且比现在的大） */
+function isNewer(raw: string | null): boolean {
+  if (raw === null) return false;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) && isNonnegativeInteger(parsed.version) && parsed.version > SAVE_VERSION;
+  } catch {
+    return false;
   }
 }
 
@@ -132,7 +144,7 @@ export function createSaveStore(
         if (backup !== null) {
           const decoded = decode(backup, migrations);
           if (decoded) {
-            lastLoad = 'recovered';
+            lastLoad = decoded.status === 'newer' ? 'newer' : 'recovered';
             return decoded.data;
           }
           if (main === null) keepCorrupt(storage, backup);
@@ -145,10 +157,12 @@ export function createSaveStore(
     },
 
     save(data) {
-      if (!storage || lastLoad === 'unavailable') return false;
+      // 不降级：读到的是新版的存档，或者手机里现在的主存档（比如另一个页面刚写的）是新版的，就不写，主存档和备份都不动
+      if (!storage || lastLoad === 'unavailable' || lastLoad === 'newer') return false;
       try {
         const raw = JSON.stringify(sanitize(data));
         const previous = storage.getItem(SAVE_KEY);
+        if (isNewer(previous)) return false;
         if (previous !== null && decode(previous, migrations)) {
           storage.setItem(BACKUP_KEY, previous);
         }

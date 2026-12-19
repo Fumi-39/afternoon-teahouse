@@ -94,7 +94,7 @@ export class DayScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     this.layoutW = W;
-    this.L = computeLayout(W, H, this.game.canvas, this.plan.steamers?.length ?? 0);
+    this.L = computeLayout(W, H, this.game.canvas, this.plan.steamers?.length ?? 0, this.plan.honey === true);
     this.makeGlow();
 
     // 背景：店堂铺满（靠右放，门整个露出来），柜台盖在下面（柜台上沿在 68%，见 STYLE.md 第 6 节）
@@ -275,6 +275,14 @@ export class DayScene extends Phaser.Scene {
         this.tapSeat(seat);
         return;
       }
+      // 点在坐着的客人的气泡上（气泡比桌子那一列宽，最右边那位的气泡右边一截以前点不到）
+      for (const v of this.views.values()) {
+        const s = v.bubbleSeat(x, y);
+        if (s !== null) {
+          this.tapSeat(s);
+          return;
+        }
+      }
     }
     const hit = this.counter.hitTest(x, y);
     // 点在站着的客人身上（门口排队的、门口生气要走的、进门出门走路的）：他们的腿伸到了小木桶的判定范围里
@@ -392,6 +400,32 @@ export class DayScene extends Phaser.Scene {
         if (!this.tutAllows(`serve:${hit.index}`)) return;
         this.toggle({ at: 'serve', index: hit.index });
         break;
+      case 'honey': {
+        // 淋蜜（docs/rules.md 3.7）：手上拿着出餐台上的原味桂花糕，点蜜罐就淋上；淋好了还拿在手上，再点客人就端过去
+        const held = this.selected;
+        if (!held) {
+          this.counter.honeyNudge();
+          this.tip(HINTS.honeyFirst);
+          return;
+        }
+        const before = this.itemAt(held);
+        const r = this.sim.drizzle(held);
+        if (r.ok) {
+          this.handle(r.events);
+          // 还拿在手上：重新选一下，客人气泡里跳的图换成淋了蜜的
+          this.select(held);
+          break;
+        }
+        this.counter.honeyNudge();
+        services.audio.playSfx('wrong', { volume: 0.7 });
+        if (r.reason === 'empty') this.select(null);
+        // 还在蒸笼里的原味桂花糕：凉了的放不到出餐台上（只能拿起放下），就说倒掉
+        else if (r.reason === 'notOnCounter') this.tip(before !== 'osmanthus' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.honeyCold : HINTS.honeyOnCounter);
+        // 已经淋过蜜的：还热就说「可以端过去」，凉了就说倒掉（规则先看是不是原味、再看凉没凉，所以这里自己看一眼）
+        else if (r.reason === 'notPlain') this.tip(before !== 'osmanthusHoney' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.cooledHeld : HINTS.honeyAgain);
+        else if (r.reason === 'cold') this.tip(HINTS.honeyCold);
+        break;
+      }
       case 'bucket': {
         if (!this.tutAllows('bucket')) return;
         if (!this.selected) {
@@ -425,8 +459,18 @@ export class DayScene extends Phaser.Scene {
       this.handle(r.events);
       return;
     }
-    if (r.reason === 'notWanted') this.handle(r.events);
-    else if (r.reason === 'notReady') this.tip(HINTS.notReady);
+    if (r.reason === 'notWanted') {
+      // 桂花糕端错了（原味的给了要淋蜜的，或者反过来）：说清楚差在哪里，不说笼统的那句
+      const mixup = this.cakeMixup(c, this.selected);
+      if (mixup) {
+        this.views.get(c.id)?.shake();
+        services.audio.playSfx('wrong');
+        if (!hasSeen(mixup.id)) this.hint(mixup.id, mixup.msg);
+        else this.tip(mixup.msg);
+      } else {
+        this.handle(r.events);
+      }
+    } else if (r.reason === 'notReady') this.tip(HINTS.notReady);
     else if (r.reason === 'empty') this.select(null);
     else if (r.reason === 'cold') {
       // 凉了：客人摇摇头（东西还拿在手上，可以去倒掉）
@@ -434,6 +478,27 @@ export class DayScene extends Phaser.Scene {
       services.audio.playSfx('wrong');
       this.tip(HINTS.coldServe);
     }
+  }
+
+  /**
+   * 端过去的桂花糕和客人要的差在淋没淋蜜（docs/rules.md 3.7）：返回要说的那句（第一次是提示，以后是小提醒）；
+   * 不是这种情况返回 null。手上的原味桂花糕不在出餐台上（出餐台满了、从蒸笼直接拿着的）要先放过去才能淋
+   */
+  private cakeMixup(c: CustomerState, held: Spot): { id: string; msg: string } | null {
+    const item = this.itemAt(held);
+    // 还没上的（同一样点了两份、上了一份的，还剩一份）
+    const left = [...c.order];
+    for (const it of c.served) {
+      const k = left.indexOf(it);
+      if (k >= 0) left.splice(k, 1);
+    }
+    if (item === 'osmanthus' && left.includes('osmanthusHoney') && !left.includes('osmanthus')) {
+      return held.at === 'serve' ? { id: 'hint-needHoney', msg: HINTS.needHoney } : { id: 'hint-honeyOnCounter', msg: HINTS.honeyOnCounter };
+    }
+    if (item === 'osmanthusHoney' && left.includes('osmanthus') && !left.includes('osmanthusHoney')) {
+      return { id: 'hint-needPlain', msg: HINTS.needPlain };
+    }
+    return null;
   }
 
   private toggle(spot: Spot): void {
@@ -542,6 +607,24 @@ export class DayScene extends Phaser.Scene {
           if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
           // 拿着的是这一笼、蒸笼里也拿空了：落到出餐台后还拿在手上
           if (held && this.sim.state.steam[e.steamer]?.phase === 'idle') this.selected = { at: 'serve', index: e.to };
+          // 第一次有原味桂花糕放到出餐台、正好有人等着要淋蜜的：落地以后小手从下往上指着蜜罐，说怎么淋
+          // （轮到说的时候这块已经端走、淋过或凉了，就这次不说，下次再说）
+          if (e.item === 'osmanthus' && this.counter.honey && this.wantsHoney()) {
+            const pot = this.counter.honey;
+            const at = e.to;
+            this.time.delayedCall(FLY_MS, () => {
+              if (this.stage !== 'business') return;
+              // 这块已经拿在手上了（落地时还拿着，或者排队等提示时拿起来了）：只说点蜜罐
+              const held = () => this.selected?.at === 'serve' && this.selected.index === at;
+              this.hint(
+                'hint-honey',
+                () => (held() ? HINTS.honeyHeld : HINTS.honey),
+                { x: pot.x, y: L.baseY + 6 },
+                true,
+                () => this.sim.state.serve[at] === 'osmanthus' && !this.isCold({ at: 'serve', index: at }) && this.wantsHoney(),
+              );
+            });
+          }
           break;
         }
         case 'steamCounterFull':
@@ -672,6 +755,12 @@ export class DayScene extends Phaser.Scene {
           if (this.discardingCold) img.setTint(COLD_TINT);
           break;
         }
+        case 'drizzled':
+          // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上。声音先借冲水的（放慢一点、轻一点），以后给 Fumi 挑专门的
+          this.counter.drizzleFx(e.slot, 'osmanthus', 'osmanthusHoney');
+          audio.playSfx('pour', { volume: 0.55, rate: 0.85 });
+          this.time.delayedCall(400, () => audio.playSfx('ready', { volume: 0.5 }));
+          break;
         case 'cooled': {
           // 凉了（docs/rules.md 3.8）：「凉」字小圆牌弹出来；拿在手上的这一样凉了，客人气泡里的图不再跳
           this.counter.coldPop(e.at);
@@ -692,6 +781,13 @@ export class DayScene extends Phaser.Scene {
     }
   }
 
+  /** 有没有正在等、还没上淋蜜桂花糕的客人 */
+  private wantsHoney(): boolean {
+    return this.sim.state.customers.some(
+      (c) => c.phase === 'waiting' && c.order.filter((it) => it === 'osmanthusHoney').length > c.served.filter((it) => it === 'osmanthusHoney').length,
+    );
+  }
+
   /** 茶盘、出餐台、蒸笼上的东西画多大（出餐台上的小一点，蒸笼上的那一笼大一点） */
   private spotScale(spot: Spot, item: ItemId): number {
     if (spot.at === 'steam') return this.counter.steamerItemScale(item);
@@ -705,9 +801,10 @@ export class DayScene extends Phaser.Scene {
       this.tutStep('canister');
       return;
     }
-    // 第一次点要蒸的点心：指着蒸笼
+    // 第一次点要蒸的点心：指着蒸笼（淋蜜的桂花糕也是先蒸原味的，docs/rules.md 3.7）
+    const base = order.map((it) => (it === 'osmanthusHoney' ? 'osmanthus' : it));
     (this.plan.steamers ?? []).forEach((p, i) => {
-      if (!order.includes(p.item)) return;
+      if (!base.includes(p.item)) return;
       const stove = this.counter.stoves[i];
       if (stove) this.hint(`hint-steam-${p.item}`, HINTS.steamFirst, { x: stove.x, y: this.L.baseY - stove.displayHeight - 4 });
     });
