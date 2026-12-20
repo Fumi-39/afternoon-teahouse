@@ -78,6 +78,14 @@ TRIOS = [
         270,
     ),
 ]
+# 凳子画高了的那一张：把凳面到横撑之间那一段压矮，人和凳面跟着往下坐（2026-12-21）。
+# 学生妹妹的托腮取自 2 号原图，2 号的凳子从凳面到横撑比 3 号高约 2.5 个导出像素（凳脚底、横撑两张一样高），
+# 按凳脚对齐以后她和凳面比另外两张高一点，换表情时看得出往上坐了一下（Fumi 12-21 试玩时看到的）。
+# （输出的名字 → 从凳脚底往上数的原图像素：要压的那一段的下沿、上沿，压掉几行）。
+# 下沿是横撑的上沿；上沿比凳面最低的那块下沿（两条里侧凳腿之间的空当上沿）高 2 个原图像素，
+# 凳面两边比中间高，整个凳面差不多都在这一段上面，跟着整块往下挪。这一段里只有凳腿、凳腿之间的空当和她的小腿，压矮了看不出来。
+# 是在原图里量的（凳面两边最宽的地方、凳面下沿、横撑上下沿，三张都换算成导出像素比）；换了原图要重新量
+SEAT_SQUASH = {"student_sit_impatient": (121, 166, 8)}
 # 空座位上摆的小圆凳：和坐姿图里的凳子差不多大（凳面刚好从茶桌后面露出一点）
 SEATED_STOOL = ("c8-1_stool_v1.png", "stool", 108)
 
@@ -220,15 +228,41 @@ def _stool_anchor(a: np.ndarray) -> tuple[float, int]:
     return (xl + xr) / 2, round((yl + yr) / 2)
 
 
+def _squash_rows(part: Image.Image, y0: int, y1: int, rows: int) -> Image.Image:
+    """把第 y0 到 y1 行（不含 y1）那一段竖着压掉 rows 行：y1 以下一点不动，这一段均匀压矮，
+    上面整块往下挪 rows 行（整行挪，不插值）。图的大小不变，最上面空出 rows 行透明。
+    颜色先乘上透明度再插值，半透明的边上不会发黑"""
+    arr = np.asarray(part.convert("RGBA")).astype(np.float64)
+    h = arr.shape[0]
+    pre = arr.copy()
+    pre[..., :3] *= arr[..., 3:] / 255
+    n = (y1 - y0) - rows  # 压完以后这一段有几行
+    yd = np.arange(y1, dtype=np.float64)  # 只有 y1 以上的行会变
+    ys = np.where(yd >= y1 - n, y1 - (y1 - yd) * (y1 - y0) / n, yd - rows)  # 每一行从原图的哪一行取
+    i0 = np.floor(ys).astype(int)
+    f = (ys - i0)[:, None, None]
+
+    def take(i: np.ndarray) -> np.ndarray:
+        ok = ((i >= 0) & (i < h))[:, None, None]
+        return np.where(ok, pre[np.clip(i, 0, h - 1)], 0.0)
+
+    top = take(i0) * (1 - f) + take(i0 + 1) * f
+    alpha = top[..., 3:]
+    top[..., :3] = np.where(alpha > 0, top[..., :3] / np.maximum(alpha / 255, 1e-9), 0)
+    out = arr.copy()
+    out[:y1] = top
+    return Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8), "RGBA")
+
+
 def process_trio_mixed(srcs: list[str], names: list[str], height_px: int) -> None:
     """三个姿势从不同的原图里取（Fumi 2026-12-20 给学生妹妹分开挑的）：第 i 个姿势取第 i 张原图里的第 i 个。
     每张原图按它自己的「等着」那个姿势定缩放（和只用一张时一样：等着的从头顶到脚底 height_px），
     几张原图画的大小有一点不一样也对得齐。三个按凳脚对齐（不按鞋底，和只用一张时不一样）：
     两条外侧凳脚的中心对在图的正中，凳脚底对在同一行，三张导出成一样大。
-    不同原图里凳子画得高矮差一点（学生妹妹 2 号的凳子从凳面到横撑比 3 号高约 3 个导出像素），只靠平移，
-    凳面和凳脚总有一处要差 3 像素。按鞋底对齐的话，换表情时露在桌腿中间的凳脚会上下动（复查找到的）；
-    按凳脚对齐，凳腿、横撑、脚踏圈都不动，差的那一点落在人和凳面上：凳面上半截在桌子横板后面，
-    横板下面露出的那条凳面下沿，2 号那张高约 3 像素（约 1.5pt）。露在外面的凳腿面积大，所以选对齐凳脚。"""
+    不同原图里凳子画得高矮差一点（学生妹妹 2 号的凳子从凳面到横撑比 3 号高约 2.5 个导出像素），只靠平移，
+    凳面和凳脚总有一处对不齐。按鞋底对齐的话，换表情时露在桌腿中间的凳脚会上下动（v0.3.8 复查找到的）；
+    按凳脚对齐，凳腿、横撑、脚踏圈都不动，可人和凳面高一点，换表情时看得出往上坐了一下（Fumi 12-21 看到的）。
+    所以先按凳脚对齐，再把高了的那张凳面到横撑之间那一段压矮（SEAT_SQUASH），人和凳面一起往下坐回去"""
     cfg = KINDS["character"]
     sheets = {s: _load_trio_sheet(s) for s in dict.fromkeys(srcs)}
     picks = []
@@ -238,7 +272,12 @@ def process_trio_mixed(srcs: list[str], names: list[str], height_px: int) -> Non
         scale = height_px / (ys0.max() - ys0.min() + 1)
         ax, by = _stool_anchor(alphas[i])
         bottom = int(np.where(alphas[i].any(1))[0].max())
-        picks.append((s, original, method, parts[i], scale, ax, by, bottom))
+        part = parts[i]
+        if names[i] in SEAT_SQUASH:
+            # 凳脚底和它以下不动，所以上面量的凳脚中心、凳脚底、最下面一行都还对
+            lo, hi, rows = SEAT_SQUASH[names[i]]
+            part = _squash_rows(part, by - hi, by - lo, rows)
+        picks.append((s, original, method, part, scale, ax, by, bottom))
     # 一样大的画布（导出像素）：左右按凳脚中心往两边最宽的那个；上下按凳脚底往上最高的、往下（鞋比凳脚低）最低的；
     # 四边各留 4 个原图像素那么宽
     margin = 4 * min(p[4] for p in picks)
