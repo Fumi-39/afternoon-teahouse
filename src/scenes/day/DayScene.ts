@@ -848,10 +848,10 @@ export class DayScene extends Phaser.Scene {
           break;
         }
         case 'drizzled':
-          // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上。淋蜜专门的声音（v0.3.5；以前借冲水的，Fumi 说太像倒茶）：
-          // 声音开头留了一段，蜜滴落到糕上的那几下（0.30～0.48 秒）正好对上画面，所以和动画同时放、原速，不再接「叮」
+          // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上，落到糕上（0.30～0.48 秒）时轻轻「叮」一声，和泡好、蒸好一样是「好了」。
+          // 只有这一声：现实里淋蜜本来就没什么声音。v0.3.4 借冲茶的水声，Fumi 说像倒茶；v0.3.5 专门做的 5 个，Fumi 听过都觉得怪（2026-12-20）
           this.counter.drizzleFx(e.slot, 'osmanthus', 'osmanthusHoney');
-          audio.playSfx('drizzle');
+          this.time.delayedCall(400, () => audio.playSfx('ready', { volume: 0.5 }));
           break;
         case 'cooled': {
           // 凉了（docs/rules.md 3.8）：「凉」字小圆牌弹出来；拿在手上的这一样凉了，客人气泡里的图不再跳

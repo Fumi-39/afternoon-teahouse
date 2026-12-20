@@ -3,7 +3,7 @@
 （2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，v0.2.2 又全部换回代码合成；
  12-18 Fumi 在试听页上一个一个比过，定了：打开/关上面板、按按钮、拿起茶、放茶叶、放到出餐台这 6 个用 Kenney 的
  （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。
- 12-20 新做的淋蜜：游戏里先放 Kenney 的 drizzle_k1（复查时最像蜜），这里的代码版 A 也只写到试听页，等 Fumi 挑。）
+ 12-20 新做的淋蜜 A、B、C（和 sfx_kenney.py 的 K1、K2）Fumi 听过都觉得怪：游戏里淋蜜只用轻一点的「叮」（ready），这几个只留在试听页。）
 
 用法：
   python tools/make_sfx.py                  # 生成全部 26 个（14 个游戏用 + 12 个只给试听页），再全部检查一遍、画一览图
@@ -11,9 +11,9 @@
 
 写：
   src/assets/sfx/<id>.mp3          游戏里用的音效（14 个）：单声道、48000Hz、LAME VBR -q:a 4
-  public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 7 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
+  public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 6 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
   public/samples/sfx/<名字>.mp3     SAMPLE_COPIES 里的（端给客人、蒸笼 A）再复制一份给音效试听页
-  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B、淋蜜 B 和 C）：只给试听页，不进游戏
+  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B、淋蜜 A、B、C）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
   <草稿目录>/stats.json            每个音效的检查数字（从 MP3 解码回来量的）
@@ -46,14 +46,12 @@ SR = 48000
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src" / "assets" / "sfx"
 SAMPLE_DIR = ROOT / "public" / "samples" / "sfx"
-# 游戏里用 Kenney 的 7 个（6 个是 2026-12-18 Fumi 定的，淋蜜是 12-20 先放、等 Fumi 挑；由 tools/sfx_kenney.py --install 放进游戏）：
+# 游戏里用 Kenney 的 6 个（2026-12-18 Fumi 定的，由 tools/sfx_kenney.py --install 放进游戏）：
 # 这里的代码版只写到试听页上的这些文件，不碰 src/assets/sfx/ 里的。
 # open/close/tap/place 是 v0.2.2 做的（试听页上的「v0.2.2」），button/canister 是 v0.2.0 的配方（试听页上的「v0.2.0」）
 KENNEY_IN_GAME = {
     "open": "open_v022", "close": "close_v022", "tap": "tap_v022", "place": "place_v022",
     "button": "button_now", "canister": "canister_now",
-    # 淋蜜（2026-12-20）：游戏里先放 Kenney 的 drizzle_k1，代码版 A 写成试听页上的 drizzle_a，等 Fumi 挑
-    "drizzle": "drizzle_a",
 }
 # 游戏里用的代码版，再复制一份给音效试听页（和 Kenney 的候选放在一起比）：音效 → 试听页上的文件名
 SAMPLE_COPIES = {"serve": "serve_v022", "steam": "steam_a"}
@@ -360,7 +358,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（26 个：14 个游戏用；游戏里改用 Kenney 的 7 个、2 个折扇、蒸笼 B、淋蜜 B 和 C 只给试听页）
+# ---------------------------------------------------------------- 音效配方（26 个：14 个游戏用；游戏里改用 Kenney 的 6 个、2 个折扇、蒸笼 B、淋蜜 A、B、C 只给试听页）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -542,9 +540,8 @@ def make_steam_b(rng):
 # 各飞 260 毫秒，所以 0.30～0.48 秒落到糕上，0.4 秒左右闪一下。
 # 以前借倒茶的水声（放慢到 0.85）再加一声「叮」，Fumi 说太像倒茶、有点怪；新做的一个声音代替这两个：
 # 稠、慢、黏、暖，蜜滴落在软软的糕上是闷闷的「嗒」「噗」，不是水花；不要水流、咕嘟，不带听得出的音（不和背景音乐打架）。
-# 这个（A）只写到试听页上的 drizzle_a（见 KENNEY_IN_GAME）：游戏里先放 Kenney 素材剪的 drizzle_k1（复查时最像蜜）；B、C 也只给试听页。
-# Fumi 要是挑了 A：从这里的 KENNEY_IN_GAME 和 sfx_kenney.py 的 PICKS 里同时去掉 drizzle，在 SAMPLE_COPIES 加 "drizzle": "drizzle_a"，
-# 再跑一次 make_sfx.py --only drizzle（这样 A 写进游戏，试听页上也有一份）
+# A、B、C 都只给试听页（sample=True）：12-20 Fumi 听过这三个和 Kenney 剪的 K1、K2，都觉得怪（现实里淋蜜本来就没什么声音），
+# 游戏里淋蜜只在蜜落到糕上时轻轻「叮」一声（用 ready，见 DayScene 的 drizzled）。A 原来叫 drizzle，改名时用 seed 固定那一组随机数，声音一样
 def honey_drop(rng, f, fall=1.5, settle=0.032, soft=0.0015, squish=0.25, tack=1.0, lp=3000, dur=0.14):
     """一滴稠蜜落在软糕上：闷闷的一下（峰值归一到 1）。
     f：主音（Hz，放在 450～800：手机小喇叭放得出来，又不尖）；
@@ -605,7 +602,7 @@ def honey_glint(rng, dur=0.25, n=6):
     return out / (np.abs(out).max() + 1e-12)
 
 
-@sfx("drizzle", rms=-19, dur=0.8, fade=0.2, room=0.08, zh="淋桂花蜜")
+@sfx("drizzle_a", rms=-19, dur=0.8, fade=0.2, room=0.08, zh="（试听）淋桂花蜜 A", sample=True, seed="drizzle")
 def make_drizzle(rng):
     # 淋蜜 A：蜜罐一斜，稠蜜从罐口慢慢拉出来（很轻的「吱——」，越拉越低），
     # 接着 4 滴蜜落在桂花糕上「嗒、嗒嗒、嗒」：每一滴都闷闷的、带一点黏。
@@ -1094,7 +1091,7 @@ def draw_overview(rows, path):
 # ---------------------------------------------------------------- 主程序
 
 def in_game(sid):
-    """这个配方做出来的是不是游戏里用的（不是只给试听页的折扇，也不是游戏里改用 Kenney 的那 7 个）"""
+    """这个配方做出来的是不是游戏里用的（不是只给试听页的折扇，也不是游戏里改用 Kenney 的那 6 个）"""
     return not SOUNDS[sid]["sample"] and sid not in KENNEY_IN_GAME
 
 

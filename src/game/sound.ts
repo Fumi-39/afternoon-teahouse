@@ -9,11 +9,11 @@ import type { SfxId, SoundManifest } from '../systems/audio/types';
 // 音效文件：src/assets/sfx/<id>.mp3。大部分是 tools/make_sfx.py 用代码合成的；
 // 打开/关上面板、按钮、拿茶、放茶叶、放到出餐台这 6 个用 Kenney 的 CC0 素材（tools/sfx_kenney.py --install，见 CREDITS.md）。
 // 2026-12-18 Fumi 在音效试听页上一个一个比过定的；端给客人用代码做的 v0.2.2 版。
-// 淋蜜（2026-12-20 新做）：先放 Kenney 剪的 drizzle_k1，等 Fumi 在试听页上挑
+// 淋蜜没有专门的声音，用轻一点的「叮」（ready）：2026-12-20 专门做的 5 个 Fumi 听过都觉得怪，只留在试听页上
 const sfxFiles = import.meta.glob('../assets/sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const SFX_IDS: SfxId[] = [
-  'tap', 'button', 'canister', 'pour', 'steam', 'drizzle', 'ready', 'place', 'serve', 'coin', 'happy', 'angry', 'combo',
+  'tap', 'button', 'canister', 'pour', 'steam', 'ready', 'place', 'serve', 'coin', 'happy', 'angry', 'combo',
   'bucket', 'wrong', 'open', 'close', 'star', 'jingleOpen', 'jingleClear', 'jingleThree',
 ];
 

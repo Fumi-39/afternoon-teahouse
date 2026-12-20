@@ -53,7 +53,7 @@
 <body>
 <main>
   <h1>《午后茶馆》音效试听</h1>
-  <p class="sub"><b>新（12 月 20 日）：第 9 节「淋蜜」有 3 个候选，请 Fumi 挑一个。</b>第 8 节「蒸笼放上灶」Fumi 没提，游戏里继续用 A。前 7 节 12 月 18 日 Fumi 一个一个比过，定下来了（v0.2.3）：端给客人用小克代码做的，其余 6 个用 Kenney 免费音效包（CC0）做的。每节标着<span class="tag game">游戏里</span>的就是现在游戏里用的；别的版本都留着，想再比、再换，随时告诉小克。</p>
+  <p class="sub">第 9 节「淋蜜」的 5 个候选 Fumi 12 月 20 日听过，都觉得怪：游戏里淋蜜不用专门的声音，只在蜜落到糕上时轻轻「叮」一声（v0.3.6）。第 8 节「蒸笼放上灶」Fumi 没提，游戏里继续用 A。前 7 节 12 月 18 日 Fumi 一个一个比过，定下来了（v0.2.3）：端给客人用小克代码做的，其余 6 个用 Kenney 免费音效包（CC0）做的。每节标着<span class="tag game">游戏里</span>的就是现在游戏里用的；别的版本都留着，想再比、再换，随时告诉小克。</p>
   <p class="note">手机侧面的静音开关打开时可能没声音。灰色按钮是没选上的：「v0.2.0」是最早代码做的那版，「v0.2.1」是第一次用 Kenney 音效包剪的那版，「v0.2.2」是小克后来用代码重做的那版。</p>
   <p class="note">小克自己听不到声音：每个音效都量过音量、长短，开头结尾都检查过没有「咔」的爆音；v0.2.2 的几个还请 Gemini 盲听过两轮作参考。最后用哪个，都按 Fumi 的耳朵定。</p>
 
@@ -132,13 +132,13 @@
   </section>
 
   <section>
-    <h2 id="drizzle"><span class="tag new">新</span>9. 淋蜜（第 3 天起）</h2>
-    <p class="when">什么时候响：给出餐托盘上的桂花糕淋蜜的那一刻（先点蜜罐再点糕，或者先点糕再点蜜罐，都一样）。蜜罐一提一歪，几滴蜜落到糕上。以前借的是冲茶的水声，Fumi 说太像倒茶，所以做了新的。</p>
-    <p class="note">每个开头都留了一小段（蜜罐抬起来的那一下），过 0.3 秒左右蜜滴才「嗒嗒」落到糕上，和画面对上；所以按下去稍等一下才响是正常的。游戏里先放了 K1：小克请帮手量过、又请 Gemini 盲听过，K1 最像稠稠的蜜、最不像水，也听不出音高（不会和背景音乐打架）。最后按 Fumi 的耳朵定。</p>
-    <div class="row"><button class="play rec" data-src="drizzle_k1.mp3">淋蜜 K1</button><p><span class="tag game">游戏里</span>Kenney 剪的：先黏黏地拉一下丝，再五滴软软的「嗒」落在糕上（0.71 秒）。</p></div>
+    <h2 id="drizzle">9. 淋蜜（第 3 天起）· 都没选上</h2>
+    <p class="when">什么时候响：给出餐托盘上的桂花糕淋蜜的那一刻（先点蜜罐再点糕，或者先点糕再点蜜罐，都一样）。蜜罐一提一歪，几滴蜜落到糕上。以前借的是冲茶的水声，Fumi 说太像倒茶，所以做了下面这些。</p>
+    <p class="note"><b>定了（12 月 20 日，v0.3.6）：</b>Fumi 听过，这几个都太奇怪了；现实里淋蜜本来就没什么声音。所以<span class="tag game">游戏里</span>不放专门的淋蜜声，只在蜜落到糕上时轻轻「叮」一声（就是茶泡好、点心蒸好时那声，轻一点），表示「好了」。下面的候选留着作记录。</p>
+    <p class="note">每个开头都留了一小段（蜜罐抬起来的那一下），过 0.3 秒左右蜜滴才「嗒嗒」落到糕上，和画面对上；所以按下去稍等一下才响是正常的。v0.3.5 时游戏里放过一阵 K1（帮手量过、Gemini 盲听过，觉得最像稠蜜）。</p>
+    <div class="row"><button class="play now" data-src="drizzle_k1.mp3">淋蜜 K1</button><p>Kenney 剪的（v0.3.5 游戏里放过）：先黏黏地拉一下丝，再五滴软软的「嗒」落在糕上（0.71 秒）。</p></div>
     <div class="row"><button class="play now" data-src="drizzle_a.mp3">淋蜜 A</button><p>代码做的：蜜从罐口轻轻拉丝，四滴蜜「嗒嗒嗒嗒」闷闷地落在糕上，比 K1 清楚一点（0.68 秒）。</p></div>
     <div class="row"><button class="play now" data-src="drizzle_k2.mp3">淋蜜 K2</button><p>Kenney 剪的：没有拉丝，五滴更厚、更闷的「啪嗒」，像很稠的面糊（0.73 秒，手机上最轻）。</p></div>
-    <div class="row combo"><button class="play" data-seq="tap_a.mp3,drizzle_k1.mp3,serve_v022.mp3" data-gap="900">连着听</button><p>游戏里现在的一遍：拿起蜜罐 → 淋蜜（K1）→ 端给客人。</p></div>
     <details>
       <summary>另外两个代码做的（复查觉得不太像蜜，留着比较）</summary>
       <div class="row"><button class="play now" data-src="drizzle_b.mp3">淋蜜 B</button><p>只有五滴，更低更软；前 0.3 秒没声音。复查时觉得一滴一滴的音高太清楚，像一小段木琴。</p></div>

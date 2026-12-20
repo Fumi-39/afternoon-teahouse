@@ -2,7 +2,7 @@
 用 Kenney 的 CC0 音效素材做几个音效的「试听候选」；--install 把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）。
 （v0.2.1 时游戏里用过其中 7 个；v0.2.2 全部换回 make_sfx.py 合成；2026-12-18 Fumi 在试听页上一个一个比过，
  定了 6 个用这里的候选，见 PICKS。端给客人还是 make_sfx.py 做的。
- 蒸笼的 steam_k1/k2（12-18）只在试听页上；淋蜜（12-20）游戏里先放 drizzle_k1（PICKS），k2 和 make_sfx.py 的代码版一起等 Fumi 挑。）
+ 蒸笼的 steam_k1/k2（12-18）、淋蜜的 drizzle_k1/k2（12-20，Fumi 听过觉得怪，游戏里淋蜜只用「叮」）只在试听页上。）
 
 素材：kenney.nl 官方页面下载的 5 个音效包（许可都是 CC0，公有领域，不用署名）：
   impact-sounds（Impact Sounds 1.0）、interface-sounds（Interface Sounds 1.0）、rpg-audio（RPG Audio）、
@@ -333,10 +333,9 @@ CANDS: list[Cand] = [
 # 每个音效：v0.2.0 时游戏里的代码版（<音效>_now.mp3，一览图里拿来比较；place 是 v0.2.1 新加的，没有 v0.2.0 的版本）
 NOW = ["open", "close", "button", "tap", "canister", "serve"]
 
-# 游戏里用哪个候选（前 6 个是 2026-12-18 Fumi 在试听页上一个一个比过定的；淋蜜是 12-20 小克先放的，等 Fumi 挑）：
-# --install 把它们原样复制成 src/assets/sfx/<音效>.mp3。
+# 游戏里用哪个候选（2026-12-18 Fumi 在试听页上一个一个比过定的）：--install 把它们原样复制成 src/assets/sfx/<音效>.mp3。
 # 前 4 个就是 v0.2.1 游戏里用过的；放茶叶换成「茶叶 B」，放到出餐台换成「托盘 A」（v0.2.1 是 canister_c、place_c）。
-# 端给客人不在这里：用 make_sfx.py 在 v0.2.2 做的代码版。这 7 个 make_sfx.py 不往游戏里写（那边的 KENNEY_IN_GAME）。
+# 端给客人不在这里：用 make_sfx.py 在 v0.2.2 做的代码版。这 6 个 make_sfx.py 不往游戏里写（那边的 KENNEY_IN_GAME）。
 PICKS = {
     "open": "open_a",
     "close": "close_c",
@@ -344,8 +343,6 @@ PICKS = {
     "tap": "tap_a",
     "canister": "canister_b",
     "place": "place_a",
-    # 淋蜜（2026-12-20 新做，等 Fumi 挑）：独立复查时最像稠蜜（没有音高、不像水，Gemini 盲听也排第一），先放它
-    "drizzle": "drizzle_k1",
 }
 
 
