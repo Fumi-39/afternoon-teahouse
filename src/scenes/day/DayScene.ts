@@ -36,6 +36,10 @@ export class DayScene extends Phaser.Scene {
   private pointer!: Pointer;
   private readonly views = new Map<number, CustomerView>();
   private selected: Spot | null = null;
+  /** 拿在手上的是蜜罐（先点蜜罐、再点出餐台上的桂花糕那种淋法，docs/rules.md 3.7）；这时 selected 是 null */
+  private potHeld = false;
+  /** 「要淋蜜的」第一次提示正指着蜜罐（到 until 为止），说的是出餐台第 slot 格的桂花糕 */
+  private potHint: { until: number; slot: number } | null = null;
   private stage: Stage = 'intro';
   /** 现在盖着的弹窗（有弹窗时营业时间不走） */
   private modal: string | null = null;
@@ -50,6 +54,8 @@ export class DayScene extends Phaser.Scene {
   private lastTip = 0;
   /** 第一次的提示正在显示，到这个时间为止（这期间别的小提醒不插嘴，下一条第一次提示排在后面） */
   private hintUntil = 0;
+  /** 第一次的提示到时间收起小手的计时（拿起蜜罐时要提前换成下一步，得能取消它） */
+  private hintHide?: Phaser.Time.TimerEvent;
   private remainingShown = -1;
   private layoutW = 0;
   /** 画面被盖住时停下了，等露出来再弹「休息一下」 */
@@ -79,6 +85,8 @@ export class DayScene extends Phaser.Scene {
     this.sim = new DaySim(this.plan, { relaxed: services.save.settings.relaxed });
     this.views.clear();
     this.selected = null;
+    this.potHeld = false;
+    this.potHint = null;
     this.stage = 'intro';
     this.modal = null;
     this.speed = 1;
@@ -86,6 +94,7 @@ export class DayScene extends Phaser.Scene {
     this.tutCustomer = -1;
     this.lastTip = 0;
     this.hintUntil = 0;
+    this.hintHide = undefined;
     this.remainingShown = -1;
     this.pendingPause = false;
     this.dayData = data;
@@ -204,7 +213,7 @@ export class DayScene extends Phaser.Scene {
     for (const c of st.customers) this.views.get(c.id)?.update(c, st.nowMs);
     // 拿着的东西没了（被倒掉、端走了）：放下
     if (this.selected && this.itemAt(this.selected) === null) this.select(null);
-    this.counter.sync(st, this.plan.brewMs, this.selected);
+    this.counter.sync(st, this.plan.brewMs, this.selected, this.potHeld);
     const remaining =
       st.waitingToArrive +
       st.customers.filter((c) => c.phase === 'entering' || c.phase === 'ordering' || c.phase === 'waiting' || c.phase === 'queueing' || c.phase === 'queued').length;
@@ -262,7 +271,7 @@ export class DayScene extends Phaser.Scene {
     const x = p.worldX;
     const y = p.worldY;
     // 泡茶位、蒸笼上方的进度圈伸到了柜台上沿以上（和茶桌腿叠在一起）：点在圈上算点这杯茶（这笼点心），不算点客人
-    const ring = this.counter.ringAt(x, y, this.selected !== null);
+    const ring = this.counter.ringAt(x, y, this.selected !== null || this.potHeld);
     if (ring !== null) {
       this.tapCounter(ring);
       return;
@@ -398,17 +407,31 @@ export class DayScene extends Phaser.Scene {
           return;
         }
         if (!this.tutAllows(`serve:${hit.index}`)) return;
+        if (this.potHeld) {
+          this.drizzleWithPot(hit.index);
+          break;
+        }
         this.toggle({ at: 'serve', index: hit.index });
         break;
       case 'honey': {
-        // 淋蜜（docs/rules.md 3.7）：手上拿着出餐台上的原味桂花糕，点蜜罐就淋上；淋好了还拿在手上，再点客人就端过去
-        const held = this.selected;
-        if (!held) {
-          this.counter.honeyNudge();
-          this.tip(HINTS.honeyFirst);
+        // 淋蜜（docs/rules.md 3.7），两种顺序都行（Fumi 2026-12-20：先点蜜罐再点糕更像做菜，两种习惯都照顾到）：
+        // ① 先点蜜罐（拿起来），再点出餐台上的原味桂花糕；② 先点出餐台上的原味桂花糕，再点蜜罐。
+        // 淋好了桂花糕都拿在手上，再点客人就端过去
+        if (this.potHeld) {
+          // 拿着蜜罐再点它：放下
+          services.audio.playSfx('tap');
+          this.select(null);
           return;
         }
-        const before = this.itemAt(held);
+        const held = this.selected;
+        const before = held ? this.itemAt(held) : null;
+        // 空着手，或者拿着的不是原味桂花糕（茶、小笼包、热的淋蜜桂花糕）：拿起蜜罐（手上的那样放回原处）。
+        // 热的淋蜜桂花糕也算：先点蜜罐的人淋完一块（那块拿在手上），再点蜜罐是要淋下一块（v0.3.5 复查时发现以前会响错音）
+        const warmHoney = before === 'osmanthusHoney' && held !== null && !this.isCold(held);
+        if (!held || (before !== 'osmanthus' && before !== 'osmanthusHoney') || warmHoney) {
+          this.holdPot();
+          return;
+        }
         const r = this.sim.drizzle(held);
         if (r.ok) {
           this.handle(r.events);
@@ -428,6 +451,12 @@ export class DayScene extends Phaser.Scene {
       }
       case 'bucket': {
         if (!this.tutAllows('bucket')) return;
+        // 拿着蜜罐点小木桶：蜜罐不能倒，放下就好
+        if (this.potHeld) {
+          services.audio.playSfx('tap');
+          this.select(null);
+          return;
+        }
         if (!this.selected) {
           this.counter.bucketHop();
           this.tip(HINTS.bucketFirst);
@@ -447,7 +476,9 @@ export class DayScene extends Phaser.Scene {
     const c = this.sim.state.customers.find((x) => x.seat === seat);
     if (!c) return;
     if (!this.selected) {
-      if (c.phase === 'waiting' && !this.tut) this.tip(HINTS.pickFirst);
+      // 拿着蜜罐点客人：蜜罐还拿着，说一句怎么淋
+      if (this.potHeld) this.tip(HINTS.honeyPot);
+      else if (c.phase === 'waiting' && !this.tut) this.tip(HINTS.pickFirst);
       return;
     }
     if (!this.tutAllows(`customer:${c.id}`)) return;
@@ -501,6 +532,56 @@ export class DayScene extends Phaser.Scene {
     return null;
   }
 
+  /** 拿起蜜罐（手上拿着的那样放回原处）；第一次拿起时说一句怎么淋 */
+  private holdPot(): void {
+    services.audio.playSfx('tap');
+    this.select(null);
+    this.potHeld = true;
+    this.counter.setPotHeld(true);
+    // 「要淋蜜的」那条第一次提示正指着蜜罐：蜜罐拿起来了，这条就算说完了，马上收掉，换成下一步，
+    // 下一步整整说 3.8 秒（v0.3.5 第二轮复查：原来只用那条剩下的时间，拿得晚的话下一步一闪就没了，以后也不再说）。
+    // 小手改指出餐台上的那块桂花糕；那块已经不在了或者凉了，小手就不指
+    const ph = this.potHint;
+    this.potHint = null;
+    let at: { x: number; y: number } | undefined;
+    if (ph && this.time.now < ph.until) {
+      this.hintHide?.remove();
+      this.hintHide = undefined;
+      this.pointer.hide();
+      this.hintUntil = 0;
+      if (this.sim.state.serve[ph.slot] === 'osmanthus' && !this.isCold({ at: 'serve', index: ph.slot })) {
+        at = { x: this.L.serveX[ph.slot], y: this.L.serveY + 6 };
+      }
+    }
+    this.hint('hint-potHeld', HINTS.honeyPot, at, at !== undefined, () => this.potHeld);
+  }
+
+  /**
+   * 拿着蜜罐点了出餐台上的一样东西（先点蜜罐再点糕的淋法，docs/rules.md 3.7）：原味桂花糕就淋上，淋好了拿在手上
+   * （再点客人就端过去，和先点糕再点蜜罐的一样）。淋不了的（淋过的、凉了的、不是桂花糕）：放下蜜罐、
+   * 拿起这一样（和平常点别的东西换手一样），再说一句为什么
+   */
+  private drizzleWithPot(index: number): void {
+    const spot: Spot = { at: 'serve', index };
+    const item = this.itemAt(spot);
+    const cold = this.isCold(spot);
+    const r = this.sim.drizzle(spot);
+    if (r.ok) {
+      // 蜜罐由淋蜜的动画放回柜台上（不走 select 里放下的动画：那样会把淋的那一下停掉）
+      this.potHeld = false;
+      this.handle(r.events);
+      this.select(spot);
+      return;
+    }
+    services.audio.playSfx(r.reason === 'cold' ? 'wrong' : 'tap', r.reason === 'cold' ? { volume: 0.7 } : {});
+    this.select(spot);
+    // 规则先看是不是原味、再看凉没凉：凉了的淋蜜桂花糕、凉了的茶都是 notPlain，这里自己看一眼
+    if (r.reason === 'cold') this.tip(HINTS.honeyCold);
+    else if (cold) this.tip(HINTS.cooledHeld);
+    else if (item === 'osmanthusHoney') this.tip(HINTS.honeyAgain);
+    else this.tip(HINTS.honeyCakeOnly);
+  }
+
   private toggle(spot: Spot): void {
     const same = this.selected && this.selected.at === spot.at && this.selected.index === spot.index;
     services.audio.playSfx('tap');
@@ -508,6 +589,11 @@ export class DayScene extends Phaser.Scene {
   }
 
   private select(spot: Spot | null): void {
+    // 拿起别的、或者什么都不拿：蜜罐放回柜台上
+    if (this.potHeld) {
+      this.potHeld = false;
+      this.counter.setPotHeld(false);
+    }
     this.selected = spot;
     const item = this.heldForPulse();
     for (const v of this.views.values()) v.pulse(item);
@@ -614,12 +700,18 @@ export class DayScene extends Phaser.Scene {
             const at = e.to;
             this.time.delayedCall(FLY_MS, () => {
               if (this.stage !== 'business') return;
-              // 这块已经拿在手上了（落地时还拿着，或者排队等提示时拿起来了）：只说点蜜罐
+              // 这块已经拿在手上了（落地时还拿着，或者排队等提示时拿起来了）：只说点蜜罐；
+              // 蜜罐已经拿在手上了（先点蜜罐的淋法）：只说点桂花糕，小手指着这块桂花糕
               const held = () => this.selected?.at === 'serve' && this.selected.index === at;
               this.hint(
                 'hint-honey',
-                () => (held() ? HINTS.honeyHeld : HINTS.honey),
-                { x: pot.x, y: L.baseY + 6 },
+                () => {
+                  // 说「点一下蜜罐」、小手指着蜜罐的时候记一下：这时候拿起蜜罐，小手就跟着改指这块桂花糕（holdPot）
+                  if (!this.potHeld && !held()) this.potHint = { until: this.time.now + 3800, slot: at };
+                  return this.potHeld ? HINTS.honeyPot : held() ? HINTS.honeyHeld : HINTS.honey;
+                },
+                // 小手指哪里也到说的时候再定（排在别的提示后面时，这中间可能拿起、放下了蜜罐）
+                () => (this.potHeld ? { x: L.serveX[at], y: L.serveY + 6 } : { x: pot.x, y: L.baseY + 6 }),
                 true,
                 () => this.sim.state.serve[at] === 'osmanthus' && !this.isCold({ at: 'serve', index: at }) && this.wantsHoney(),
               );
@@ -756,10 +848,10 @@ export class DayScene extends Phaser.Scene {
           break;
         }
         case 'drizzled':
-          // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上。声音先借冲水的（放慢一点、轻一点），以后给 Fumi 挑专门的
+          // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上。淋蜜专门的声音（v0.3.5；以前借冲水的，Fumi 说太像倒茶）：
+          // 声音开头留了一段，蜜滴落到糕上的那几下（0.30～0.48 秒）正好对上画面，所以和动画同时放、原速，不再接「叮」
           this.counter.drizzleFx(e.slot, 'osmanthus', 'osmanthusHoney');
-          audio.playSfx('pour', { volume: 0.55, rate: 0.85 });
-          this.time.delayedCall(400, () => audio.playSfx('ready', { volume: 0.5 }));
+          audio.playSfx('drizzle');
           break;
         case 'cooled': {
           // 凉了（docs/rules.md 3.8）：「凉」字小圆牌弹出来；拿在手上的这一样凉了，客人气泡里的图不再跳
@@ -863,9 +955,15 @@ export class DayScene extends Phaser.Scene {
   /**
    * 第一次碰到时提示一次（记进存档，以后不再提示）。
    * still：排在后面、轮到它时再看一眼还该不该说（比如小手要指的那样东西还在不在）；不该说就这次不说，下次碰到再说。
-   * msg 也可以是一个函数：轮到它说的时候再挑哪一句（比如那样东西这时候是不是拿在手上）
+   * msg 也可以是一个函数：轮到它说的时候再挑哪一句（比如那样东西这时候是不是拿在手上）；pointAt 也一样（小手指哪里）
    */
-  private hint(id: string, msg: string | (() => string), pointAt?: { x: number; y: number }, fromBelow = false, still?: () => boolean): void {
+  private hint(
+    id: string,
+    msg: string | (() => string),
+    pointAt?: { x: number; y: number } | (() => { x: number; y: number }),
+    fromBelow = false,
+    still?: () => boolean,
+  ): void {
     if (this.tut || hasSeen(id)) return;
     if (still && !still()) return;
     // 上一条第一次提示还没看完：排在它后面再说，不把它挤掉（挤掉了就再也看不到了）
@@ -879,9 +977,11 @@ export class DayScene extends Phaser.Scene {
     rememberSeen(id);
     this.hintUntil = this.time.now + 3800;
     this.toast.show(typeof msg === 'function' ? msg() : msg, 3800);
-    if (pointAt) {
-      this.pointer.point(pointAt.x, pointAt.y, fromBelow);
-      this.time.delayedCall(3800, () => {
+    const p = typeof pointAt === 'function' ? pointAt() : pointAt;
+    if (p) {
+      this.pointer.point(p.x, p.y, fromBelow);
+      this.hintHide = this.time.delayedCall(3800, () => {
+        this.hintHide = undefined;
         if (!this.tut) this.pointer.hide();
       });
     }

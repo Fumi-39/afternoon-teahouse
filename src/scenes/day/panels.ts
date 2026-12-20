@@ -33,8 +33,10 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const ph = inset + 6 + nameH + 12 + lineH + inset - 4;
   const px = v.x + (safe.left + W - safe.right) / 2 + 90;
   const py = v.y + H - safe.bottom - ph / 2 - 6;
-  // 奶奶站在对话框左边
-  const granny = scene.add.image(px - pw / 2 - 10, py + ph / 2 - 10, 'grandma_happy').setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
+  // 奶奶站在对话框左边，整个人露出来（以前站在纸边上，右半边被纸挡住了一截：Fumi 2026-12-20）。
+  // 对话框左边至少留出 200（见上面 pw、px 的算法），奶奶 1.05 倍约 170 宽，放得下
+  const granny = scene.add.image(0, py + ph / 2 - 10, 'grandma_happy').setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
+  granny.setX(px - pw / 2 - granny.displayWidth / 2 - 12);
   const box = scene.add.container(px, py).setDepth(MODAL + 2);
   box.add(paper(scene, pw, ph));
   const nameTop = -ph / 2 + inset + 10;

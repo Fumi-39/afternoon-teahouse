@@ -109,7 +109,8 @@ export class CounterView {
     scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(L.serveTrayScaleX, s).setDepth(D - 1);
     this.bucket = scene.add.image(L.bucketX, L.baseY, 'bucket').setOrigin(0.5, 1).setScale(s).setDepth(D);
     if (L.honeyX !== null) {
-      this.honey = scene.add.image(L.honeyX, L.baseY, 'honey_pot').setOrigin(0.5, 1).setScale(s).setDepth(D);
+      // 深度 D + 4.5：拿起来时后面那团暖光（D + 4）画在蜜罐后面，不盖住蜜罐；比出餐台上的东西（D + 5）低
+      this.honey = scene.add.image(L.honeyX, L.baseY, 'honey_pot').setOrigin(0.5, 1).setScale(s).setDepth(D + 4.5);
       // 蜜罐下面也写名字（和茶罐、蒸笼一样，不只靠图认）
       text(scene, L.honeyX, L.baseY + 2, '桂花蜜', 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
         .setOrigin(0.5, 0)
@@ -208,11 +209,14 @@ export class CounterView {
     return { every: 1, big: 1, alpha: 1 };
   }
 
-  /** 每帧：照着规则的状态画茶盘和托盘；selected 是玩家拿起来的那一样 */
-  sync(state: DayState, brewMs: number, selected: Spot | null): void {
+  /** 每帧：照着规则的状态画茶盘和托盘；selected 是玩家拿起来的那一样；potHeld：拿着的是蜜罐（selected 是 null） */
+  sync(state: DayState, brewMs: number, selected: Spot | null, potHeld = false): void {
     const now = this.scene.time.now;
     const L = this.L;
     let glowAt: { x: number; y: number; w: number; h: number } | null = null;
+    // 拿起来的蜜罐后面也有一团暖光（蜜罐的高度由 setPotHeld 的动画管，这里只跟着它画光）
+    const pot = this.honey;
+    if (potHeld && pot) glowAt = { x: pot.x, y: pot.y - pot.displayHeight / 2, w: pot.displayWidth, h: pot.displayHeight };
 
     state.brew.forEach((slot, i) => {
       const dry = this.brewDry[i];
@@ -535,14 +539,21 @@ export class CounterView {
     if (!pot) return;
     const s = this.L.s;
     const LAND_MS = 420;
+    const baseY = this.L.baseY;
     this.scene.tweens.killTweensOf(pot);
-    pot.setAngle(0).setY(this.L.baseY);
-    this.scene.tweens.add({ targets: pot, y: this.L.baseY - 10, angle: 8, duration: 140, yoyo: true, hold: 200, ease: 'Quad.out' });
+    // 从蜜罐现在的样子接着动（先点蜜罐拿起来再点糕的，蜜罐本来就提着、歪着），淋完放回柜台上
+    this.scene.tweens.chain({
+      targets: pot,
+      tweens: [
+        { y: baseY - Math.max(10, LIFT), angle: 8, duration: 140, ease: 'Quad.out' },
+        { y: baseY, angle: 0, duration: 140, delay: 200, ease: 'Quad.in' },
+      ],
+    });
     // 拿在手上的这一块（抬高画的）的上沿
     const target = this.spotPos({ at: 'serve', index: slot }, after, true);
     const h = (this.scene.textures.get(itemTexture(after)).getSourceImage().height as number) * this.serveItemScale(after);
     const landY = target.y - h * 0.25;
-    const from = { x: pot.x + pot.displayWidth * 0.1, y: this.L.baseY - pot.displayHeight * 0.85 };
+    const from = { x: pot.x + pot.displayWidth * 0.1, y: baseY - Math.max(10, LIFT) - pot.displayHeight * 0.85 };
     this.serveShowAs[slot] = { item: before, after, until: this.scene.time.now + LAND_MS };
     for (let n = 0; n < 5; n++) {
       this.scene.time.delayedCall(40 + n * 45, () => {
@@ -579,6 +590,23 @@ export class CounterView {
     // 刚淋完蜜、蜜罐还提在半空时又点了一下：摇之前先放回柜台上（nudge 会停掉提起来的动画，不放回去就一直悬着）
     this.honey.setY(this.L.baseY);
     this.nudge(this.honey);
+  }
+
+  /**
+   * 拿起 / 放下蜜罐（先点蜜罐、再点出餐台上的桂花糕那种淋法）：拿起来是提高一点、朝出餐托盘那边歪一点（像要倒），
+   * 放下是回到柜台上。光圈在 sync 里跟着画
+   */
+  setPotHeld(on: boolean): void {
+    const pot = this.honey;
+    if (!pot) return;
+    this.scene.tweens.killTweensOf(pot);
+    this.scene.tweens.add({
+      targets: pot,
+      y: this.L.baseY - (on ? LIFT : 0),
+      angle: on ? 5 : 0,
+      duration: on ? 120 : 100,
+      ease: on ? 'Back.out' : 'Quad.out',
+    });
   }
 
   bucketHop(): void {

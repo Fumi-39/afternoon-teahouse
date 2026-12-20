@@ -1,7 +1,8 @@
 """
 用 Kenney 的 CC0 音效素材做几个音效的「试听候选」；--install 把 PICKS 里选定的候选复制进游戏（src/assets/sfx/）。
 （v0.2.1 时游戏里用过其中 7 个；v0.2.2 全部换回 make_sfx.py 合成；2026-12-18 Fumi 在试听页上一个一个比过，
- 定了 6 个用这里的候选，见 PICKS。端给客人还是 make_sfx.py 做的。）
+ 定了 6 个用这里的候选，见 PICKS。端给客人还是 make_sfx.py 做的。
+ 蒸笼的 steam_k1/k2（12-18）只在试听页上；淋蜜（12-20）游戏里先放 drizzle_k1（PICKS），k2 和 make_sfx.py 的代码版一起等 Fumi 挑。）
 
 素材：kenney.nl 官方页面下载的 5 个音效包（许可都是 CC0，公有领域，不用署名）：
   impact-sounds（Impact Sounds 1.0）、interface-sounds（Interface Sounds 1.0）、rpg-audio（RPG Audio）、
@@ -286,14 +287,56 @@ CANDS: list[Cand] = [
         # 热气：clothBelt2 放慢到 0.85 倍（更长、更软），收掉 8kHz 以上
         Layer(IR, "clothBelt2", start=0.065, at=0.04, rate=0.85, gain_db=-3, hp=2200, lp=8000, fade_in=0.04),
     ], target_k=-19.5, max_dur=0.65, fade=0.25, room=0.08, hp=200, lp=9000, max_gr=4,
-        note="竹笼碰到锅沿 + 慢一点、软一点的热气"),]
+        note="竹笼碰到锅沿 + 慢一点、软一点的热气"),
+
+    # ---------------- drizzle：给出餐台上的桂花糕淋桂花蜜（第 3 天起，2026-12-20 新做；和 make_sfx.py 的代码版 drizzle_a/b/c 放在一起给 Fumi 挑）
+    # 画面：0～0.14 秒蜜罐抬起、倾斜，停 0.2 秒再放回；5 滴蜜在 0.04、0.085、0.13、0.175、0.22 秒离开罐口，各飞 0.26 秒，
+    # 所以落到糕上是 0.300、0.345、0.390、0.435、0.480 秒（下面每滴的 at）。0.4 秒左右闪一下光（这里不配声音）。
+    # 要的感觉：稠、慢、黏、暖：一滴滴软软的「嗒」落在软糕上，闷，不溅水；不要倒水的「哗」、水花、咕嘟，不要明显的音高。
+    # 每滴都从「开始出声前 3 毫秒」用起（start=None），淡入 4 毫秒（比默认的 2 毫秒软一点，去掉「啪」的那一下脆）；
+    # 第一滴最大，后面一滴比一滴小一点（放得快一点 = 小一点、高一点，音量也轻一点）。
+    # 这包里没有真正的蜂蜜、果冻声。蜜滴用 impact-sounds 的 footstep_carpet（脚踩在地毯上：很闷、很短、没有余音），
+    # 放快 1.45～2.05 倍，变成一下下小小的软「嗒」（footstep_carpet_002 和 001、004 和 003 是同一个文件，所以只用 000、001、003）
+    Cand("drizzle_k1", "drizzle", [
+        # 拉丝：rpg-audio/handleSmallLeather2（手里攥着小皮件，皮子被拉紧时细细碎碎的「吱吱」声，原始文件 0.1～0.22 秒最密）。
+        # 放慢到 0.62 倍（更低、更慢，像蜜被拉长），用变速后 0.16～0.42 秒（原始 0.1～0.26 秒），
+        # 去 350Hz 以下、收掉 2.2kHz 以上，淡入 60 毫秒，比蜜滴轻 11 dB：只是「黏黏地拉一下」，0.07～0.33 秒，正好接上第一滴
+        Layer(IR, "handleSmallLeather2", start=0.16, end=0.42, rate=0.62, at=0.07, gain_db=-11, hp=350, lp=2200, fade_in=0.06),
+        # 五滴：impact-sounds/footstep_carpet，放快 1.7～2.05 倍，去 180Hz 以下、收掉 2.8kHz 以上
+        Layer(IW, "footstep_carpet_000", rate=1.7, at=0.300, gain_db=0, hp=180, lp=2800, fade_in=0.004),
+        Layer(IW, "footstep_carpet_001", rate=1.85, at=0.345, gain_db=-2, hp=180, lp=2800, fade_in=0.004),
+        Layer(IW, "footstep_carpet_003", rate=1.75, at=0.390, gain_db=-1, hp=180, lp=2800, fade_in=0.004),
+        Layer(IW, "footstep_carpet_000", rate=1.95, at=0.435, gain_db=-3.5, hp=180, lp=2800, fade_in=0.004),
+        Layer(IW, "footstep_carpet_001", rate=2.05, at=0.480, gain_db=-5, hp=180, lp=2800, fade_in=0.004),
+    ], target_k=-19.5, max_dur=0.75, fade=0.2, room=0.07, hp=150, lp=6000, max_gr=4,
+        note="先黏黏地拉一下丝，再五滴软软的「嗒」"),
+    Cand("drizzle_k2", "drizzle", [
+        # 没有拉丝，只有五滴，但每滴更厚、更闷：
+        # 底子：footstep_carpet 放得慢一点（1.45～1.8 倍，滴更大），收掉 2.2kHz 以上
+        Layer(IW, "footstep_carpet_000", rate=1.45, at=0.300, gain_db=0, hp=180, lp=2200, fade_in=0.004),
+        Layer(IW, "footstep_carpet_001", rate=1.6, at=0.345, gain_db=-2, hp=180, lp=2200, fade_in=0.004),
+        Layer(IW, "footstep_carpet_003", rate=1.5, at=0.390, gain_db=-1, hp=180, lp=2200, fade_in=0.004),
+        Layer(IW, "footstep_carpet_000", rate=1.7, at=0.435, gain_db=-3.5, hp=180, lp=2200, fade_in=0.004),
+        Layer(IW, "footstep_carpet_001", rate=1.8, at=0.480, gain_db=-5, hp=180, lp=2200, fade_in=0.004),
+        # 再叠一层软软的「啪嗒」：rpg-audio/dropLeather（一只皮袋子掉在地上，原始文件 0.127、0.171 秒是两下皮子软软地拍下去，
+        # 波形很圆、不规则，没有清楚的音高）。两下轮流剪出来：原始 0.117～0.165 秒、0.163～0.215 秒（start/end 是变速后的秒数，所以除以 rate），
+        # 放快 1.6～1.95 倍，去 180Hz 以下、收掉 2.5kHz 以上，比底子轻 5～10 dB
+        Layer(IR, "dropLeather", start=0.117 / 1.6, end=0.165 / 1.6, rate=1.6, at=0.300, gain_db=-5, hp=180, lp=2500, fade_in=0.004),
+        Layer(IR, "dropLeather", start=0.163 / 1.7, end=0.215 / 1.7, rate=1.7, at=0.345, gain_db=-7, hp=180, lp=2500, fade_in=0.004),
+        Layer(IR, "dropLeather", start=0.117 / 1.75, end=0.165 / 1.75, rate=1.75, at=0.390, gain_db=-6, hp=180, lp=2500, fade_in=0.004),
+        Layer(IR, "dropLeather", start=0.163 / 1.85, end=0.215 / 1.85, rate=1.85, at=0.435, gain_db=-8.5, hp=180, lp=2500, fade_in=0.004),
+        Layer(IR, "dropLeather", start=0.117 / 1.95, end=0.165 / 1.95, rate=1.95, at=0.480, gain_db=-10, hp=180, lp=2500, fade_in=0.004),
+    ], target_k=-19.5, max_dur=0.75, fade=0.2, room=0.07, hp=150, lp=5000, max_gr=4,
+        note="五滴更厚、更闷的「啪嗒」（没有拉丝）"),
+]
 
 # 每个音效：v0.2.0 时游戏里的代码版（<音效>_now.mp3，一览图里拿来比较；place 是 v0.2.1 新加的，没有 v0.2.0 的版本）
 NOW = ["open", "close", "button", "tap", "canister", "serve"]
 
-# 游戏里用哪个候选（2026-12-18 Fumi 在试听页上一个一个比过定的）：--install 把它们原样复制成 src/assets/sfx/<音效>.mp3。
+# 游戏里用哪个候选（前 6 个是 2026-12-18 Fumi 在试听页上一个一个比过定的；淋蜜是 12-20 小克先放的，等 Fumi 挑）：
+# --install 把它们原样复制成 src/assets/sfx/<音效>.mp3。
 # 前 4 个就是 v0.2.1 游戏里用过的；放茶叶换成「茶叶 B」，放到出餐台换成「托盘 A」（v0.2.1 是 canister_c、place_c）。
-# 端给客人不在这里：用 make_sfx.py 在 v0.2.2 做的代码版。这 6 个 make_sfx.py 不往游戏里写（那边的 KENNEY_IN_GAME）。
+# 端给客人不在这里：用 make_sfx.py 在 v0.2.2 做的代码版。这 7 个 make_sfx.py 不往游戏里写（那边的 KENNEY_IN_GAME）。
 PICKS = {
     "open": "open_a",
     "close": "close_c",
@@ -301,6 +344,8 @@ PICKS = {
     "tap": "tap_a",
     "canister": "canister_b",
     "place": "place_a",
+    # 淋蜜（2026-12-20 新做，等 Fumi 挑）：独立复查时最像稠蜜（没有音高、不像水，Gemini 盲听也排第一），先放它
+    "drizzle": "drizzle_k1",
 }
 
 
@@ -460,7 +505,7 @@ def main():
     # 全部候选和现在的版本：从 MP3 解码回来量一遍、画一览图
     results, rows = {}, []
     items = []
-    for sound in ["open", "close", "button", "tap", "canister", "place", "serve", "steam"]:
+    for sound in ["open", "close", "button", "tap", "canister", "place", "serve", "steam", "drizzle"]:
         if sound in NOW:
             items.append((f"{sound}_now", sound, "v0.2.0 时游戏里的代码版"))
         items += [(c.cid, sound, c.note) for c in CANDS if c.sound == sound]

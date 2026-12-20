@@ -1,18 +1,19 @@
 """
-用代码合成音效：23 个配方，游戏里用其中 14 个，另外 9 个只写到音效试听页上作比较。不用任何外部素材。
+用代码合成音效：26 个配方，游戏里用其中 14 个，另外 12 个只写到音效试听页上作比较。不用任何外部素材。
 （2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，v0.2.2 又全部换回代码合成；
  12-18 Fumi 在试听页上一个一个比过，定了：打开/关上面板、按按钮、拿起茶、放茶叶、放到出餐台这 6 个用 Kenney 的
- （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。）
+ （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。
+ 12-20 新做的淋蜜：游戏里先放 Kenney 的 drizzle_k1（复查时最像蜜），这里的代码版 A 也只写到试听页，等 Fumi 挑。）
 
 用法：
-  python tools/make_sfx.py                  # 生成全部 23 个（14 个游戏用 + 9 个只给试听页），再全部检查一遍、画一览图
-  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 23 个）
+  python tools/make_sfx.py                  # 生成全部 26 个（14 个游戏用 + 12 个只给试听页），再全部检查一遍、画一览图
+  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 26 个）
 
 写：
   src/assets/sfx/<id>.mp3          游戏里用的音效（14 个）：单声道、48000Hz、LAME VBR -q:a 4
-  public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 6 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
+  public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 7 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
   public/samples/sfx/<名字>.mp3     SAMPLE_COPIES 里的（端给客人、蒸笼 A）再复制一份给音效试听页
-  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B）：只给试听页，不进游戏
+  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B、淋蜜 B 和 C）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
   <草稿目录>/stats.json            每个音效的检查数字（从 MP3 解码回来量的）
@@ -20,7 +21,8 @@
 
 调：D 宫五声音阶（D E F# A B）。古筝的标准定弦就是 D 调，三段 jingle、拨弦、铃声都在这个调里。
 做法：拨弦用 Karplus-Strong（一阶全通补音准、损耗滤波调亮暗、拨弦位置梳状滤波、再过一个琴身共鸣），
-      铃和铜钱用几个不成整数倍的泛音加指数衰减，木头用几个衰减的正弦（模态合成），水和纸用滤波噪声。
+      铃和铜钱用几个不成整数倍的泛音加指数衰减，木头用几个衰减的正弦（模态合成），水和纸用滤波噪声，
+      稠蜜的滴落用音往下滑的模态合成（水泡的音往上滑，所以听着不像水）加一点低通噪声。
       最后统一过一个很短的「木头小屋」混响（早期反射 + 0.5 秒左右的尾巴）。
 同一份代码每次生成的结果都一样（随机数固定种子，每个音效自己一个种子，改一个不影响别的）。
 """
@@ -44,12 +46,14 @@ SR = 48000
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "src" / "assets" / "sfx"
 SAMPLE_DIR = ROOT / "public" / "samples" / "sfx"
-# 游戏里用 Kenney 的 6 个（2026-12-18 Fumi 定的，由 tools/sfx_kenney.py --install 放进游戏）：
+# 游戏里用 Kenney 的 7 个（6 个是 2026-12-18 Fumi 定的，淋蜜是 12-20 先放、等 Fumi 挑；由 tools/sfx_kenney.py --install 放进游戏）：
 # 这里的代码版只写到试听页上的这些文件，不碰 src/assets/sfx/ 里的。
 # open/close/tap/place 是 v0.2.2 做的（试听页上的「v0.2.2」），button/canister 是 v0.2.0 的配方（试听页上的「v0.2.0」）
 KENNEY_IN_GAME = {
     "open": "open_v022", "close": "close_v022", "tap": "tap_v022", "place": "place_v022",
     "button": "button_now", "canister": "canister_now",
+    # 淋蜜（2026-12-20）：游戏里先放 Kenney 的 drizzle_k1，代码版 A 写成试听页上的 drizzle_a，等 Fumi 挑
+    "drizzle": "drizzle_a",
 }
 # 游戏里用的代码版，再复制一份给音效试听页（和 Kenney 的候选放在一起比）：音效 → 试听页上的文件名
 SAMPLE_COPIES = {"serve": "serve_v022", "steam": "steam_a"}
@@ -356,7 +360,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（23 个：14 个游戏用；游戏里改用 Kenney 的 6 个、2 个折扇、蒸笼 B 只给试听页）
+# ---------------------------------------------------------------- 音效配方（26 个：14 个游戏用；游戏里改用 Kenney 的 7 个、2 个折扇、蒸笼 B、淋蜜 B 和 C 只给试听页）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -531,6 +535,114 @@ def make_steam_b(rng):
     bub = mix((bubble(380, 0.06, 0.04, 0.6), 0.02, 1.0), (bubble(470, 0.05, 0.035, 0.5), 0.11, 0.7))
     bub = np.pad(bub, (0, max(0, len(t) - len(bub))))[: len(t)]
     return (hiss + 0.4 * air) * puff * env + 0.5 * bub
+
+
+# 淋桂花蜜（第 3 天起，2026-12-20 新做）：点蜜罐，给出餐台上的桂花糕淋蜜。
+# 画面：蜜罐抬起、倾斜（0～140 毫秒抬起，停 200 毫秒，140 毫秒放下）；5 滴蜜在 40/85/130/175/220 毫秒离开罐口，
+# 各飞 260 毫秒，所以 0.30～0.48 秒落到糕上，0.4 秒左右闪一下。
+# 以前借倒茶的水声（放慢到 0.85）再加一声「叮」，Fumi 说太像倒茶、有点怪；新做的一个声音代替这两个：
+# 稠、慢、黏、暖，蜜滴落在软软的糕上是闷闷的「嗒」「噗」，不是水花；不要水流、咕嘟，不带听得出的音（不和背景音乐打架）。
+# 这个（A）只写到试听页上的 drizzle_a（见 KENNEY_IN_GAME）：游戏里先放 Kenney 素材剪的 drizzle_k1（复查时最像蜜）；B、C 也只给试听页。
+# Fumi 要是挑了 A：从这里的 KENNEY_IN_GAME 和 sfx_kenney.py 的 PICKS 里同时去掉 drizzle，在 SAMPLE_COPIES 加 "drizzle": "drizzle_a"，
+# 再跑一次 make_sfx.py --only drizzle（这样 A 写进游戏，试听页上也有一份）
+def honey_drop(rng, f, fall=1.5, settle=0.032, soft=0.0015, squish=0.25, tack=1.0, lp=3000, dur=0.14):
+    """一滴稠蜜落在软糕上：闷闷的一下（峰值归一到 1）。
+    f：主音（Hz，放在 450～800：手机小喇叭放得出来，又不尖）；
+    fall、settle：落上去那一瞬间的音是 f 的几倍、多少秒落回来（音往下走 = 一团软东西被压扁；
+                  水泡的音是往上走的，所以听着不像水）；泛音只留两个，比木头少，听着是一团软的、不是敲木块；
+    soft：起音的时间常数（秒，越大越钝、越软）；squish：糕面被压的那一下湿湿的「噗」有多重；
+    tack：黏的那一下有多重（粘住又拉开的几粒极轻的小「嗒」，0 = 没有）；lp：顶上收到多少 Hz"""
+    t = time_axis(dur)
+    body = modal(dur, [(f, 1.0, 0.055), (f * 1.68, 0.18, 0.025), (f * 0.52, 0.45, 0.065)], glide=(fall, settle))
+    body *= 1 - np.exp(-t / soft)                 # 起音软一点：落在软的东西上，没有硬碰硬的尖
+    body /= np.abs(body).max() + 1e-12
+    thud = click(rng, 0.003, (0, 900), total=dur)  # 糕被轻轻压一下的「噗」（低通噪声）
+    # 湿湿的一小下：很短的噪声过一个 15 毫秒内从 1500Hz 滑到 600Hz 的共鸣（往下滑，像软东西被压扁，不像水花）
+    burst = np.zeros(len(t))
+    m = n_samples(0.02)
+    burst[:m] = rng.standard_normal(m) * decay(np.arange(m) / SR, 0.006)
+    wet = svf(burst, 600 + 900 * np.exp(-t / 0.005), 2.5, "bp")
+    out = body + 0.35 * thud + squish * wet / (np.abs(wet).max() + 1e-12)
+    if tack > 0:
+        # 黏：蜜和糕面粘住又拉开，6～35 毫秒后几粒极轻、很短的小「嗒」，只留中频（不让它像纸的噼啪）
+        for _ in range(3):
+            out = mix(out, (click(rng, 0.0006, (900, 2600), total=0.01), rng.uniform(0.006, 0.035),
+                            0.08 * tack * rng.uniform(0.6, 1.2)))
+    out = sos_filter(out[: len(t)], "lowpass", lp, 2)
+    return out / (np.abs(out).max() + 1e-12)
+
+
+def honey_stretch(rng, dur, rate=(60.0, 140.0), fc=(760.0, 420.0), q=3.0):
+    """稠蜜从罐口慢慢拉出来、拉成一条丝：很密、不规则的小「吱」（粘住—滑开—又粘住，像拉长一块软糖），
+    先去掉高音（不要纸、柴火那样的噼啪），再过一个慢慢往下滑的共鸣（蜜丝越拉越长），音量一涌一涌；
+    底下垫一点很闷的「嗯」。按 RMS 归一，音量曲线由调用的人给"""
+    n = n_samples(dur)
+    exc = np.zeros(n + n_samples(0.002))
+    t = 0.0
+    while t < dur:
+        m = max(3, n_samples(rng.uniform(0.0004, 0.001)))
+        i = n_samples(t)
+        exc[i:i + m] += rng.standard_normal(m) * np.hanning(m + 2)[1:-1] * rng.lognormal(0, 0.25)
+        r = rate[0] + (rate[1] - rate[0]) * t / dur
+        t += (0.6 + 0.8 * rng.random()) / r         # 大致均匀，又有一点乱（黏滑）
+    exc = sos_filter(exc[:n], "lowpass", 1500, 2)
+    u = np.arange(n) / n
+    creak = norm_rms(svf(exc, fc[0] * (fc[1] / fc[0]) ** u, q, "bp"))
+    hum = norm_rms(sos_filter(rng.standard_normal(n), "lowpass", 450, 2))
+    wobble = np.clip(1 + 0.35 * smooth_noise(rng, n, 8), 0.3, None)
+    return norm_rms((creak + 0.2 * hum) * wobble)
+
+
+def honey_glint(rng, dur=0.25, n=6):
+    """糕上的蜜闪一下：几个随机的、不成整数倍的高泛音（5.2～8.5kHz，这么高又挤在一起，听不出是哪个音，
+    只觉得「亮了一下」），各自很快没了（峰值归一到 1）"""
+    t = time_axis(dur)
+    out = np.zeros_like(t)
+    for _ in range(n):
+        f = np.exp(rng.uniform(np.log(5200), np.log(8500)))
+        out += rng.lognormal(0, 0.3) * decay(t, rng.uniform(0.05, 0.14)) * np.sin(2 * np.pi * f * t + rng.uniform(0, 2 * np.pi))
+    out *= np.clip(t / 0.004, 0, 1)                # 起音软一点，不扎耳
+    return out / (np.abs(out).max() + 1e-12)
+
+
+@sfx("drizzle", rms=-19, dur=0.8, fade=0.2, room=0.08, zh="淋桂花蜜")
+def make_drizzle(rng):
+    # 淋蜜 A：蜜罐一斜，稠蜜从罐口慢慢拉出来（很轻的「吱——」，越拉越低），
+    # 接着 4 滴蜜落在桂花糕上「嗒、嗒嗒、嗒」：每一滴都闷闷的、带一点黏。
+    # 拉丝比蜜滴轻 12 dB 左右，只是让人觉得「稠」；蜜滴的主音放在 D 宫的 D5 E5 F#5 上（很短，听不出调，万一听出来也在调里）
+    ts = time_axis(0.3)
+    env = np.clip((ts - 0.03) / 0.12, 0, 1) ** 1.5 * np.clip((0.3 - ts) / 0.06, 0, 1)
+    tr = Track().add(honey_stretch(rng, 0.3) * env, 0.0, 0.05)
+    for at, nm, g in [(0.30, "E5", 0.85), (0.347, "D5", 1.0), (0.392, "F#5", 0.7), (0.44, "E5", 0.9)]:
+        tr.add(honey_drop(rng, hz(nm)), at + rng.uniform(-0.004, 0.004), g)
+    return tr.buf
+
+
+@sfx("drizzle_b", rms=-19.5, dur=0.75, fade=0.2, room=0.07, zh="淋桂花蜜（只有蜜滴）", sample=True)
+def make_drizzle_b(rng):
+    # 淋蜜 B：前 0.3 秒不出声（抬罐子本来就没声音），只有 5 滴蜜落在糕上：比 A 低、圆、软
+    # （起音更慢、湿的那一下和黏的那一下都更轻、顶上收到 2kHz），一滴比一滴轻一点，「噗、噗噗、噗噗」。
+    # 主音放在 D 宫的 A4 B4 D5 E5 上：每一下只有几十毫秒，听不出调，只是更甜一点
+    tr = Track()
+    for at, f, g in [(0.30, hz("D5"), 1.0), (0.345, hz("B4"), 0.85), (0.39, hz("E5"), 0.8),
+                     (0.435, hz("A4"), 0.7), (0.48, hz("B4"), 0.55)]:
+        tr.add(honey_drop(rng, f, fall=1.6, settle=0.04, soft=0.0025, squish=0.15, tack=0.4, lp=2000, dur=0.16),
+               at + rng.uniform(-0.004, 0.004), g)
+    return tr.buf
+
+
+@sfx("drizzle_c", rms=-19, dur=0.85, fade=0.25, room=0.1, zh="淋桂花蜜（最后亮一下）", sample=True)
+def make_drizzle_c(rng):
+    # 淋蜜 C：罐口的蜜「啵」地一下拉开（像勺子从一罐蜂蜜里提起来），然后 4 滴蜜「嗒嗒嗒嗒」落下，比 A 轻巧一点；
+    # 0.4 秒糕上闪一下的时候，跟一点非常轻、很短的高音「叮」（亮晶晶的蜜光，几个挤在一起的高泛音，听不出是哪个音），一下就没了。
+    # 「啵」和蜜滴的主音也放在 D 宫里（B4；F#5 E5 A5）
+    tr = Track()
+    tr.add(honey_drop(rng, hz("B4"), fall=1.8, settle=0.04, soft=0.004, squish=0.4, tack=1.5, lp=2400), 0.05, 0.45)
+    for at, nm, g in [(0.30, "F#5", 0.9), (0.345, "E5", 1.0), (0.392, "A5", 0.75), (0.438, "F#5", 0.85)]:
+        tr.add(honey_drop(rng, hz(nm), fall=1.4, settle=0.025, tack=0.6, dur=0.12), at + rng.uniform(-0.004, 0.004), g)
+    tr.add(honey_glint(rng), 0.402, 0.1)
+    tr.add(honey_glint(rng, 0.18, n=4), 0.44, 0.05)
+    return tr.buf
 
 
 @sfx("coin", rms=-18, dur=0.5, fade=0.18, room=0.12, zh="收钱")
@@ -982,7 +1094,7 @@ def draw_overview(rows, path):
 # ---------------------------------------------------------------- 主程序
 
 def in_game(sid):
-    """这个配方做出来的是不是游戏里用的（不是只给试听页的折扇，也不是游戏里改用 Kenney 的那 6 个）"""
+    """这个配方做出来的是不是游戏里用的（不是只给试听页的折扇，也不是游戏里改用 Kenney 的那 7 个）"""
     return not SOUNDS[sid]["sample"] and sid not in KENNEY_IN_GAME
 
 
@@ -994,7 +1106,7 @@ def mp3_path_for(sid):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：14 个游戏用 + 9 个只给试听页")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：14 个游戏用 + 12 个只给试听页")
     ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
@@ -1033,7 +1145,7 @@ def main():
         if sid in SAMPLE_COPIES and SAMPLE_DIR.exists():
             shutil.copyfile(mp3_path, SAMPLE_DIR / f"{SAMPLE_COPIES[sid]}.mp3")
 
-    # 全部 23 个都从 MP3 解码回来检查一遍，画一览图
+    # 全部 26 个都从 MP3 解码回来检查一遍，画一览图
     results, rows = {}, []
     total_bytes = 0
     for sid, spec in SOUNDS.items():
@@ -1044,9 +1156,10 @@ def main():
             continue
         dec = decode(ffmpeg, mp3_path)
         st = measure(dec)
-        sr_w, w = wavfile.read(wav_path)
-        st["wav"] = {k: v for k, v in measure(np.asarray(w, float)).items()
-                     if k in ("duration_s", "peak_dbfs", "rms100_dbfs", "first_sample", "last_sample", "onset_ms")}
+        if wav_path.exists():   # 草稿目录是新的、或者这个音效是后来加的，就没有 WAV，只量 MP3
+            sr_w, w = wavfile.read(wav_path)
+            st["wav"] = {k: v for k, v in measure(np.asarray(w, float)).items()
+                         if k in ("duration_s", "peak_dbfs", "rms100_dbfs", "first_sample", "last_sample", "onset_ms")}
         st["bytes"] = mp3_path.stat().st_size
         st["target_rms_dbfs"] = spec["rms"]
         st["limiter_db"] = limiter_db.get(sid, old.get(sid, {}).get("limiter_db"))
