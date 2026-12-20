@@ -80,6 +80,15 @@ FUMI_PICKS = {
     "d6-6_cake_plain": 2,
 }
 
+# 第一章结尾剧情的四张整幅插图（2026-12-21 卡 D9、D9b）：每张的候选排成两列，红框是游戏里用的那张（day1_art.SCENES）。
+# 店里那两张多了一张「4 号」：卡 D9b 照改过的提示词补画的（窗户画成糊纸的、看不到外面）
+STORY_SHEETS = [
+    ("d9_door", ["d9-1_ending_door_v1.png", "d9-1_ending_door_v2.png", "d9-1_ending_door_v3.png"]),
+    ("d9_sip", ["d9-2_ending_sip_v1.png", "d9-2_ending_sip_v2.png", "d9-2_ending_sip_v3.png", "d9-2b_ending_sip_v1.png"]),
+    ("d9_smile", ["d9-3_ending_smile_v1.png", "d9-3_ending_smile_v2.png", "d9-3_ending_smile_v3.png", "d9-3b_ending_smile_v1.png"]),
+    ("d9_pavilion", ["d9-4_ending_pavilion_v1.png", "d9-4_ending_pavilion_v2.png", "d9-4_ending_pavilion_v3.png"]),
+]
+
 PAPER = (243, 230, 207)
 INK = (74, 46, 28)
 RED = (184, 53, 42)
@@ -164,6 +173,33 @@ def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     return out
 
 
+def scene_sheet(files: list[str], pick: str, cell_w: int = 660) -> Image.Image:
+    """整幅插图的候选：两列排开，每张上面写「N 号」，游戏里用的那张画红框。
+    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里"""
+    font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
+    tiles = []
+    for f in files:
+        im = Image.open(INBOX / f).convert("RGB")
+        tiles.append(im.resize((cell_w, round(im.height * cell_w / im.width)), Image.LANCZOS))
+    cell_h = max(t.height for t in tiles)
+    pad, top = 24, 52
+    cols = 2
+    rows = (len(tiles) + cols - 1) // cols
+    out = Image.new("RGB", (pad + cols * (cell_w + pad), rows * (top + cell_h + pad) + pad // 2), PAPER)
+    d = ImageDraw.Draw(out)
+    for i, (f, t) in enumerate(zip(files, tiles)):
+        x = pad + (i % cols) * (cell_w + pad)
+        y = (i // cols) * (top + cell_h + pad)
+        out.paste(t, (x, y + top))
+        d.text((x, y + 8), f"{i + 1} 号", fill=INK, font=font)
+        line_y = y + top + round(t.height * 0.7)
+        for x0 in range(x, x + cell_w, 18):
+            d.line([(x0, line_y), (min(x0 + 9, x + cell_w), line_y)], fill=(255, 250, 235), width=2)
+        if f == pick:
+            d.rounded_rectangle([x - 10, y + top - 10, x + cell_w + 10, y + top + t.height + 10], radius=12, outline=RED, width=5)
+    return out
+
+
 # 游戏里的成品并排（src/assets/day/ 里处理好的图，放大 2 倍，按图的底边放在同一条线上，和游戏里的摆法、大小比例一样）
 GAME = ROOT / "src" / "assets" / "day"
 FINALS = [
@@ -235,6 +271,16 @@ def main() -> None:
         im.save(path, "WEBP", quality=85, method=6)
         total += path.stat().st_size
         print(f"{name}: 游戏里的成品并排，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
+    scene_picks = {name: src for src, name in day1_art.SCENES}
+    for name, files in STORY_SHEETS:
+        if only and only not in name:
+            continue
+        pick = scene_picks.get(name.replace("d9_", "c1_"), "")
+        im = scene_sheet(files, pick)
+        path = OUT2 / f"{name}.webp"
+        im.save(path, "WEBP", quality=80, method=6)
+        total += path.stat().st_size
+        print(f"{name}: 选的是 {pick}，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
     print(f"一共 {total / 1024:.0f}KB")
 
 

@@ -150,10 +150,54 @@ export const DAY4: DayPlan = {
   ],
 };
 
-export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2, 3: DAY3, 4: DAY4 };
+// 第 5 天「庙会前夜」：上班小哥们下了班帮着搭庙会的台子，好些人一次点三样（一样茶 + 小笼包 + 一样桂花糕）；工作台、排队、变凉和第 4 天一样（docs/rules.md 8.5）。
+// 分三阵来，一阵比一阵热闹（隔 6 秒 → 4 秒 → 3 秒），每一阵都是点三样的小哥打头。第一位小哥是教学客人。目标按机器人试玩定（tools/botplay.ts）
+export const DAY5: DayPlan = {
+  day: 5,
+  targets: [245, 425, 580],
+  seats: 3,
+  seatPreference: [1, 0, 2],
+  seatDepth: [1, 0.75, 0.5],
+  brewSpots: 2,
+  serveSlots: 3,
+  brewMs: 3000,
+  steamers: [
+    { item: 'xiaolongbao', cookMs: 6000 },
+    { item: 'osmanthus', cookMs: 5000 },
+  ],
+  honey: true,
+  queueSpots: 1,
+  coolMs: 15000,
+  customers: [
+    // 第一阵：搭台子的小哥先来垫垫肚子，街坊陆续进门（隔 6 秒）
+    { kind: 'worker', atMs: 0, order: ['chrysanthemum', 'xiaolongbao', 'osmanthus'], tutorial: true },
+    { kind: 'worker', atMs: 6000, order: ['red'] },
+    { kind: 'grandma', atMs: 12000, order: ['xiaolongbao'] },
+    { kind: 'student', atMs: 18000, order: ['chrysanthemum', 'osmanthusHoney'] },
+    { kind: 'grandma', atMs: 24000, order: ['red'] },
+    // 第二阵（隔 4 秒）
+    { kind: 'worker', atMs: 30000, order: ['green', 'xiaolongbao', 'osmanthusHoney'] },
+    { kind: 'grandma', atMs: 34000, order: ['green'] },
+    { kind: 'student', atMs: 38000, order: ['chrysanthemum', 'osmanthus'] },
+    { kind: 'worker', atMs: 42000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 46000, order: ['chrysanthemum'] },
+    { kind: 'worker', atMs: 50000, order: ['red'] },
+    // 第三阵：台子搭好了，一大群人涌进来（隔 3 秒，三位点三样）
+    { kind: 'worker', atMs: 60000, order: ['green', 'xiaolongbao', 'osmanthus'] },
+    { kind: 'worker', atMs: 63000, order: ['red'] },
+    { kind: 'worker', atMs: 66000, order: ['green', 'xiaolongbao', 'osmanthus'] },
+    { kind: 'grandma', atMs: 69000, order: ['chrysanthemum'] },
+    { kind: 'student', atMs: 72000, order: ['red', 'osmanthusHoney'] },
+    { kind: 'worker', atMs: 75000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 78000, order: ['red'] },
+    { kind: 'worker', atMs: 81000, order: ['green', 'xiaolongbao', 'osmanthusHoney'] },
+  ],
+};
+
+export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2, 3: DAY3, 4: DAY4, 5: DAY5 };
 
 /** 每一天的名字（开门前的目标单、结算单的「下一天」、标题画面的「选一天」上写） */
-export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气', 3: '桂花蜜飘香', 4: '放学吃甜点' };
+export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气', 3: '桂花蜜飘香', 4: '放学吃甜点', 5: '庙会前夜' };
 
 /** 一共有几天（地图、「下一天」用） */
 export const LAST_DAY = Math.max(...Object.keys(DAYS).map(Number));

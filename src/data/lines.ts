@@ -1,6 +1,7 @@
 // 营业时客人头上的气泡里说的话、开门前的小对话、教学和提示的文字。
 // 奶奶的台词来自 docs/dialogue/grandma.md（Fumi 2026-12-05 看过）；
-// 上班小哥的台词由 Gemini 起草（卡 G10），小克改过（AGENT_LOG.md）；学生妹妹的是小克写的（第 4 天，2026-12-20）。
+// 上班小哥的台词由 Gemini 起草（卡 G10），小克改过（AGENT_LOG.md）；学生妹妹的是小克写的（第 4 天，2026-12-20）；
+// 第 5 天小哥的那一套（DAY_LINES）也是小克写的（2026-12-21）。
 // 规矩：气泡里每句不超过 12 个字（标点也算）；同一种情况随机挑一句，连着两次不重复。
 import type { CustomerKind } from '../game/rules/types.ts';
 
@@ -31,12 +32,29 @@ export const LINES: Record<CustomerKind, Record<LineSituation, string[]>> = {
   },
 };
 
+/** 某一天换一套说的话（没写的种类、情况还用上面 LINES 里的）。同样每句不超过 12 个字 */
+export const DAY_LINES: Partial<Record<number, Partial<Record<CustomerKind, Partial<Record<LineSituation, string[]>>>>>> = {
+  // 第 5 天「庙会前夜」是傍晚：上班小哥们下了班，帮着搭明天庙会的台子，饿了才进来（不说上班、迟到、开会）。
+  // 开门前奶奶说「灯笼都挂起来啦」，所以不说灯笼还没挂完
+  // 复查时发现的（AGENT_LOG「v0.4.0 的复查」），小克写的
+  5: {
+    worker: {
+      enter: ['台子搭好一半，歇会儿！', '下了班就来搭台，饿啦！', '小满，灯笼挂好啦！', '门外就闻到茶香啦！', '顺路拐进来，讨杯茶喝！'],
+      impatient: ['小满，我的茶快好了吧？', '肚子饿得咕咕叫啦。', '台子那边还等着我呢。', '台子还差一截呀……'],
+      happy: ['哇，一端上来就香得很！', '小满泡茶就是有一手！', '来得正好，谢谢老板啦！', '这茶汤看着就透亮！', '喝上这口，干活有劲！'],
+      bye: ['钱放桌上了，不用找啦！', '多付了点，给小满捧个场！', '吃饱了，接着搭台去！', '明天庙会上见啦！', '回头把伙计们也带来！'],
+      angry: ['台子那边在喊我了。', '可惜没喝上，庙会上见！', '等不及了，先去干活啦。', '台子还没搭完，先走啦！'],
+    },
+  },
+};
+
 const lastPicked = new Map<string, number>();
 
-/** 随机挑一句，和这种情况上一次挑的不一样 */
-export function pickLine(kind: CustomerKind, situation: LineSituation): string {
-  const list = LINES[kind][situation];
-  const key = `${kind}:${situation}`;
+/** 随机挑一句，和这种情况上一次挑的不一样（day：这一天有自己的一套就用那一套） */
+export function pickLine(kind: CustomerKind, situation: LineSituation, day = 0): string {
+  const own = DAY_LINES[day]?.[kind]?.[situation];
+  const list = own ?? LINES[kind][situation];
+  const key = `${own ? day : 0}:${kind}:${situation}`;
   const last = lastPicked.get(key) ?? -1;
   let i = Math.floor(Math.random() * list.length);
   if (list.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
@@ -44,7 +62,7 @@ export function pickLine(kind: CustomerKind, situation: LineSituation): string {
   return list[i];
 }
 
-/** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气；第 3 天：桂花蜜飘香；第 4 天：放学吃甜点）。每句不超过 24 个字。
+/** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气；第 3 天：桂花蜜飘香；第 4 天：放学吃甜点；第 5 天：庙会前夜）。每句不超过 24 个字。
  *  对话框左边站着正在说话的那个人（谁说话显示谁，见 panels.ts 的 storyDialog） */
 export interface StoryLine {
   who: '奶奶' | '小满' | '学生妹妹';
@@ -77,6 +95,13 @@ export const STORY: Record<number, StoryLine[]> = {
     { who: '小满', text: '欢迎欢迎！想吃什么？茶和点心都有哦。' },
     { who: '学生妹妹', text: '我要一块桂花糕，再来一杯茶！两样一起！' },
     { who: '小满', text: '好嘞！点两样的客人，两样都端上才算上齐。' },
+  ],
+  // 第 5 天「庙会前夜」：明天老街办庙会，上班小哥们下了班帮着搭台子，好些人一次点三样（不是每位都点三样）
+  5: [
+    { who: '奶奶', text: '小满呀，明天老街办庙会，灯笼都挂起来啦！' },
+    { who: '小满', text: '下了班的小哥们都去帮着搭台子，肯定饿坏了。' },
+    { who: '奶奶', text: '好些人一来就点三样：茶、小笼包、桂花糕！' },
+    { who: '小满', text: '三样都端上才算上齐，今天得手脚麻利点！' },
   ],
 };
 
@@ -138,6 +163,9 @@ export const HINTS = {
   needPlain: '这位要原味的，不用淋蜜。',
   // 第 4 天起：一次点两样的客人（docs/rules.md 4.5：上了一样、还没上齐时补一个茶杯）
   twoItems: '这位点了两样：两样都端上，才算上齐。',
-  // 上了一样补一个茶杯，就是能多等一会儿（教学客人不掉茶杯，所以不说「回一杯」）
-  partServed: '上了一样，客人能多等会儿；两样齐了才付钱。',
+  // 第 5 天起：一次点三样的客人（下了班帮着搭庙会台子的小哥）
+  threeItems: '这位点了三样：三样都端上，才算上齐。',
+  // 上了一样补一个茶杯，就是能多等一会儿（教学客人不掉茶杯，所以不说「回一杯」）。
+  // 第 5 天有点三样的，所以不说「两样齐了」
+  partServed: '上了一样，客人能多等会儿；都上齐了才付钱。',
 };

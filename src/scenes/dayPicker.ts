@@ -18,7 +18,13 @@ function starLine(stars: number): string {
   return '★'.repeat(n) + '☆'.repeat(3 - n);
 }
 
-export function openDayPicker(scene: Phaser.Scene, openDays: number, onPick: (day: number) => void): DayPickerPanel {
+/** 天以外另加的一格（比如「第一章的结尾」：打完第 5 天以后才有，放在最后） */
+export interface PickerExtra {
+  label: string;
+  onTap: () => void;
+}
+
+export function openDayPicker(scene: Phaser.Scene, openDays: number, onPick: (day: number) => void, extras: PickerExtra[] = []): DayPickerPanel {
   const canvas = scene.game.canvas;
   const v = viewRect(scene);
   const W = v.w;
@@ -31,9 +37,10 @@ export function openDayPicker(scene: Phaser.Scene, openDays: number, onPick: (da
   const inset = paperInset();
   const bh = unitsForPt(52, canvas);
   const gap = 20;
-  // 天多了排两列（初版最多 5 天）
-  const cols = openDays > 3 ? 2 : 1;
-  const rows = Math.ceil(openDays / cols);
+  // 天多了排两列（初版最多 5 天，加上「第一章的结尾」6 格）
+  const cells = openDays + extras.length;
+  const cols = cells > 3 ? 2 : 1;
+  const rows = Math.ceil(cells / cols);
   const maxPw = W - safe.left - safe.right - 40;
   const bw = Math.min(bh * 7, (maxPw - 2 * inset - 60 - gap * (cols - 1)) / cols);
   const pw = bw * cols + gap * (cols - 1) + 2 * inset + 60;
@@ -66,15 +73,18 @@ export function openDayPicker(scene: Phaser.Scene, openDays: number, onPick: (da
   y += noteH;
 
   const days = services.save.days;
+  /** 第 i 格（从 0 数）在哪里 */
+  const cellPos = (i: number) => {
+    const col = cols === 1 ? 0 : i % cols;
+    const row = cols === 1 ? i : Math.floor(i / cols);
+    return { x: cols === 1 ? 0 : (col - (cols - 1) / 2) * (bw + gap), y: y + row * (bh + gap) + bh / 2 };
+  };
   for (let d = 1; d <= openDays; d++) {
-    const col = cols === 1 ? 0 : (d - 1) % cols;
-    const row = cols === 1 ? d - 1 : Math.floor((d - 1) / cols);
-    const x = cols === 1 ? 0 : (col - (cols - 1) / 2) * (bw + gap);
-    const by = y + row * (bh + gap) + bh / 2;
+    const p = cellPos(d - 1);
     const stars = days[String(d)]?.bestStars ?? 0;
     const label = `第 ${d} 天「${DAY_TITLES[d] ?? ''}」　${starLine(stars)}`;
     panel.add(
-      button(scene, x, by, {
+      button(scene, p.x, p.y, {
         // 最新开的那一天用木牌（最显眼），以前的用纸签
         kind: d === openDays ? 'wood' : 'paper', label, w: bw, h: bh, pt: 20,
         onTap: () => {
@@ -85,6 +95,19 @@ export function openDayPicker(scene: Phaser.Scene, openDays: number, onPick: (da
       }),
     );
   }
+  extras.forEach((e, i) => {
+    const p = cellPos(openDays + i);
+    panel.add(
+      button(scene, p.x, p.y, {
+        kind: 'paper', label: e.label, w: bw, h: bh, pt: 20,
+        onTap: () => {
+          if (closed) return;
+          close(false);
+          e.onTap();
+        },
+      }),
+    );
+  });
   y += rows * (bh + gap) + 10;
   panel.add(button(scene, 0, y + bh / 2, { kind: 'paper', label: '关上', w: bh * 2.6, h: bh, pt: 20, onTap: () => close() }));
 

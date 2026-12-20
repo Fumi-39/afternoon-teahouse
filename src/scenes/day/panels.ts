@@ -270,10 +270,12 @@ export interface ResultsOpts {
   result: DayResult;
   onAgain: () => void;
   onHome: () => void;
-  /** 拿到星星、后面还有下一天时才有：「下一天」按钮 */
+  /** 拿到星星、后面还有下一天时才有：「下一天」按钮（这一章最后一天是「看结尾」） */
   onNext?: () => void;
-  /** 下一天叫什么（「下一天」按钮上面写一行） */
+  /** 「下一天」按钮上面写的一行（下一天叫什么，或者「接下来：第一章的结尾」） */
   nextTitle?: string;
+  /** 按钮上写什么（不写是「下一天 ▶」） */
+  nextLabel?: string;
 }
 
 export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
@@ -329,7 +331,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   const verdict = text(scene, rx, starY + 110, '', 22, { bold: true }).setOrigin(0.5, 0);
   box.add(verdict);
   box.add(
-    text(scene, rx, starY + 170, o.onNext ? `下一天：${o.nextTitle ?? ''}` : good ? '明天的故事还在准备中' : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
+    text(scene, rx, starY + 170, o.onNext ? (o.nextTitle ?? '') : good ? '明天的故事还在准备中' : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
   );
 
   // 下面：按钮。能去下一天时三个（下一天是木牌，最显眼），不然两个
@@ -341,7 +343,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
     const bw = Math.min(bh * 3.3, (pw - 2 * inset - 2 * gap - 24) / 3);
     const home = button(scene, -(bw + gap), by, { kind: 'paper', label: '回到门口', w: bw, h: bh, pt: 20, onTap: o.onHome });
     const again = button(scene, 0, by, { kind: 'paper', label: good ? '再玩一次' : '再试一次', w: bw, h: bh, pt: 20, onTap: o.onAgain });
-    const next = button(scene, bw + gap, by, { kind: 'wood', label: '下一天 ▶', w: bw, h: bh, pt: 20, onTap: o.onNext });
+    const next = button(scene, bw + gap, by, { kind: 'wood', label: o.nextLabel ?? '下一天 ▶', w: bw, h: bh, pt: 20, onTap: o.onNext });
     box.add([home, again, next]);
   } else {
     const again = button(scene, -pw / 4 + 10, by, {

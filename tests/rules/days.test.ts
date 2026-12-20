@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { DAYS } from '../../src/data/days.ts';
+import { DAYS, DAY_TITLES } from '../../src/data/days.ts';
 import { CATALOG } from '../../src/data/catalog.ts';
 import { itemTexture, steamerTexture, teaTexture } from '../../src/game/textureNames.ts';
-import { HINTS, STORY, TUTORIAL } from '../../src/data/lines.ts';
+import { DAY_LINES, HINTS, LINES, STORY, TUTORIAL } from '../../src/data/lines.ts';
 import { perfectTotal, playDay, replayPlan } from './robot.ts';
 
 const TEAS = ['green', 'red', 'chrysanthemum'];
@@ -47,6 +47,11 @@ for (const plan of Object.values(DAYS)) {
     const story = STORY[plan.day];
     assert.ok(story && story.length >= 2 && story.length <= 4);
     for (const line of story) assert.ok([...line.text].length <= 24, `「${line.text}」超过 24 个字`);
+  });
+
+  // 「选一天」、开门的牌子、结算单上的「下一天」都用这个名字（缺了会写成「第 5 天「」」；v0.4.0 复查时加）
+  test(`第 ${plan.day} 天：有名字`, () => {
+    assert.ok(DAY_TITLES[plan.day], `第 ${plan.day} 天没有名字`);
   });
 
   test(`第 ${plan.day} 天：三档目标一档比一档高，三星不超过满分`, () => {
@@ -95,4 +100,18 @@ test('提示条里的每一行不超过 21 个字（妈妈的手机上一行放�
   for (const msg of [...Object.values(HINTS), ...Object.values(TUTORIAL)]) {
     for (const line of msg.split('\n')) assert.ok([...line].length <= 21, `「${line}」超过 21 个字`);
   }
+});
+
+// 客人头上气泡里说的话（v0.4.0 复查后加：第 5 天的小哥换了一套 DAY_LINES，以前也没有测试管着）
+test('客人气泡里说的话每句不超过 12 个字，每种情况都有话；某一天换的那一套只写有的天', () => {
+  const sets = [LINES, ...Object.values(DAY_LINES)];
+  for (const byKind of sets) {
+    for (const bySituation of Object.values(byKind ?? {})) {
+      for (const list of Object.values(bySituation ?? {})) {
+        assert.ok(list && list.length >= 2, '一种情况至少两句（连着两次不重复）');
+        for (const s of list!) assert.ok([...s].length <= 12 && s.length > 0, `「${s}」超过 12 个字`);
+      }
+    }
+  }
+  for (const day of Object.keys(DAY_LINES)) assert.ok(DAYS[Number(day)], `DAY_LINES 里写了第 ${day} 天，可没有这一天`);
 });

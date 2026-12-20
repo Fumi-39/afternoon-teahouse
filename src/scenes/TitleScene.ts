@@ -10,6 +10,7 @@ import { queueImages } from '../game/images';
 import { services } from '../game/services';
 import { latestOpenDay } from '../game/progress';
 import { LAST_DAY } from '../data/days';
+import { ENDING_AFTER_DAY } from '../data/ending';
 import { COLOR, button, text } from '../ui/widgets';
 import { openSettings, type SettingsPanel } from './settingsPanel';
 import { openDayPicker, type DayPickerPanel } from './dayPicker';
@@ -105,10 +106,13 @@ export class TitleScene extends Phaser.Scene {
     else if (reopenPicker) this.openPicker();
   }
 
-  /** 「选一天」：开着的每一天都能回去玩（地图画面做好以前先用它） */
+  /** 「选一天」：开着的每一天都能回去玩（地图画面做好以前先用它）；打完一章的最后一天（拿到过星星），还能再看那一章的结尾 */
   private openPicker(): void {
     if (this.picker?.isOpen() || this.settings?.isOpen() || this.leaving) return;
-    this.picker = openDayPicker(this, latestOpenDay(services.save.days, LAST_DAY), (d) => this.startDay(d));
+    const extras = Object.values(ENDING_AFTER_DAY)
+      .filter((e) => (services.save.days[String(e.afterDay)]?.bestStars ?? 0) >= 1)
+      .map((e) => ({ label: `${e.chapter}的结尾　▶`, onTap: () => this.startStory(e.afterDay) }));
+    this.picker = openDayPicker(this, latestOpenDay(services.save.days, LAST_DAY), (d) => this.startDay(d), extras);
   }
 
   private openSettingsPanel(): void {
@@ -214,5 +218,13 @@ export class TitleScene extends Phaser.Scene {
     this.leaving = true;
     this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Day', { day }));
+  }
+
+  /** 再看一遍章末剧情 */
+  private startStory(afterDay: number): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Story', { afterDay }));
   }
 }

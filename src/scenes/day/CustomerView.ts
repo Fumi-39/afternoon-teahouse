@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import type { CustomerState, ItemId } from '../../game/rules/types';
 import { CUPS } from '../../game/rules/daySim';
 import { itemTexture } from '../../game/images';
-import { LINES, pickLine, type LineSituation } from '../../data/lines';
+import { DAY_LINES, LINES, pickLine, type LineSituation } from '../../data/lines';
 import { BODY_H, KIND_SIZE, SIT_H } from '../../data/figures';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
@@ -26,6 +26,17 @@ const ICON_GAP = 96;
 const ICON_GAP_WIDE = 112;
 const isWideIcon = (w: number, h: number): boolean => w > h * 1.4;
 /**
+ * 一次点三样（第 5 天起）：气泡放宽到 320，图标小一点（茶框 72、点心框 86），隔 90，三样才排得下。
+ * 不能再宽：坐在最右边那张桌子时，气泡右边一截要给门口排队客人的耐心条让地方（showQueueTag，15 Plus 上最紧），
+ * 相邻两张桌子的气泡也不能碰上（座位隔 380，气泡从头顶往左 38 开始）
+ */
+const BUB_W_3 = 320;
+const ICON_3 = 72;
+const ICON_WIDE_3 = 86;
+const ICON_GAP_3 = 90;
+/** 点几样的客人，点单气泡多宽 */
+export const orderBubbleW = (items: number): number => (items >= 3 ? BUB_W_3 : BUB_W);
+/**
  * 端上桌的东西：底边站在桌面上（茶桌图 table.webp 125 高，桌面在第 10～14 行；第 20～45 行是桌子前面的牙板）。
  * 原来是 44，站在牙板上，看起来悬在桌子前面（2026-12-19 换成照柜台角度画的点心以后很明显，帮手量出来的）
  */
@@ -35,9 +46,15 @@ export const ON_TABLE_SCALE = 0.62;
 /**
  * 桌上第几样摆在哪里（离座位中线往右多少，乘 L.ss）。第一样和第 1～3 天一样在 +30；
  * 第二样（第 4 天起一次点两样）在 −70：照柜台角度画的点心扁（约 94 宽），两样隔 100 才不叠（以前 −50 会叠十几个单位）。
- * 第三样（第 5 天）先放中间偏左，做第 5 天时再看
  */
-const TABLE_X = [30, -70, -20];
+const TABLE_X = [30, -70];
+/**
+ * 点三样的客人（第 5 天起）：三样排成一排，中间、左、右，隔 82；画小一点（0.55：点心看得见的部分约 76 宽）。
+ * 茶桌图 268 宽，可桌面看得见的只到中线左右约 124（复查时量的 alpha），两头的点心最宽处到 ±120，离桌沿还有约 4；
+ * 中间也是点心时，和两边的还空约 6，不叠。哪一样先端上来都一样
+ */
+const TABLE_X_3 = [0, -82, 82];
+const ON_TABLE_SCALE_3 = 0.55;
 /** 气泡原图里小尾巴尖的位置（离左边、离底边） */
 const TAIL_X = 52;
 const TAIL_UP = 6;
@@ -45,7 +62,9 @@ const TAIL_UP = 6;
 const SPEECH_MS = 2300;
 /** 客人说的话（按两行断开）最长一行有几个字：门口的耐心条要躲开这么宽的气泡 */
 const MAX_SPEECH_CHARS = Math.max(
-  ...Object.values(LINES).flatMap((bySituation) => Object.values(bySituation).flat()).flatMap((s) => breakLines(s, 2).split('\n').map((l) => l.length)),
+  ...[LINES, ...Object.values(DAY_LINES)]
+    .flatMap((byKind) => Object.values(byKind ?? {}).flatMap((bySituation) => Object.values(bySituation ?? {}).flat()))
+    .flatMap((s) => breakLines(s as string, 2).split('\n').map((l) => l.length)),
 );
 /** 在门外时人缩小到多少（远一点） */
 const DOOR_SHRINK = 0.86;
@@ -117,9 +136,23 @@ export class CustomerView {
   /** 现在气泡里说的那句话（换边时照原话重画） */
   private speechLine = '';
 
-  constructor(scene: Phaser.Scene, L: DayLayout, c: { id: number; kind: CustomerState['kind']; seat: number | null }, stool?: Phaser.GameObjects.Image) {
+  /** 这一天点单最多的那位点了几样：门口的耐心条按那么宽的点单气泡来躲（第 5 天起有三样的，气泡宽一些） */
+  private readonly widestOrder: number;
+  /** 第几天（有的天客人说的话换一套，src/data/lines.ts 的 DAY_LINES） */
+  private readonly day: number;
+
+  constructor(
+    scene: Phaser.Scene,
+    L: DayLayout,
+    c: { id: number; kind: CustomerState['kind']; seat: number | null },
+    stool?: Phaser.GameObjects.Image,
+    widestOrder = 1,
+    day = 0,
+  ) {
     this.scene = scene;
     this.stool = stool;
+    this.widestOrder = widestOrder;
+    this.day = day;
     this.L = L;
     this.id = c.id;
     this.kind = c.kind;
@@ -301,11 +334,11 @@ export class CustomerView {
     this.mode = 'queue';
     const k = this.root.scaleX || L.ss;
     // 能放的左右边界（还没乘缩放，以头顶为 0）。root.x 用站好的门槛位置算（站好的那一刻人可能还差一点没到）
-    // 左边要躲开的是最右边那张桌子客人的气泡：点单（BUB_W 宽），或者他说话时更宽的气泡（最长一行的字，
-    // 气泡图右边有约 10 的透明边）。他的气泡画在这条上面，躲不开就会盖住最后剩下的那个茶杯
+    // 左边要躲开的是最右边那张桌子客人的气泡：点单（这一天最宽的点单气泡，点三样的 BUB_W_3），或者他说话时更宽的气泡
+    // （最长一行的字，气泡图右边有约 10 的透明边）。他的气泡画在这条上面，躲不开就会盖住最后剩下的那个茶杯
     const lastSeat = L.seatX[L.seatX.length - 1];
     const speechW = MAX_SPEECH_CHARS * 2 * this.speechPt() + 4 + 48 - 10;
-    const minX = (lastSeat + (Math.max(BUB_W, speechW) - TAIL_X + 14) * L.ss + 8 - L.door.queueX) / k;
+    const minX = (lastSeat + (Math.max(orderBubbleW(this.widestOrder), speechW) - TAIL_X + 14) * L.ss + 8 - L.door.queueX) / k;
     const maxX = (L.W - L.safe.right - 8 - L.door.queueX) / k;
     const room = maxX - minX;
     const oneRow = CUPS * TAG_GAP + 24;
@@ -409,7 +442,7 @@ export class CustomerView {
       : undefined;
     const rowH = Math.max(76, (speech?.height ?? 0) + 8);
     const h = BUB_H_ORDER + rowH - 76;
-    this.buildBubble(h, Math.max(BUB_W, (speech?.width ?? 0) + 48));
+    this.buildBubble(h, Math.max(orderBubbleW(order.length), (speech?.width ?? 0) + 48));
     this.mode = 'order';
     this.speechInOrder = speech !== undefined;
     const cx = this.innerX();
@@ -419,17 +452,22 @@ export class CustomerView {
       const src = this.scene.textures.get(itemTexture(item)).getSourceImage() as { width: number; height: number };
       return isWideIcon(src.width, src.height);
     });
-    const gap = anyWide ? ICON_GAP_WIDE : ICON_GAP;
+    // 三样的小一号（BUB_W_3 那里说了为什么）
+    const three = order.length >= 3;
+    const iconBox = three ? ICON_3 : ICON;
+    const wideBox = three ? ICON_WIDE_3 : ICON_WIDE;
+    const gap = three ? ICON_GAP_3 : anyWide ? ICON_GAP_WIDE : ICON_GAP;
     order.forEach((item, i) => {
       const x = cx + (i - (order.length - 1) / 2) * gap;
       const img = this.scene.add.image(x, iconY, itemTexture(item));
       const wide = isWideIcon(img.width, img.height);
-      const s = Math.min((wide ? ICON_WIDE : ICON) / img.width, ICON / img.height);
+      const box = wide ? wideBox : iconBox;
+      const s = Math.min(box / img.width, iconBox / img.height);
       img.setScale(s);
       img.setData('base', s);
       this.icons.push(img);
-      // 上过了的打一个勾（不只靠颜色变淡）；宽的点心勾往右挪一点，还是在图的右下角
-      const check = text(this.scene, x + (wide ? 40 : 26), iconY + 18, '✓', 22, { color: COLOR.red, bold: true, stroke: COLOR.cream, strokePx: 6 }).setOrigin(0.5);
+      // 上过了的打一个勾（不只靠颜色变淡），在图的右下角：框的右边往里 12
+      const check = text(this.scene, x + box / 2 - 12, iconY + 18, '✓', 22, { color: COLOR.red, bold: true, stroke: COLOR.cream, strokePx: 6 }).setOrigin(0.5);
       const done = this.servedFlags[i] === true;
       check.setVisible(done && !speech);
       img.setVisible(!speech);
@@ -438,7 +476,7 @@ export class CustomerView {
       this.bubble.add([img, check]);
       // 淋蜜的桂花糕：左上角挂一个「蜜」字小圆牌（原味、淋蜜不只靠颜色分，CLAUDE.md 第 2 节）
       if (item === 'osmanthusHoney') {
-        const bx = x - (wide ? ICON_WIDE : ICON) / 2 + 6;
+        const bx = x - box / 2 + 6;
         const by = iconY - 24;
         const g = this.scene.add.graphics();
         g.fillStyle(0xf6d27a, 1).fillCircle(bx, by, 20).lineStyle(3, 0x8a4a12, 1).strokeCircle(bx, by, 20);
@@ -500,17 +538,27 @@ export class CustomerView {
     }
     // 茶、点心摆到他的茶桌上
     const L = this.L;
-    const x = this.seatX() + TABLE_X[Math.min(slot, TABLE_X.length - 1)] * L.ss;
-    const cup = this.scene.add.image(x, L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
-    cup.setScale(ON_TABLE_SCALE * L.ss);
+    const cup = this.scene.add.image(this.tableX(slot), L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
+    cup.setScale(this.tableScale());
     this.onTable.push(cup);
+  }
+
+  /** 桌上的东西在屏幕上画多大（点三样的客人小一点，三样才摆得下）：摆好的、飞过去的终点都用这个，落下来不跳 */
+  tableScale(): number {
+    return (this.order.length >= 3 ? ON_TABLE_SCALE_3 : ON_TABLE_SCALE) * this.L.ss;
+  }
+
+  /** 桌上第 slot 个位置的横坐标 */
+  private tableX(slot: number): number {
+    const xs = this.order.length >= 3 ? TABLE_X_3 : TABLE_X;
+    return this.seatX() + xs[Math.min(slot, xs.length - 1)] * this.L.ss;
   }
 
   /** 桌上那一样的中心（上菜飞过去的终点，落下来和摆好的位置一样，不跳） */
   tableSpot(item: ItemId, slot: number): { x: number; y: number } {
     const L = this.L;
-    const h = (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * ON_TABLE_SCALE * L.ss;
-    return { x: this.seatX() + TABLE_X[Math.min(slot, TABLE_X.length - 1)] * L.ss, y: L.tableTop + ON_TABLE_Y * L.ss - h / 2 };
+    const h = (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * this.tableScale();
+    return { x: this.tableX(slot), y: L.tableTop + ON_TABLE_Y * L.ss - h / 2 };
   }
 
   /** 头顶（金币从这里飞出去） */
@@ -618,7 +666,7 @@ export class CustomerView {
 
   /** 说一句话（随机挑，不和上一次一样） */
   say(situation: LineSituation): void {
-    const line = breakLines(pickLine(this.kind, situation), 2);
+    const line = breakLines(pickLine(this.kind, situation, this.day), 2);
     if (situation === 'impatient' && this.mode === 'order') {
       // 不耐烦：只换掉点单那一行，茶杯照样看得到
       this.showOrder(line, false);

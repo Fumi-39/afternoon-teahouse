@@ -15,3 +15,44 @@ export function queueImages(scene: Phaser.Scene): void {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
   }
 }
+
+// 结尾剧情的整幅插图：src/assets/later/story/ 下的 webp（tools/day1_art.py 的 process_scene 处理好放进来的）。
+// 放在 later 里：第一次打开不用下，后台慢慢下（第一次能玩的下载量不超过 8MB）；第 5 天营业时先下载好，看结尾时就不用等
+const storyFiles = import.meta.glob('../assets/later/story/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+/** 插图的贴图名是 story_<文件名> */
+export const STORY_IMAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(storyFiles).map(([path, url]) => [`story_${path.slice(path.lastIndexOf('/') + 1, -'.webp'.length)}`, url]),
+);
+
+/** 把还没载入的插图排上队（keys 是贴图名），返回排了几张：0 就是都载入过了（或者还没画出来） */
+export function queueStoryImages(scene: Phaser.Scene, keys: string[]): number {
+  let n = 0;
+  for (const key of keys) {
+    const url = STORY_IMAGES[key];
+    if (url && !scene.textures.exists(key)) {
+      scene.load.image(key, url);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** 已经提前下载过（或正在下）的插图网址：一次打开游戏里每张只下一次 */
+const warmed = new Set<string>();
+
+/**
+ * 只把插图下载进浏览器的缓存（不解码、不做成贴图）：第 5 天营业时就在后台下好，看结尾时载入很快。
+ * 营业时不用 Phaser 的载入器：每到一张就要马上做成贴图，手机上可能顿一下（v0.4.0 复查时提的）。没网就算了，看结尾时再下
+ */
+export function warmStoryImages(keys: string[]): void {
+  if (typeof fetch !== 'function') return;
+  for (const key of keys) {
+    const url = STORY_IMAGES[key];
+    if (!url || warmed.has(url)) continue;
+    warmed.add(url);
+    fetch(url)
+      .then((r) => r.blob())
+      .catch(() => warmed.delete(url));
+  }
+}

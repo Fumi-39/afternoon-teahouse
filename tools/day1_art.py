@@ -165,6 +165,19 @@ COPIES = {
 # 中心 (94, 25.5)、半宽 81、半高 15.5（量了 7 列，前沿亮边的位置都差不到 1 像素）。换了泥炉的图要重新量。
 STOVE_LIP = (94.0, 25.5, 81.0, 15.5)
 
+# 章末剧情的整幅插图（第一章结尾，2026-12-21 卡 D9）：不去背景，整张缩放到 STORY_H 高，调色、加宣纸纹理
+# （和店堂背景一样的做法：style_draft.py 的 room），存进 src/assets/later/story/（第一次打开不用下，后台慢慢下）。
+# 游戏里铺满屏幕、再慢慢推近 4%（StoryScene）：导出得比画面的 860 高一点，最宽的屏幕（约 2.17:1）铺满再推近也几乎不用放大。
+# （原图、输出的名字）。名字对应 src/data/ending.ts 里每一页的 image（去掉 story_）
+STORY_OUT = ROOT / "src" / "assets" / "later" / "story"
+STORY_H = 940
+SCENES: list[tuple[str, str]] = [
+    ("d9-1_ending_door_v3.png", "c1_door"),
+    ("d9-2b_ending_sip_v1.png", "c1_sip"),
+    ("d9-3b_ending_smile_v1.png", "c1_smile"),
+    ("d9-4_ending_pavilion_v1.png", "c1_pavilion"),
+]
+
 TITLE_SRC = "c6c-5_title_xingkai_v2.png"
 TITLE_W = 1000  # 标题字导出的宽度（像素）；游戏里按屏幕缩放
 
@@ -412,6 +425,24 @@ def make_title() -> None:
     print(f"title: {TITLE_SRC}；{img.width}×{img.height}px，{kb:.1f}KB")
 
 
+def process_scene(src: str, name: str) -> None:
+    """章末剧情的整幅插图：整张缩放到 STORY_H 高，调成午后（傍晚）的暖色、加一层很淡的宣纸纹理，存成 webp"""
+    path = INBOX / src
+    if not path.exists():
+        print(f"跳过（还没有这张原图）：{src}")
+        return
+    original = Image.open(path).convert("RGB")
+    s = STORY_H / original.height
+    big = original.resize((round(original.width * s), STORY_H), Image.LANCZOS)
+    rgb = sd.warm_grade(np.asarray(big).astype(np.float32))
+    rgb = rgb * (1 + (sd.paper_texture(big.size, 1.0) - 1) * 0.6)[..., None]
+    out = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+    STORY_OUT.mkdir(parents=True, exist_ok=True)
+    out.save(STORY_OUT / f"{name}.webp", "WEBP", quality=82, method=6)
+    kb = (STORY_OUT / f"{name}.webp").stat().st_size / 1024
+    print(f"{name}: {src}，原图 {original.width}×{original.height} → {out.width}×{out.height}（{out.width / out.height:.2f}:1），{kb:.0f}KB")
+
+
 def make_stove_front() -> None:
     src = OUT / "stove.webp"
     if not src.exists():
@@ -480,6 +511,10 @@ def main() -> None:
         make_title()
     if not only or only in "bubble_r":
         make_bubble_mirror()
+    for src, name in SCENES:
+        if only and only not in name:
+            continue
+        process_scene(src, name)
 
 
 if __name__ == "__main__":

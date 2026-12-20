@@ -5,15 +5,16 @@ import { DaySim } from '../../game/rules/daySim';
 import type { CustomerState, DayEvent, DayPlan, ItemId, Spot } from '../../game/rules/types';
 import { DAYS, DAY_TITLES, LAST_DAY } from '../../data/days';
 import { HINTS, STORY, TUTORIAL } from '../../data/lines';
+import { ENDING_AFTER_DAY } from '../../data/ending';
 import { isDebug } from '../../env';
-import { itemTexture } from '../../game/images';
+import { itemTexture, warmStoryImages } from '../../game/images';
 import { latestOpenDay } from '../../game/progress';
 import { hasSeen, recordDay, rememberSeen, services } from '../../game/services';
 import { COLOR, button, text } from '../../ui/widgets';
 import { openSettings } from '../settingsPanel';
 import { computeLayout, COUNTER_TOP, DOOR_COVER, ROOM_W, type DayLayout } from './dayLayout';
 import { COLD_TINT, CounterView, TEAS, type CounterHit } from './CounterView';
-import { CustomerView, ON_TABLE_SCALE } from './CustomerView';
+import { CustomerView } from './CustomerView';
 import { HUD_H, Hud } from './Hud';
 import { Pointer, Toast, noteDialog, openPanel, petals, resultsPanel, storyDialog } from './panels';
 
@@ -140,6 +141,7 @@ export class DayScene extends Phaser.Scene {
     });
 
     this.cameras.main.fadeIn(300, 0x3b, 0x26, 0x18);
+    this.preloadEnding();
     const story = STORY[this.plan.day];
     if (story && !hasSeen(`story-${this.plan.day}`)) {
       this.modal = 'story';
@@ -276,21 +278,25 @@ export class DayScene extends Phaser.Scene {
       this.tapCounter(ring);
       return;
     }
-    // 柜台上沿以上、点在客人的茶桌上：算点客人（柜台的判定范围往上多留了一点，不能抢走桌子）
+    // 柜台上沿以上：先看是不是点在坐着的客人的气泡上，再看桌子那一列（柜台的判定范围往上多留了一点，不能抢走桌子）。
+    // 气泡比桌子那一列宽：最右边那位的气泡右边一截不在任何一列里（v0.3.4）；左边两位的气泡右边一截伸到了
+    // 右边那张桌子的一列里（点三样的气泡更宽，第 5 天），点在那一截要算点气泡的主人，所以气泡先看。
+    // 好几个气泡叠在一起（等久了说的话很长时）：右边座位的气泡画在上面，算右边那位
     if (y < COUNTER_TOP) {
+      let bubbleHit = -1;
+      for (const v of this.views.values()) {
+        const s = v.bubbleSeat(x, y);
+        if (s !== null && s > bubbleHit) bubbleHit = s;
+      }
+      if (bubbleHit >= 0) {
+        this.tapSeat(bubbleHit);
+        return;
+      }
       const tableHalf = (this.textures.get('table').getSourceImage().width / 2) * this.L.ss;
       const seat = this.L.seatX.findIndex((sx) => Math.abs(x - sx) <= tableHalf);
       if (seat >= 0) {
         this.tapSeat(seat);
         return;
-      }
-      // 点在坐着的客人的气泡上（气泡比桌子那一列宽，最右边那位的气泡右边一截以前点不到）
-      for (const v of this.views.values()) {
-        const s = v.bubbleSeat(x, y);
-        if (s !== null) {
-          this.tapSeat(s);
-          return;
-        }
       }
     }
     const hit = this.counter.hitTest(x, y);
@@ -634,13 +640,13 @@ export class DayScene extends Phaser.Scene {
     for (const e of events) {
       switch (e.type) {
         case 'customerArrive': {
-          const v = new CustomerView(this, L, e, this.stools[e.seat]);
+          const v = new CustomerView(this, L, e, this.stools[e.seat], this.widestOrder(), this.plan.day);
           this.views.set(e.id, v);
           break;
         }
         case 'customerQueue': {
           // 座位满了：进门站到门口等
-          const v = new CustomerView(this, L, { id: e.id, kind: e.kind, seat: null });
+          const v = new CustomerView(this, L, { id: e.id, kind: e.kind, seat: null }, undefined, this.widestOrder(), this.plan.day);
           this.views.set(e.id, v);
           // 第一次有人在门口等：只说一句，不用小手指（小手指的都是要点的东西，门口的客人还不能点）。
           // 别的第一次提示还没看完就等下一位再说（排在后面说，人可能已经坐下了）
@@ -819,7 +825,7 @@ export class DayScene extends Phaser.Scene {
           const slot = v.reserveTableSlot();
           const to = v.tableSpot(e.item, slot);
           // 端上去、倒掉的一定是拿在手上的那一样：从拿起来的高度起飞
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), ON_TABLE_SCALE * L.ss, () => v.served(e.item, slot), 110);
+          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), v.tableScale(), () => v.served(e.item, slot), 110);
           // 点两样的客人先上了一样（docs/rules.md 4.5：补一个茶杯）：第一次时说一句还差一样。
           // 等这一样落到桌上再说；那时（或者排在别的提示后面、轮到时）已经上齐、付了钱，就不说，也不记成说过
           if (!e.complete) this.time.delayedCall(FLY_MS, () => this.hint('hint-partServed', HINTS.partServed, undefined, false, this.stillMissing(e.id)));
@@ -885,6 +891,11 @@ export class DayScene extends Phaser.Scene {
     );
   }
 
+  /** 今天点得最多的客人点了几样（门口的耐心条按这么宽的点单气泡来躲，CustomerView.showQueueTag） */
+  private widestOrder(): number {
+    return Math.max(1, ...this.plan.customers.map((c) => c.order.length));
+  }
+
   /** 茶盘、出餐台、蒸笼上的东西画多大（出餐台上的小一点，蒸笼上的那一笼大一点） */
   private spotScale(spot: Spot, item: ItemId): number {
     if (spot.at === 'steam') return this.counter.steamerItemScale(item);
@@ -898,9 +909,10 @@ export class DayScene extends Phaser.Scene {
       this.tutStep('canister');
       return;
     }
-    // 第一次有人一次点两样（第 4 天的学生妹妹）：先说这个，别的第一次提示排在后面。
-    // 要是排在别的提示后面、轮到时她已经上齐了，就不说（下一位点两样的客人再说）
-    if (order.length >= 2) this.hint('hint-twoItems', HINTS.twoItems, undefined, false, this.stillMissing(id));
+    // 第一次有人一次点两样（第 4 天的学生妹妹）、三样（第 5 天搭台子的小哥）：先说这个，别的第一次提示排在后面。
+    // 要是排在别的提示后面、轮到时她已经上齐了，就不说（下一位点这么多样的客人再说）
+    if (order.length >= 3) this.hint('hint-threeItems', HINTS.threeItems, undefined, false, this.stillMissing(id));
+    else if (order.length === 2) this.hint('hint-twoItems', HINTS.twoItems, undefined, false, this.stillMissing(id));
     // 第一次点要蒸的点心：指着蒸笼（淋蜜的桂花糕也是先蒸原味的，docs/rules.md 3.7）
     const base = order.map((it) => (it === 'osmanthusHoney' ? 'osmanthus' : it));
     (this.plan.steamers ?? []).forEach((p, i) => {
@@ -1137,13 +1149,29 @@ export class DayScene extends Phaser.Scene {
     // 下一天开了（这一天最好的成绩有一颗星以上，docs/rules.md 第 7 节；上面刚记过这一次）、后面还有：可以接着玩下一天。
     // 按最好的成绩算：以前过了的一天再玩一次、这次没拿到星，也照样能去下一天
     const next = latestOpenDay(services.save.days, LAST_DAY) > this.plan.day && DAYS[this.plan.day + 1] ? this.plan.day + 1 : null;
+    // 这一章的最后一天（第 5 天）：拿到过星星，「下一天」换成「看结尾」（每次拿到过星星都能看，看过了也能再看）
+    const ending = ENDING_AFTER_DAY[this.plan.day];
+    const endingOpen = !!ending && (services.save.days[String(this.plan.day)]?.bestStars ?? 0) >= 1;
     resultsPanel(this, {
       result: r,
       onAgain: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
       onHome: () => this.leave(() => this.scene.start('Title')),
-      onNext: next ? () => this.leave(() => this.scene.restart({ day: next })) : undefined,
-      nextTitle: next ? `第 ${next} 天「${DAY_TITLES[next] ?? ''}」` : undefined,
+      onNext: endingOpen
+        ? () => this.leave(() => this.scene.start('Story', { afterDay: this.plan.day }))
+        : next
+          ? () => this.leave(() => this.scene.restart({ day: next }))
+          : undefined,
+      nextTitle: endingOpen ? `接下来：${ending.chapter}的结尾` : next ? `下一天：第 ${next} 天「${DAY_TITLES[next] ?? ''}」` : undefined,
+      nextLabel: endingOpen ? '看结尾 ▶' : undefined,
     });
+  }
+
+  /** 这一天打完有结尾剧情：开门时就在后台把插图下载下来（营业要三分钟，看结尾时早就下好了，载入很快）。
+   *  只下载，不做成贴图：营业时不会因为到了一张图顿一下（StoryScene 看结尾时才做成贴图） */
+  private preloadEnding(): void {
+    const ending = ENDING_AFTER_DAY[this.plan.day];
+    if (!ending) return;
+    warmStoryImages(ending.pages.map((p) => p.image));
   }
 
   // ---------------- 其他 ----------------
