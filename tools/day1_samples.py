@@ -12,6 +12,7 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,7 +61,8 @@ DAY2_GROUPS = [
     ("student", "d5b-1_student_wait", 420),
     ("xiaoman", "d5b-2_xiaoman", 420),
     ("waipo", "d5b-3_waipo", 420),
-    # 第 4 天的学生妹妹（2026-12-20 卡 D8）：四个动作和一排坐姿，红框是小克先放进游戏的那张（day1_art.py），等 Fumi 挑
+    # 第 4 天的学生妹妹（2026-12-20 卡 D8）：四个动作和一排坐姿，红框是游戏里用的那张（day1_art.py；Fumi 12-20 挑的）。
+    # 坐姿 Fumi 分开挑（3 号的等着、2 号的等久了、3 号的开心）：红框只圈挑中的那几个人，不圈整组（day1_art.TRIOS 里写成三张的列表）
     ("d8_student_walk", "d8-1_student_walk", 360),
     ("d8_student_happy", "d8-2_student_happy", 360),
     ("d8_student_impatient", "d8-3_student_impatient", 360),
@@ -85,14 +87,40 @@ MAX_W = 1400
 
 
 def chosen_versions() -> dict[str, int]:
-    """day1_art.py 里每个前缀选的是第几张（站着的 JOBS、坐着的 TRIOS，加上 FUMI_PICKS）"""
-    picks: dict[str, int] = dict(FUMI_PICKS)
-    srcs = [src for src, _, _ in day1_art.JOBS] + [src for src, _, _ in day1_art.TRIOS] + [day1_art.TITLE_SRC]
+    """day1_art.py 里每个前缀选的是第几张（站着的 JOBS、坐着的 TRIOS，加上 FUMI_PICKS）。
+    坐姿三个分开挑的（TRIOS 里原图是三张的列表），值是三个姿势各自的号码"""
+    picks: dict[str, int | list[int]] = dict(FUMI_PICKS)
+    srcs = [src for src, _, _ in day1_art.JOBS] + [src for src, _, _ in day1_art.TRIOS if isinstance(src, str)] + [day1_art.TITLE_SRC]
     for src in srcs:
         m = re.match(r"(.+)_v(\d)\.png$", src)
         if m:
             picks[m.group(1)] = int(m.group(2))
+    for src, _, _ in day1_art.TRIOS:
+        if isinstance(src, str):
+            continue
+        ms = [re.match(r"(.+)_v(\d)\.png$", s) for s in src]
+        if all(ms) and len({m.group(1) for m in ms}) == 1:
+            picks[ms[0].group(1)] = [int(m.group(2)) for m in ms]
     return picks
+
+
+def figure_spans(im: Image.Image, n: int = 3) -> list[tuple[int, int]]:
+    """一张图里并排的 n 个人各占哪几列：在最宽的 n-1 条空列处切开"""
+    occ = np.asarray(im.convert("RGBA"))[..., 3].max(0) > 8
+    w = len(occ)
+    gaps, x = [], 0
+    while x < w:
+        if occ[x]:
+            x += 1
+            continue
+        s = x
+        while x < w and not occ[x]:
+            x += 1
+        if s > 0 and x < w:
+            gaps.append((x - s, s, x))
+    cuts = sorted(sorted(gaps, reverse=True)[: n - 1], key=lambda g: g[1])
+    edges = [0] + [(g[1] + g[2]) // 2 for g in cuts] + [w]
+    return list(zip(edges[:-1], edges[1:]))
 
 
 def tight(im: Image.Image) -> Image.Image:
@@ -104,7 +132,7 @@ def tight(im: Image.Image) -> Image.Image:
     return im
 
 
-def sheet(prefix: str, cell_h: int, pick: int) -> Image.Image:
+def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
     tiles = []
     for v in (1, 2, 3):
@@ -124,10 +152,64 @@ def sheet(prefix: str, cell_h: int, pick: int) -> Image.Image:
             d.rounded_rectangle(
                 [x - 12, top - 10, x + t.width + 12, top + cell_h + 10], radius=14, outline=RED, width=frame
             )
+        elif isinstance(pick, list) and v in pick:
+            # 分开挑的坐姿：只圈这一组里被挑中的那几个人（3 号组圈两个）
+            spans = figure_spans(t, len(pick))
+            for i, (x0, x1) in enumerate(spans):
+                if i < len(pick) and pick[i] == v:
+                    d.rounded_rectangle([x + x0 - 4, top - 10, x + x1 + 4, top + cell_h + 10], radius=12, outline=RED, width=frame)
         x += t.width + pad
     if out.width > MAX_W:
         out = out.resize((MAX_W, round(out.height * MAX_W / out.width)), Image.LANCZOS)
     return out
+
+
+# 游戏里的成品并排（src/assets/day/ 里处理好的图，放大 2 倍，按图的底边放在同一条线上，和游戏里的摆法、大小比例一样）
+GAME = ROOT / "src" / "assets" / "day"
+FINALS = [
+    # （输出名、一排一排的（图名、标签））
+    (
+        "d8_student_sit_final",
+        [[("student_sit_wait", "等着（3 号）"), ("student_sit_impatient", "等久了（2 号）"), ("student_sit_happy", "开心（3 号）")]],
+    ),
+    (
+        "d8_size",
+        [
+            [("grandma_wait", "奶奶"), ("worker_wait", "小哥"), ("student_wait", "学生妹妹")],
+            [("grandma_sit_wait", "奶奶"), ("worker_sit_wait", "小哥"), ("student_sit_wait", "学生妹妹")],
+        ],
+    ),
+]
+
+
+def finals_sheet(rows: list[list[tuple[str, str]]], scale: int = 2) -> Image.Image:
+    font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 26)
+    pad, label_h, gap = 24, 44, 40
+    parts = []
+    for row in rows:
+        ims = []
+        for name, label in row:
+            im = Image.open(GAME / f"{name}.webp").convert("RGBA")
+            ims.append((im.resize((im.width * scale, im.height * scale), Image.LANCZOS), label))
+        h = max(im.height for im, _ in ims)
+        w = sum(im.width for im, _ in ims) + gap * (len(ims) - 1)
+        out = Image.new("RGB", (w + pad * 2, h + label_h + pad), PAPER)
+        d = ImageDraw.Draw(out)
+        base = pad + h
+        d.line([(pad // 2, base - 2), (w + pad * 3 // 2, base - 2)], fill=(206, 186, 152), width=3)
+        x = pad
+        for im, label in ims:
+            out.paste(im, (x, base - im.height), im)
+            tw = d.textlength(label, font=font)
+            d.text((x + (im.width - tw) / 2, base + 6), label, fill=INK, font=font)
+            x += im.width + gap
+        parts.append(out)
+    total = Image.new("RGB", (max(p.width for p in parts), sum(p.height for p in parts)), PAPER)
+    y = 0
+    for p in parts:
+        total.paste(p, (0, y))
+        y += p.height
+    return total
 
 
 def main() -> None:
@@ -145,6 +227,14 @@ def main() -> None:
         im.save(path, "WEBP", quality=80, method=6)
         total += path.stat().st_size
         print(f"{name}: 选的是 {pick} 号，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
+    for name, rows in FINALS:
+        if only and only not in name:
+            continue
+        im = finals_sheet(rows)
+        path = OUT2 / f"{name}.webp"
+        im.save(path, "WEBP", quality=85, method=6)
+        total += path.stat().st_size
+        print(f"{name}: 游戏里的成品并排，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
     print(f"一共 {total / 1024:.0f}KB")
 
 

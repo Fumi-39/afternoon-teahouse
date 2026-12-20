@@ -43,7 +43,8 @@ KINDS = {
     "steam": {"box_pt": (20, 60), "outline_px": 0.0, "soft_edge": False},
     "fx": {"box_pt": (24, 24), "outline_px": 0.0, "soft_edge": False},
     # 小圆凳：导出成 SEATED_STOOL 写的高度（108）；坐姿图里的凳子要宽一点（奶奶 142、小哥 128，单画的 123），
-    # 所以游戏里把空凳子横着放大 1.1 倍、竖着 0.96 倍、抬高 7（DayScene），换图时凳子不跳。这里的框只是上限
+    # 所以游戏里把空凳子横着放大 1.1 倍、竖着 0.96 倍、抬高 7（DayScene），换图时凳子差不多不跳。这里的框只是上限。
+    # 学生妹妹小一号（第 4 天起），她图里的凳子只有 121～123 宽，比空凳子窄，坐下时凳脚往里收，见 src/data/figures.ts
     "stool": {"box_pt": (90, 90), "outline_px": 2.5, "soft_edge": True},
     # 第 2 天起（2026-12-18 D5）：泥炉和放在上面的蒸笼。盖着的蒸笼、打开的一笼小笼包用同一个框，
     # 两张图是同一张原图改出来的，大小、位置几乎一样，蒸好时换图不跳
@@ -55,17 +56,27 @@ KINDS = {
     "dish": {"box_pt": (72, 60), "outline_px": 2.0, "soft_edge": True, "aa": True},
     # 第 3 天的蜜罐（2026-12-19 D7 照柜台的角度重画）：矮胖、木勺往右上伸，图是横的（约 4:3）
     "honey": {"box_pt": (60, 50), "outline_px": 2.0, "soft_edge": False, "aa": True},
+    # 学生妹妹（第 4 天起）：比奶奶、小哥小一号，框的高度是 character 的 0.9（src/data/figures.ts 的 KIND_SIZE；
+    # Fumi 2026-12-20 说她应该稍微小一点）。改了比例要同时改那边和下面 TRIOS 里她坐姿的高度
+    "child": {**sd.KINDS["character"], "box_pt": (110, 135)},
 }
 
 # 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
 # 三个用同一个缩放，按脚底那一带（凳腿和鞋）的中心和最下沿对齐，导出成一样大的图，游戏里换图时人不会跳。
 # 缩放：第一个姿势（等着）从头顶到脚底 300 像素（站着的图是 310，坐下来矮一点；头的大小和站着时差不多）。
-# （原图、三个输出的名字、等着的姿势要多高（导出像素，不算描边））
+# （原图、三个输出的名字、等着的姿势要多高（导出像素，不算描边））。
+# 原图也可以写成三张的列表：三个姿势各从哪一张里取（第 1 个姿势从第 1 张取第 1 个，以此类推）；
+# 这时按凳脚对齐（几张原图里凳子画得高矮不一样，按鞋底对齐的话凳脚会动），见 process_trio_mixed
 TRIOS = [
     ("c8-2_grandma_sit_v2.png", ["grandma_sit_wait", "grandma_sit_impatient", "grandma_sit_happy"], 300),
     ("c8-3_worker_sit_v1.png", ["worker_sit_wait", "worker_sit_impatient", "worker_sit_happy"], 300),
-    # 第 4 天的学生妹妹（2026-12-20 D8，小克挑 2 号：托腮生闷气最好认，等 Fumi 看）
-    ("d8-5_student_sit_v2.png", ["student_sit_wait", "student_sit_impatient", "student_sit_happy"], 300),
+    # 第 4 天的学生妹妹（2026-12-20 D8）：Fumi 分开挑的，等着、开心用 3 号里的，等久了用 2 号里的（托腮）。
+    # 她小一号：等着的姿势 270 像素高（300 × 0.9，见上面 KINDS 的 "child"）
+    (
+        ["d8-5_student_sit_v3.png", "d8-5_student_sit_v2.png", "d8-5_student_sit_v3.png"],
+        ["student_sit_wait", "student_sit_impatient", "student_sit_happy"],
+        270,
+    ),
 ]
 # 空座位上摆的小圆凳：和坐姿图里的凳子差不多大（凳面刚好从茶桌后面露出一点）
 SEATED_STOOL = ("c8-1_stool_v1.png", "stool", 108)
@@ -113,15 +124,16 @@ JOBS = [
     # 蜜罐：D7 三张先用 1 号（蜜从罐口流下来、木勺上挂着一滴，最清楚），等 Fumi 挑
     ("d7-1_honey_v1.png", "honey", ["honey_pot"]),
     # 第 4 天（2026-12-20）：学生妹妹的标准形象（Fumi 12-19 选的 D5b-1 v2，也是开门对话里她说话时站着的图）；
-    # 小满的标准形象（Fumi 选的 D5b-2 v1）：开门对话里小满说话时站在左边（以前只有奶奶，小满说话时奶奶变淡）
-    ("d5b-1_student_wait_v2.png", "character", ["student_wait"]),
+    # 小满的标准形象（Fumi 选的 D5b-2 v1）：开门对话里小满说话时站在左边（以前只有奶奶，小满说话时奶奶变淡）。
+    # 学生妹妹的图都用小一号的 "child" 框（Fumi 12-20 说她应该比奶奶、小哥稍微小一点）
+    ("d5b-1_student_wait_v2.png", "child", ["student_wait"]),
     ("d5b-2_xiaoman_v1.png", "character", ["xiaoman"]),
-    # 学生妹妹的四个动作（D8，照标准形象画的，每样 3 张）：小克先挑了步子最大的走路 1 号、
-    # 两只小拳头举得最齐的开心 2 号、鼓腮最清楚的不耐烦 2 号、挂着眼泪噘嘴的生气 2 号，等 Fumi 看
-    ("d8-1_student_walk_v1.png", "character", ["student_walk"]),
-    ("d8-2_student_happy_v2.png", "character", ["student_happy"]),
-    ("d8-3_student_impatient_v2.png", "character", ["student_impatient"]),
-    ("d8-4_student_angry_v2.png", "character", ["student_angry"]),
+    # 学生妹妹的四个动作（D8，照标准形象画的，每样 3 张）：Fumi 12-20 挑的走路 3 号、开心 2 号、等久了 1 号、生气走了 2 号
+    # （站着的开心游戏里用不上：开心时一定坐着；和奶奶、小哥一样也做一张备用）
+    ("d8-1_student_walk_v3.png", "child", ["student_walk"]),
+    ("d8-2_student_happy_v2.png", "child", ["student_happy"]),
+    ("d8-3_student_impatient_v1.png", "child", ["student_impatient"]),
+    ("d8-4_student_angry_v2.png", "child", ["student_angry"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）
@@ -182,11 +194,85 @@ def _feet_anchor(a: np.ndarray) -> tuple[float, int]:
     return float(xs.min() + xs.max()) / 2, bottom
 
 
-def process_trio(src: str, names: list[str], height_px: int) -> None:
-    path = INBOX / src
-    if not path.exists():
-        print(f"跳过（还没有这张原图）：{src}")
+def _load_trio_sheet(src: str):
+    """一张坐姿原图：去背景，切成三个姿势；返回（原图、去背景的方法、三块、三块的不透明区域）"""
+    original = Image.open(INBOX / src)
+    original.load()
+    cut, method = sd.cut_out(original)
+    cut = sd.clean_alpha(cut)
+    parts = sd.split_parts(cut, 3)
+    alphas = [np.asarray(p)[..., 3] > 40 for p in parts]
+    return original, method, parts, alphas
+
+
+def _stool_anchor(a: np.ndarray) -> tuple[float, int]:
+    """坐姿里凳子的两条外侧凳脚：左右的中心，和凳脚底那一行（两条取平均）。
+    最下面 20% 那一带里最靠左、最靠右的不透明列就是往外撇的凳脚（鞋在中间，凳面在这一带上面）；
+    各往里取一小段（宽的 5%），找最下面一行"""
+    ys = np.where(a.any(1))[0]
+    top, bottom = int(ys.min()), int(ys.max())
+    band = a[bottom - max(6, int((bottom - top) * 0.2)): bottom + 1]
+    xs = np.where(band.any(0))[0]
+    xl, xr = int(xs.min()), int(xs.max())
+    k = max(3, int(a.shape[1] * 0.05))
+    yl = int(np.where(a[:, xl: xl + k].any(1))[0].max())
+    yr = int(np.where(a[:, xr - k + 1: xr + 1].any(1))[0].max())
+    return (xl + xr) / 2, round((yl + yr) / 2)
+
+
+def process_trio_mixed(srcs: list[str], names: list[str], height_px: int) -> None:
+    """三个姿势从不同的原图里取（Fumi 2026-12-20 给学生妹妹分开挑的）：第 i 个姿势取第 i 张原图里的第 i 个。
+    每张原图按它自己的「等着」那个姿势定缩放（和只用一张时一样：等着的从头顶到脚底 height_px），
+    几张原图画的大小有一点不一样也对得齐。三个按凳脚对齐（不按鞋底，和只用一张时不一样）：
+    两条外侧凳脚的中心对在图的正中，凳脚底对在同一行，三张导出成一样大。
+    不同原图里凳子画得高矮差一点（学生妹妹 2 号的凳子从凳面到横撑比 3 号高约 3 个导出像素），只靠平移，
+    凳面和凳脚总有一处要差 3 像素。按鞋底对齐的话，换表情时露在桌腿中间的凳脚会上下动（复查找到的）；
+    按凳脚对齐，凳腿、横撑、脚踏圈都不动，差的那一点落在人和凳面上：凳面上半截在桌子横板后面，
+    横板下面露出的那条凳面下沿，2 号那张高约 3 像素（约 1.5pt）。露在外面的凳腿面积大，所以选对齐凳脚。"""
+    cfg = KINDS["character"]
+    sheets = {s: _load_trio_sheet(s) for s in dict.fromkeys(srcs)}
+    picks = []
+    for i, s in enumerate(srcs):
+        original, method, parts, alphas = sheets[s]
+        ys0 = np.where(alphas[0].any(1))[0]
+        scale = height_px / (ys0.max() - ys0.min() + 1)
+        ax, by = _stool_anchor(alphas[i])
+        bottom = int(np.where(alphas[i].any(1))[0].max())
+        picks.append((s, original, method, parts[i], scale, ax, by, bottom))
+    # 一样大的画布（导出像素）：左右按凳脚中心往两边最宽的那个；上下按凳脚底往上最高的、往下（鞋比凳脚低）最低的；
+    # 四边各留 4 个原图像素那么宽
+    margin = 4 * min(p[4] for p in picks)
+    half_w = max(max(ax, part.width - ax) * sc for _, _, _, part, sc, ax, _, _ in picks)
+    up = max((by + 1) * sc for _, _, _, _, sc, _, by, _ in picks)
+    down = max((bottom - by) * sc for _, _, _, _, sc, _, by, bottom in picks)
+    out_w, out_h = int(np.ceil(half_w * 2 + margin * 2)), int(np.ceil(up + down + margin * 2))
+    # 凳脚底在导出图里的位置（从上往下数，导出像素）
+    anchor_y = out_h - margin - down
+    for name, (s, original, method, part, sc, ax, by, _) in zip(names, picks):
+        cw, ch = round(out_w / sc), round(out_h / sc)
+        canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(part, (int(round(cw / 2 - ax)), int(round(anchor_y / sc - 1 - by))))
+        full = sd.stylize(canvas, cfg["soft_edge"])
+        export = sd.sharpen(full.convert("RGBa").resize((out_w, out_h), Image.LANCZOS).convert("RGBA"))
+        export = sd.add_outline(export, cfg["outline_px"])
+        export.save(OUT / f"{name}.webp", "WEBP", quality=90, method=6)
+        sheet = sd.review_sheet(name, original, full, export, method, "character")
+        sheet.convert("RGB").save(REVIEW / f"{name}.png")
+        kb = (OUT / f"{name}.webp").stat().st_size / 1024
+        print(f"{name}: {s}，{method}；缩放 {sc:.3f}；{export.width}×{export.height}px，{kb:.1f}KB")
+
+
+def process_trio(src: str | list[str], names: list[str], height_px: int) -> None:
+    srcs = [src] if isinstance(src, str) else list(src)
+    missing = [s for s in dict.fromkeys(srcs) if not (INBOX / s).exists()]
+    if missing:
+        print(f"跳过（还没有这张原图）：{'、'.join(missing)}")
         return
+    if len(set(srcs)) > 1:
+        process_trio_mixed(srcs, names, height_px)
+        return
+    src = srcs[0]
+    path = INBOX / src
     cfg = KINDS["character"]
     original = Image.open(path)
     original.load()

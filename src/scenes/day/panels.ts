@@ -8,7 +8,8 @@ import { COLOR, blocker, breakLines, button, paper, paperInset, popIn, text, vie
 
 const MODAL = 900;
 
-/** 开门对话里谁说话，左边就站谁（第 4 天起；以前一直站着奶奶，小满说话时奶奶变淡）。三张都是 310 高的标准形象 */
+/** 开门对话里谁说话，左边就站谁（第 4 天起；以前一直站着奶奶，小满说话时奶奶变淡）。
+ * 奶奶、小满的图 310 高；学生妹妹小一号，280 高（src/data/figures.ts 的 KIND_SIZE），对话里她看起来也小一点 */
 const PORTRAIT: Record<StoryLine['who'], string> = { 奶奶: 'grandma_happy', 小满: 'xiaoman', 学生妹妹: 'student_wait' };
 
 // ---------------- 开门前的小对话 ----------------
@@ -37,7 +38,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const px = v.x + (safe.left + W - safe.right) / 2 + 90;
   const py = v.y + H - safe.bottom - ph / 2 - 6;
   // 说话的人站在对话框左边，整个人露出来（以前站在纸边上，右半边被纸挡住了一截：Fumi 2026-12-20）。
-  // 对话框左边至少留出 200（见上面 pw、px 的算法），三张图 1.05 倍都不超过 170 宽，放得下。换人时按新图的宽度重新靠到纸边
+  // 对话框左边至少留出 200（见上面 pw、px 的算法），三张图 1.05 倍最宽约 170（奶奶 162 宽），放得下。换人时按新图的宽度重新靠到纸边
   const speaker = scene.add.image(0, py + ph / 2 - 10, PORTRAIT[lines[0].who]).setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
   const standY = speaker.y;
   const placeSpeaker = () => speaker.setX(px - pw / 2 - speaker.displayWidth / 2 - 12);

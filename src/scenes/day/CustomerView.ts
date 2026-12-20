@@ -7,12 +7,10 @@ import type { CustomerState, ItemId } from '../../game/rules/types';
 import { CUPS } from '../../game/rules/daySim';
 import { itemTexture } from '../../game/images';
 import { LINES, pickLine, type LineSituation } from '../../data/lines';
+import { BODY_H, KIND_SIZE, SIT_H } from '../../data/figures';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
 
-/** 人物图的高度：站着的、坐着的（坐姿图 313 高，头顶在 306 左右） */
-const BODY_H = 310;
-const SIT_H = 306;
 /** 气泡：宽、点单时的高、说话时的高 */
 const BUB_W = 300;
 const BUB_H_ORDER = 182;
@@ -91,6 +89,8 @@ export class CustomerView {
   /** 气泡里正在说话（不耐烦时只盖住点单那一行，茶杯还看得到） */
   private speechInOrder = false;
   private readonly onTable: Phaser.GameObjects.Image[] = [];
+  /** 这种客人的图有多大（学生妹妹小一号，src/data/figures.ts）：气泡、头顶跟着人的高矮走 */
+  private readonly size: number;
   /** 下一样端上来的摆在桌上第几个位置：端出去那一刻就订好（以前落地才算，连着端两样会飞到同一个地方再跳开） */
   private tableNext = 0;
   private pulseTweens: Phaser.Tweens.Tween[] = [];
@@ -123,6 +123,7 @@ export class CustomerView {
     this.L = L;
     this.id = c.id;
     this.kind = c.kind;
+    this.size = KIND_SIZE[c.kind];
     this.seat = c.seat;
     // 从门外（被右门板挡住的地方）走进来
     // 门口等着的客人站在最右边那张桌子的客人前面一点（层次）
@@ -133,7 +134,7 @@ export class CustomerView {
     // 待着时轻轻地呼吸
     this.breath = scene.tweens.add({ targets: this.body, scaleY: 1.015, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // 气泡的原点就是小尾巴的尖：在头顶偏右一点
-    this.bubble = scene.add.container(14, -BODY_H - 4);
+    this.bubble = scene.add.container(14, -BODY_H * this.size - 4);
     this.bubble.setVisible(false);
     // 门口等着的客人：气泡层放到坐着的客人下面（15.9），他的耐心条、说的话不会盖住坐着的客人的点单和茶杯
     this.bubbleLayer = scene.add.container(L.door.outX, L.door.outY).setDepth(c.seat === null ? 15.9 : 16 + order * 0.1).setScale(L.ss * DOOR_SHRINK);
@@ -209,7 +210,7 @@ export class CustomerView {
       this.pose = pose;
       this.seatedPose = seated;
       this.body.setTexture(tex);
-      this.bubble.setY(-(seated ? SIT_H : BODY_H) - 4);
+      this.bubble.setY(-(seated ? SIT_H : BODY_H) * this.size - 4);
       this.stool?.setVisible(!seated);
     }
     // 进门时往左走（脸朝左），出门往右走；原图人是朝右的。在门口等着时看着店里（朝左）
@@ -320,7 +321,7 @@ export class CustomerView {
     // 中心尽量在头顶正上方；左右挪到边界以内（两边都顶到时，以右边为准：不出屏幕）
     const cx = Math.min(maxX - w / 2, Math.max(minX + w / 2, 0));
     this.tagRect = { left: cx - w / 2, right: cx + w / 2, top: -h - 12 };
-    this.bubble.setPosition(0, -BODY_H - 4);
+    this.bubble.setPosition(0, -BODY_H * this.size - 4);
     const g = this.scene.add.graphics();
     g.fillStyle(COLOR.creamN, 0.95);
     g.fillRoundedRect(cx - w / 2, -h, w, h, 14 * f);
@@ -514,7 +515,7 @@ export class CustomerView {
 
   /** 头顶（金币从这里飞出去） */
   headPos(): { x: number; y: number } {
-    return { x: this.root.x, y: this.root.y - (BODY_H * 0.8) * this.L.ss };
+    return { x: this.root.x, y: this.root.y - BODY_H * this.size * 0.8 * this.L.ss };
   }
 
   impatient(): void {
