@@ -8,6 +8,9 @@ import { COLOR, blocker, breakLines, button, paper, paperInset, popIn, text, vie
 
 const MODAL = 900;
 
+/** 开门对话里谁说话，左边就站谁（第 4 天起；以前一直站着奶奶，小满说话时奶奶变淡）。三张都是 310 高的标准形象 */
+const PORTRAIT: Record<StoryLine['who'], string> = { 奶奶: 'grandma_happy', 小满: 'xiaoman', 学生妹妹: 'student_wait' };
+
 // ---------------- 开门前的小对话 ----------------
 
 export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () => void): void {
@@ -16,7 +19,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const H = v.h;
   const safe = safeAreaInGame(scene.game.canvas);
   const shade = blocker(scene, 0.25).setDepth(MODAL);
-  // 对话框往右挪了 90（左边站奶奶），宽度也要让出来，窄屏上才不会出界
+  // 对话框往右挪了 90（左边站说话的人），宽度也要让出来，窄屏上才不会出界
   const pw = Math.min(W - safe.left - safe.right - 220, 1180);
   // 纸四边有红线：字都排在红线里面。先量最长的一句有多高，纸的高度按它定（换句子时纸不变大小）
   const inset = paperInset();
@@ -33,10 +36,13 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const ph = inset + 6 + nameH + 12 + lineH + inset - 4;
   const px = v.x + (safe.left + W - safe.right) / 2 + 90;
   const py = v.y + H - safe.bottom - ph / 2 - 6;
-  // 奶奶站在对话框左边，整个人露出来（以前站在纸边上，右半边被纸挡住了一截：Fumi 2026-12-20）。
-  // 对话框左边至少留出 200（见上面 pw、px 的算法），奶奶 1.05 倍约 170 宽，放得下
-  const granny = scene.add.image(0, py + ph / 2 - 10, 'grandma_happy').setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
-  granny.setX(px - pw / 2 - granny.displayWidth / 2 - 12);
+  // 说话的人站在对话框左边，整个人露出来（以前站在纸边上，右半边被纸挡住了一截：Fumi 2026-12-20）。
+  // 对话框左边至少留出 200（见上面 pw、px 的算法），三张图 1.05 倍都不超过 170 宽，放得下。换人时按新图的宽度重新靠到纸边
+  const speaker = scene.add.image(0, py + ph / 2 - 10, PORTRAIT[lines[0].who]).setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
+  const standY = speaker.y;
+  const placeSpeaker = () => speaker.setX(px - pw / 2 - speaker.displayWidth / 2 - 12);
+  placeSpeaker();
+  let shownWho = lines[0].who;
   const box = scene.add.container(px, py).setDepth(MODAL + 2);
   box.add(paper(scene, pw, ph));
   const nameTop = -ph / 2 + inset + 10;
@@ -55,8 +61,16 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
     name.setText(l.who);
     nameBg.setPosition(name.x - 14, name.y - 4).setSize(name.width + 28, name.height + 8);
     const full = fulls[i];
-    granny.setAlpha(l.who === '奶奶' ? 1 : 0.55);
-    if (l.who === '奶奶') scene.tweens.add({ targets: granny, y: granny.y - 10, duration: 140, yoyo: true });
+    // 换了人：换图，从淡到清楚、轻轻往上一跳；还是同一个人：只跳一下
+    scene.tweens.killTweensOf(speaker);
+    speaker.setY(standY).setAlpha(1);
+    if (l.who !== shownWho) {
+      shownWho = l.who;
+      speaker.setTexture(PORTRAIT[l.who]);
+      placeSpeaker();
+      scene.tweens.add({ targets: speaker, alpha: { from: 0.3, to: 1 }, duration: 200 });
+    }
+    scene.tweens.add({ targets: speaker, y: standY - 10, duration: 140, yoyo: true });
     // 一个字一个字地出来（点一下直接显示整句）
     let n = 0;
     line.setText('');
@@ -85,7 +99,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
       typing?.remove();
       shade.destroy();
       box.destroy();
-      granny.destroy();
+      speaker.destroy();
       onDone();
       return;
     }

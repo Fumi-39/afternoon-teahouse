@@ -60,12 +60,17 @@ DAY2_GROUPS = [
     ("student", "d5b-1_student_wait", 420),
     ("xiaoman", "d5b-2_xiaoman", 420),
     ("waipo", "d5b-3_waipo", 420),
+    # 第 4 天的学生妹妹（2026-12-20 卡 D8）：四个动作和一排坐姿，红框是小克先放进游戏的那张（day1_art.py），等 Fumi 挑
+    ("d8_student_walk", "d8-1_student_walk", 360),
+    ("d8_student_happy", "d8-2_student_happy", 360),
+    ("d8_student_impatient", "d8-3_student_impatient", 360),
+    ("d8_student_angry", "d8-4_student_angry", 360),
+    ("d8_student_sit", "d8-5_student_sit", 200),
 ]
 
-# 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的三个人物，和交给小克挑的桂花糕
+# 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的外婆，和交给小克挑的桂花糕。
+# 学生妹妹 2 号、小满 1 号第 4 天放进了游戏（day1_art.JOBS），从这里拿掉了
 FUMI_PICKS = {
-    "d5b-1_student_wait": 2,
-    "d5b-2_xiaoman": 1,
     "d5b-3_waipo": 2,
     # 第 3 天的桂花糕：Fumi 2026-12-19 说「都还行，小克选一个喜欢的」，小克挑 2 号（盘子的角度最贴柜台；
     # 淋蜜和原味的糕叠在一起比过，换图不跳；1 号淋蜜和原味在手机上分得最不清，3 号盘子上有一颗浮着的红果）
@@ -80,9 +85,9 @@ MAX_W = 1400
 
 
 def chosen_versions() -> dict[str, int]:
-    """day1_art.py 里每个前缀选的是第几张（加上 FUMI_PICKS）"""
+    """day1_art.py 里每个前缀选的是第几张（站着的 JOBS、坐着的 TRIOS，加上 FUMI_PICKS）"""
     picks: dict[str, int] = dict(FUMI_PICKS)
-    srcs = [src for src, _, _ in day1_art.JOBS] + [day1_art.TITLE_SRC]
+    srcs = [src for src, _, _ in day1_art.JOBS] + [src for src, _, _ in day1_art.TRIOS] + [day1_art.TITLE_SRC]
     for src in srcs:
         m = re.match(r"(.+)_v(\d)\.png$", src)
         if m:

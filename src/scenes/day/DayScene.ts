@@ -815,9 +815,14 @@ export class DayScene extends Phaser.Scene {
           if (!v) break;
           // 茶杯落到客人桌上时「嗒」一声（和放到出餐台一样，在落下的那一刻响）
           this.time.delayedCall(FLY_MS - 40, () => audio.playSfx('serve'));
-          const to = v.tableSpot(e.item);
+          // 桌上的位置端出去时就订好：一次点两样的客人连着端两样，第二样直接飞到第二个位置（不会先飞到第一个再跳开）
+          const slot = v.reserveTableSlot();
+          const to = v.tableSpot(e.item, slot);
           // 端上去、倒掉的一定是拿在手上的那一样：从拿起来的高度起飞
-          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), ON_TABLE_SCALE * L.ss, () => v.served(e.item), 110);
+          this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), ON_TABLE_SCALE * L.ss, () => v.served(e.item, slot), 110);
+          // 点两样的客人先上了一样（docs/rules.md 4.5：补一个茶杯）：第一次时说一句还差一样。
+          // 等这一样落到桌上再说；那时（或者排在别的提示后面、轮到时）已经上齐、付了钱，就不说，也不记成说过
+          if (!e.complete) this.time.delayedCall(FLY_MS, () => this.hint('hint-partServed', HINTS.partServed, undefined, false, this.stillMissing(e.id)));
           break;
         }
         case 'notWanted':
@@ -893,6 +898,9 @@ export class DayScene extends Phaser.Scene {
       this.tutStep('canister');
       return;
     }
+    // 第一次有人一次点两样（第 4 天的学生妹妹）：先说这个，别的第一次提示排在后面。
+    // 要是排在别的提示后面、轮到时她已经上齐了，就不说（下一位点两样的客人再说）
+    if (order.length >= 2) this.hint('hint-twoItems', HINTS.twoItems, undefined, false, this.stillMissing(id));
     // 第一次点要蒸的点心：指着蒸笼（淋蜜的桂花糕也是先蒸原味的，docs/rules.md 3.7）
     const base = order.map((it) => (it === 'osmanthusHoney' ? 'osmanthus' : it));
     (this.plan.steamers ?? []).forEach((p, i) => {
@@ -908,6 +916,14 @@ export class DayScene extends Phaser.Scene {
         this.hint(`hint-${tea}`, HINTS[tea], { x: can.x, y: this.L.baseY - can.displayHeight - 4 });
       }
     }
+  }
+
+  /** 给 hint 的 still：这位客人还坐着等、点的还没上齐（提示排队等到时再看一眼） */
+  private stillMissing(id: number): () => boolean {
+    return () => {
+      const c = this.sim.state.customers.find((x) => x.id === id);
+      return !!c && c.phase === 'waiting' && c.served.length < c.order.length;
+    };
   }
 
   private onPaid(e: Extract<DayEvent, { type: 'paid' }>): void {

@@ -10,8 +10,8 @@ export type SnackId = 'xiaolongbao' | 'osmanthus';
 /** 能上给客人的东西：茶、点心，还有淋了蜜的桂花糕（第 3 天） */
 export type ItemId = TeaId | SnackId | 'osmanthusHoney';
 
-/** 客人的种类（第 1 天两种） */
-export type CustomerKind = 'grandma' | 'worker';
+/** 客人的种类（第 1 天两种；第 4 天起有学生妹妹，一次点两样） */
+export type CustomerKind = 'grandma' | 'worker' | 'student';
 
 /** 一样东西的设定 */
 export interface ItemInfo {

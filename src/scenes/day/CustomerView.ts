@@ -34,6 +34,12 @@ const isWideIcon = (w: number, h: number): boolean => w > h * 1.4;
 const ON_TABLE_Y = 14;
 /** 桌上的东西画多大（桌子远一点，比柜台上小） */
 export const ON_TABLE_SCALE = 0.62;
+/**
+ * 桌上第几样摆在哪里（离座位中线往右多少，乘 L.ss）。第一样和第 1～3 天一样在 +30；
+ * 第二样（第 4 天起一次点两样）在 −70：照柜台角度画的点心扁（约 94 宽），两样隔 100 才不叠（以前 −50 会叠十几个单位）。
+ * 第三样（第 5 天）先放中间偏左，做第 5 天时再看
+ */
+const TABLE_X = [30, -70, -20];
 /** 气泡原图里小尾巴尖的位置（离左边、离底边） */
 const TAIL_X = 52;
 const TAIL_UP = 6;
@@ -85,6 +91,8 @@ export class CustomerView {
   /** 气泡里正在说话（不耐烦时只盖住点单那一行，茶杯还看得到） */
   private speechInOrder = false;
   private readonly onTable: Phaser.GameObjects.Image[] = [];
+  /** 下一样端上来的摆在桌上第几个位置：端出去那一刻就订好（以前落地才算，连着端两样会飞到同一个地方再跳开） */
+  private tableNext = 0;
   private pulseTweens: Phaser.Tweens.Tween[] = [];
   /** 玩家现在拿着的东西（气泡重画以后还要接着跳） */
   private pulseItem: ItemId | null = null;
@@ -473,8 +481,13 @@ export class CustomerView {
     }
   }
 
-  /** 上了一样东西（没上齐也会来） */
-  served(item: ItemId): void {
+  /** 端出去那一刻订好桌上的位置（tableSpot、served 都用这个号） */
+  reserveTableSlot(): number {
+    return this.tableNext++;
+  }
+
+  /** 上了一样东西（没上齐也会来）；slot 是端出去时 reserveTableSlot 订的位置 */
+  served(item: ItemId, slot: number): void {
     const i = this.order.findIndex((it, idx) => it === item && !this.servedFlags[idx]);
     if (i >= 0) {
       this.servedFlags[i] = true;
@@ -486,19 +499,17 @@ export class CustomerView {
     }
     // 茶、点心摆到他的茶桌上
     const L = this.L;
-    const n = this.onTable.length;
-    const x = this.seatX() + (n === 0 ? 30 : -50) * L.ss;
+    const x = this.seatX() + TABLE_X[Math.min(slot, TABLE_X.length - 1)] * L.ss;
     const cup = this.scene.add.image(x, L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
     cup.setScale(ON_TABLE_SCALE * L.ss);
     this.onTable.push(cup);
   }
 
   /** 桌上那一样的中心（上菜飞过去的终点，落下来和摆好的位置一样，不跳） */
-  tableSpot(item: ItemId): { x: number; y: number } {
+  tableSpot(item: ItemId, slot: number): { x: number; y: number } {
     const L = this.L;
-    const n = this.onTable.length;
     const h = (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * ON_TABLE_SCALE * L.ss;
-    return { x: this.seatX() + (n === 0 ? 30 : -50) * L.ss, y: L.tableTop + ON_TABLE_Y * L.ss - h / 2 };
+    return { x: this.seatX() + TABLE_X[Math.min(slot, TABLE_X.length - 1)] * L.ss, y: L.tableTop + ON_TABLE_Y * L.ss - h / 2 };
   }
 
   /** 头顶（金币从这里飞出去） */
@@ -544,6 +555,7 @@ export class CustomerView {
       this.scene.tweens.add({ targets: cup, alpha: 0, duration: 600, delay: 400, onComplete: () => cup.destroy() });
     }
     this.onTable.length = 0;
+    this.tableNext = 0;
   }
 
   /** 点错了：摇摇头 */

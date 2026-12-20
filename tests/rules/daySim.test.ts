@@ -5,7 +5,7 @@ import { DaySim } from '../../src/game/rules/daySim.ts';
 import type { Catalog, DayEvent } from '../../src/game/rules/types.ts';
 import { makePlan } from './fixtures.ts';
 
-test('正式菜单和两种客人的名字、茶钱、耐心、小费、步行基准符合第 2、4 节', () => {
+test('正式菜单和三种客人的名字、茶钱、耐心、小费、步行基准符合第 2、4 节', () => {
   assert.deepEqual(CATALOG.items, {
     green: { name: '绿茶', price: 10 },
     red: { name: '红茶', price: 12 },
@@ -17,6 +17,7 @@ test('正式菜单和两种客人的名字、茶钱、耐心、小费、步行�
   assert.deepEqual(CATALOG.kinds, {
     grandma: { name: '街坊奶奶', patienceMs: 75_000, tipPerCup: 1, walkBaseMs: 3200 },
     worker: { name: '上班小哥', patienceMs: 50_000, tipPerCup: 2, walkBaseMs: 1800 },
+    student: { name: '学生妹妹', patienceMs: 60_000, tipPerCup: 1, walkBaseMs: 2400 },
   });
 });
 

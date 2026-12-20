@@ -107,10 +107,53 @@ export const DAY3: DayPlan = {
   ],
 };
 
-export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2, 3: DAY3 };
+// 第 4 天「放学吃甜点」：来了学生妹妹，一次点两样（总有一样桂花糕）；工作台、排队、变凉和第 3 天一样（docs/rules.md 8.4）。
+// 第一位学生妹妹是教学客人。目标按机器人试玩定（tools/botplay.ts）
+export const DAY4: DayPlan = {
+  day: 4,
+  targets: [205, 350, 480],
+  seats: 3,
+  seatPreference: [1, 0, 2],
+  seatDepth: [1, 0.75, 0.5],
+  brewSpots: 2,
+  serveSlots: 3,
+  brewMs: 3000,
+  steamers: [
+    { item: 'xiaolongbao', cookMs: 6000 },
+    { item: 'osmanthus', cookMs: 5000 },
+  ],
+  honey: true,
+  queueSpots: 1,
+  coolMs: 15000,
+  customers: [
+    // 第一阵：学生妹妹第一次来
+    { kind: 'student', atMs: 0, order: ['chrysanthemum', 'osmanthus'], tutorial: true },
+    { kind: 'worker', atMs: 5000, order: ['green'] },
+    { kind: 'grandma', atMs: 10000, order: ['xiaolongbao'] },
+    { kind: 'worker', atMs: 15000, order: ['osmanthusHoney'] },
+    { kind: 'grandma', atMs: 19000, order: ['red'] },
+    // 第二阵
+    { kind: 'student', atMs: 25000, order: ['red', 'osmanthusHoney'] },
+    { kind: 'worker', atMs: 28000, order: ['xiaolongbao'] },
+    { kind: 'grandma', atMs: 31000, order: ['chrysanthemum'] },
+    { kind: 'student', atMs: 35000, order: ['xiaolongbao', 'osmanthus'] },
+    { kind: 'worker', atMs: 39000, order: ['green'] },
+    { kind: 'grandma', atMs: 43000, order: ['osmanthusHoney'] },
+    // 第三阵
+    { kind: 'student', atMs: 57000, order: ['green', 'osmanthusHoney'] },
+    { kind: 'worker', atMs: 60000, order: ['red'] },
+    { kind: 'grandma', atMs: 63000, order: ['xiaolongbao'] },
+    { kind: 'student', atMs: 67000, order: ['chrysanthemum', 'osmanthusHoney'] },
+    { kind: 'worker', atMs: 71000, order: ['chrysanthemum'] },
+    { kind: 'student', atMs: 75000, order: ['red', 'osmanthus'] },
+    { kind: 'worker', atMs: 79000, order: ['xiaolongbao'] },
+  ],
+};
+
+export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2, 3: DAY3, 4: DAY4 };
 
 /** 每一天的名字（开门前的目标单、结算单的「下一天」、标题画面的「选一天」上写） */
-export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气', 3: '桂花蜜飘香' };
+export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气', 3: '桂花蜜飘香', 4: '放学吃甜点' };
 
 /** 一共有几天（地图、「下一天」用） */
 export const LAST_DAY = Math.max(...Object.keys(DAYS).map(Number));

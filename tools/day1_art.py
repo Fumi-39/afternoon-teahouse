@@ -64,6 +64,8 @@ KINDS = {
 TRIOS = [
     ("c8-2_grandma_sit_v2.png", ["grandma_sit_wait", "grandma_sit_impatient", "grandma_sit_happy"], 300),
     ("c8-3_worker_sit_v1.png", ["worker_sit_wait", "worker_sit_impatient", "worker_sit_happy"], 300),
+    # 第 4 天的学生妹妹（2026-12-20 D8，小克挑 2 号：托腮生闷气最好认，等 Fumi 看）
+    ("d8-5_student_sit_v2.png", ["student_sit_wait", "student_sit_impatient", "student_sit_happy"], 300),
 ]
 # 空座位上摆的小圆凳：和坐姿图里的凳子差不多大（凳面刚好从茶桌后面露出一点）
 SEATED_STOOL = ("c8-1_stool_v1.png", "stool", 108)
@@ -110,6 +112,16 @@ JOBS = [
     ("d6-5_cake_honey_v2.png", "dish", ["osmanthus_honey"]),
     # 蜜罐：D7 三张先用 1 号（蜜从罐口流下来、木勺上挂着一滴，最清楚），等 Fumi 挑
     ("d7-1_honey_v1.png", "honey", ["honey_pot"]),
+    # 第 4 天（2026-12-20）：学生妹妹的标准形象（Fumi 12-19 选的 D5b-1 v2，也是开门对话里她说话时站着的图）；
+    # 小满的标准形象（Fumi 选的 D5b-2 v1）：开门对话里小满说话时站在左边（以前只有奶奶，小满说话时奶奶变淡）
+    ("d5b-1_student_wait_v2.png", "character", ["student_wait"]),
+    ("d5b-2_xiaoman_v1.png", "character", ["xiaoman"]),
+    # 学生妹妹的四个动作（D8，照标准形象画的，每样 3 张）：小克先挑了步子最大的走路 1 号、
+    # 两只小拳头举得最齐的开心 2 号、鼓腮最清楚的不耐烦 2 号、挂着眼泪噘嘴的生气 2 号，等 Fumi 看
+    ("d8-1_student_walk_v1.png", "character", ["student_walk"]),
+    ("d8-2_student_happy_v2.png", "character", ["student_happy"]),
+    ("d8-3_student_impatient_v2.png", "character", ["student_impatient"]),
+    ("d8-4_student_angry_v2.png", "character", ["student_angry"]),
 ]
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）

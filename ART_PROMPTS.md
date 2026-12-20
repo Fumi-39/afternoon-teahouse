@@ -788,3 +788,56 @@ REFERENCE: The first attached image shows four objects that are already in the g
 ```
 A small honey station for a teahouse counter: the same squat, round, cream-white porcelain honey jar as in the second reference image (a wide open mouth, a little hand-painted sprig of golden osmanthus flowers and green leaves on its side, filled to the brim with glossy amber osmanthus honey with tiny golden osmanthus flowers in it, a turned wooden honey dipper resting in the jar with its handle leaning out to the upper right and a slow drop of golden honey hanging from it, standing on a small, low, round dark honey-brown wooden stand), but seen from the much lower viewing angle of the first reference image. The open mouth of the jar is a thin, flat ellipse, so only a narrow sliver of the honey surface shows at the rim; a little glossy honey has run over the front of the rim and down the side of the jar, so it is clearly a honey jar even from this low angle. The round wooden stand is also a flat ellipse with its front edge visible, so the jar sits level on the counter. Bold, simple silhouette, clearly different from a closed tea canister, recognizable when shown about 50 points wide on a phone.
 ```
+
+---
+
+## 14. D8：学生妹妹的动作和坐姿（2026-12-20，做第 4 天时）
+
+第 4 天来学生妹妹（一次点两样，爱吃甜的）。Fumi 2026-12-19 选了标准形象 D5b-1 的 v2（`art_ref/student_wait.png`）。照 C6b2（小哥的动作）和 C8（坐姿）的做法，带着标准形象画：站着的四种（走路进门、开心、等久了、生气走了），坐在小圆凳上的三种（等着、等久了、开心，一张图里一排三个）。
+
+- 朝向和标准形象一样（身体朝画面右边），游戏里往左走时会左右翻转。
+- 她比奶奶、小哥修长一点（约 3 头身），照标准形象画，不用改成 2.5 头身。
+- 坐着时书包还背在背上，只看得到肩带和一点书包边，免得挡住手和腿；三个姿势的书包、腿、脚和凳子都一样。
+- 在手机上的大小：站着约 150pt 高，坐着约 130pt 高。
+
+参考图（按这个顺序传）：`art_ref/student_wait.png`（人物标准形象）、`art_ref/grandma_happy.png`（只当画风参考）；坐姿再加最后一张 `art_inbox/c8-1_stool_v1.png`（凳子）。
+
+五条共用的「同一个人物」段（代替通用 REFERENCE）：
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same cheerful middle-school girl with the same round face, big sparkling brown eyes, rosy cheeks and straight fringe, the same fluffy dark-brown hair in two short, bouncy low pigtails tied with apricot-orange ribbons, the same white short puff-sleeved shirt with a small rounded collar, little buttons and an apricot-orange bow at the neck, the same navy-blue pleated skirt to just above the knee, the same white ankle socks and red-brown canvas sneakers, and the same small tan canvas backpack worn on both shoulders with a little golden osmanthus-flower charm with a green leaf hanging from it, the same colors, line style and slightly slender chibi proportions of about 3 heads tall. The second reference image is another character from the same game and is for art style only.
+```
+
+### D8-1　学生妹妹：走路（进门）
+透明背景，OBJECT。比例 2:3（竖）。
+```
+Only her pose and expression change: she is skipping in happily after school, caught mid-step with her front foot forward and the back heel lifted, both hands holding her backpack straps, her pigtails bouncing, a bright, excited open-mouthed smile as if she can already smell the sweets. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, feet fully visible.
+```
+
+### D8-2　学生妹妹：开心（两样都端上了）
+透明背景，OBJECT。比例 2:3（竖）。
+```
+Only her pose and expression change: she is overjoyed because her sweets have arrived: eyes closed in big happy crescents, a wide open-mouthed smile, extra rosy cheeks, both hands raised in front of her chest in two small cheering fists, up on her toes, her pigtails bouncing. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+
+### D8-3　学生妹妹：等久了（不耐烦）
+透明背景，OBJECT。比例 2:3（竖）。
+```
+Only her pose and expression change: she has waited a bit too long and is getting impatient in a childish, cute way: cheeks puffed up, lips pushed into a small pout, eyebrows drawn together, looking up toward the right as if peering at the counter, one hand tugging a backpack strap and the other hand pressed against her tummy because she is hungry. Still sweet and polite, not angry. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+
+### D8-4　学生妹妹：生气走了（只在普通模式出现；温和，有点委屈）
+透明背景，OBJECT。比例 2:3（竖）。
+```
+Only her pose and expression change: she has to leave because she waited too long and is disappointed: eyebrows lowered and tilted, a small trembling pout, eyes a little teary but not crying, turning her shoulder away toward the right, both hands gripping her backpack straps tightly, head drooping slightly. Clearly unhappy but gentle, not furious. Full body, standing, the same three-quarter view as the reference, feet fully visible.
+```
+
+### D8-5　学生妹妹坐着：等着、等久了、开心（一张图里三个）
+透明背景，SHEET。横图，比例 3:2。
+REFERENCE 段用上面的「同一个人物」段，后面接这一段：
+```
+The last attached reference image is the stool she sits on.
+```
+内容段（RULES 用第 9 节的 SHEET RULES）：
+```
+Draw her three times side by side in one row, as a pose sheet. In all three drawings she sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting upright, facing the viewer with a slight three-quarter turn toward the right side of the picture, knees together, both feet flat on the ground side by side, her backpack still on her back so only its straps and a little of its edge show, as if sitting at a low tea table that faces the viewer (do not draw the table). Her lower legs, both feet and all four stool legs are fully visible. Her hips, legs, feet, backpack and the stool are identical in all three drawings; only her face, head tilt and arms change. Left: waiting eagerly and happily, both hands resting on her knees, leaning forward a little, a bright excited smile. Middle: getting impatient in a cute way, cheeks puffed up in a small pout, eyebrows drawn together, chin resting on both fists with her elbows on her knees. Right: overjoyed after her sweets are served, eyes closed in big happy crescents, a wide open-mouthed smile, extra rosy cheeks, both hands raised in two small cheering fists at shoulder height. In the middle and right drawings her hands are clearly at chest or face height.
+```
