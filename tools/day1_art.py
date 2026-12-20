@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -173,46 +173,69 @@ STORY_OUT = ROOT / "src" / "assets" / "later" / "story"
 STORY_H = 940
 SCENES: list[tuple[str, str]] = [
     ("d9-1_ending_door_v3.png", "c1_door"),
-    # ②④ 是 Fumi 看过 v0.4.0 以后重画的（卡 D9c，2026-12-21）：② 原来的 d9-2b 小满脸显老；
-    # ④ 原来的 d9-4 茶亭不像茶亭、门口台阶直接下到水里
-    ("d9-2c_ending_sip_v3.png", "c1_sip"),
+    # ② Fumi 看过 v0.4.0 说小满脸显老，v0.4.1 换成重画的 d9-2c 3 号；Fumi 看过 v0.4.1 说那张小满没看外婆、错得更多，
+    # 上一版的朝向和表情都对，只是有法令纹。所以 v0.4.2 回到 d9-2b，只用 SCENE_FIXES 擦掉脸上的几道线（卡 D9d）。
+    # ④ 原来的 d9-4 茶亭不像茶亭、门口台阶直接下到水里，v0.4.1 换成 d9-4c（卡 D9c）；Fumi 看过 v0.4.1 说对岸茶亭的石台
+    # 直接接到水里、对岸的人走在水边窄路上，v0.4.2 换成第三次画的 d9-4e 3 号（卡 D9d）：对岸也是石栏杆加宽街，茶亭在干地上
+    ("d9-2b_ending_sip_v1.png", "c1_sip"),
     ("d9-3b_ending_smile_v1.png", "c1_smile"),
-    ("d9-4c_ending_pavilion_v1.png", "c1_pavilion"),
+    ("d9-4e_ending_pavilion_v3.png", "c1_pavilion"),
 ]
 
 # 原图上的局部修补（缩放之前做，坐标是原图的像素，左上右下）。
-# c1_pavilion：老茶亭「空了好些年」，可对岸茶亭里铜壶下的小炭炉炉口画出了一点橘红的火光（约 6×6 像素），
-# 把炉口里偏橘红、偏亮的像素压成炉口本来的暗色（换了原图要重新量）
-# c1_sip：左边纸窗大体是淡紫的，可中间几格有几块偏桃粉、偏橘的晕染，挑剔地看像透过玻璃看到的晚霞；
-# 把窗纸里偏暖的那些拉回和别的窗纸一样的淡紫（只动亮、颜色淡的窗纸，窗格木头、小满的头发和脸都不碰）
+# c1_pavilion：老茶亭「空了好些年」，可对岸茶亭里铜壶下的小炭炉炉口画出了一点橘红的火光（d9-4e 3 号约 4×4 像素），
+# 把炉口里偏橘红、偏亮的像素压成炉口本来的暗色（换了原图要重新量；v0.4.1 的 d9-4c 1 号框的是 (1388, 359, 1405, 367)）
+# c1_sip：d9-2b 上小满的脸有几道细线，看着显老（Fumi 2026-12-21：「看起来有法令纹显老了」），一道道擦掉，别的像素不动。
+# （v0.4.1 用 d9-2c 3 号时这里还有一个把窗纸调回淡紫的 calm_paper，现在不用了，见 git 里 v0.4.1 的这个文件）
+SIP_LINES = [
+    # 嘴左边的「(」（法令纹）：597 是「(」接到嘴上的那一个像素，一起擦掉（不擦会在嘴角留个小疙瘩），598 起是嘴
+    (588, 310, 598, 331),
+    # 左眼下面脸颊上的几道短线：线从 307 行起；再往上是下眼睑线和眼白下面的阴影，框到会被眼白带亮（复查发现），
+    # 561 起是脸颊上的白色高光
+    (534, 307, 561, 322),
+    (581, 221, 591, 237),  # 眉心几道淡淡的竖线
+    (601, 217, 608, 228),
+]
+SIP_LIDS = [
+    # 左眼上面的弯线（双眼皮线）：标准形象上没有，擦掉更像标准形象（样张页上的 B）。
+    # 弯线的尾巴往左下一直拖到睫毛外角（约 545, 281），框到 545、278 才擦得掉（框里那缕头发是深色，不会动）；
+    # 再往下紧贴睫毛的六七个像素在深色保护圈里擦不到，看着像睫毛的边
+    (545, 257, 583, 278),
+    (615, 240, 641, 255),  # 右眼上面的弯线（紧贴睫毛的两三个像素同样擦不到）
+]
 SCENE_FIXES: dict[str, list[tuple[str, tuple[int, int, int, int]]]] = {
-    # 左边的窗，到 435 为止：再往右的窗纸大多被小满的头发挡住、脸也在那边；框里带进的一条头发（约 388 起）由 calm_paper 里的 strong 护住
-    "c1_sip": [("calm_paper", (0, 0, 435, 417))],
-    "c1_pavilion": [("douse", (1388, 359, 1405, 367))],  # 只框炉口：下面 367 行起是柜台面（木头也偏橘，不能碰）
+    "c1_sip": [("erase_lines", b) for b in SIP_LINES + SIP_LIDS],
+    # 只框炉口：上面 304 行以上是炉沿和铜壶底，下面 310 行起是柜台面（铜和木头也偏橘，不能碰）
+    "c1_pavilion": [("douse", (1432, 304, 1446, 310))],
 }
 
 
-def calm_paper(rgb: np.ndarray, box: tuple[int, int, int, int]) -> None:
-    """纸窗上偏暖的晕染拉回淡紫（就地改 rgb）。只动「亮、颜色淡」的窗纸像素，越偏橘红动得越多，
-    亮度和纸的纹理不变，只换颜色；目标颜色取这扇窗里本来就是淡紫的那些窗纸（R−B 在 10～28 之间）"""
+def erase_lines(rgb: np.ndarray, box: tuple[int, int, int, int], thresh: float = 4.0, ramp: float = 10.0,
+                dark: float = 95.0, r: float = 3.0) -> None:
+    """把框里皮肤上的细线擦掉（就地改 rgb）：比四周皮肤暗的像素，换成四周皮肤的颜色，越暗换得越多。
+    四周皮肤的颜色 = 框外扩一圈里「不是线、不是深色」的像素按距离加权平均（高斯半径 r）。
+    睫毛、头发、眼珠这些深色的（亮度 dark 以下）连同旁边 2 像素都不动、也不拿来当皮肤，这样睫毛边不会被削细。
+    亮度是 RGB 三个数的平均（2026-12-21 在 d9-2b 上量的）：要擦的线大多 110～185，法令纹最深处约 109，
+    双眼皮线约 125 起；睫毛大多 25～45，最暗约 19。所以 dark 不能超过约 105，不然法令纹最深的几个像素会被当成深色护起来"""
     x0, y0, x1, y1 = box
-    part = rgb[y0:y1, x0:x1]
-    lum = part.mean(axis=2)
-    sat = part.max(axis=2) - part.min(axis=2)
-    paper = np.clip((lum - 160) / 12, 0, 1) * np.clip((95 - sat) / 15, 0, 1)  # 窗纸：亮、颜色淡（木头暗、头发高光和花颜色浓，饱和度都在 110 以上）
-    rb = part[..., 0] - part[..., 2]
-    # 头发的金色高光、黄花这些又亮颜色又浓的地方，连同旁边 7 像素都不碰：头发边上那些浅米色的发丝也「亮、颜色淡、偏暖」，
-    # 不护住会被拉成淡紫，放大看是一块块紫斑（2026-12-21 试过）。窗格的木头颜色也浓，可是暗（亮度 140 以下），不算进来，
-    # 不然窗纸挨着木头的一圈全护住了，几乎拉不动
-    strong = Image.fromarray((((sat > 105) & (lum > 140)) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(15))
-    keep = 1 - np.asarray(strong).astype(np.float32) / 255
-    w = paper * keep * np.clip((rb - 28) / 22, 0, 1) * 0.9  # 越偏橘红（R−B 越大）拉得越多，最多拉九成
-    chroma = part - lum[..., None]
-    ref = chroma[(paper > 0.99) & (rb > 10) & (rb < 28) & (sat < 80)]
-    if len(ref) == 0:  # 取不到参考色时 median 是 NaN，整框会悄悄变黑：宁可报错
-        raise ValueError(f"calm_paper {box}：框里没有淡紫的窗纸可以当参考，换了原图要重新量")
-    target = np.median(ref, axis=0)
-    part[...] = lum[..., None] + chroma + (target - chroma) * w[..., None]
+    p = int(4 * r) + 2
+    if y0 - p < 0 or x0 - p < 0 or y1 + p > rgb.shape[0] or x1 + p > rgb.shape[1]:
+        raise ValueError(f"erase_lines {box}：框离图边太近（要留 {p} 像素取周围的皮肤），换了原图要重新量")
+    big = rgb[y0 - p:y1 + p, x0 - p:x1 + p]
+    lum = big.mean(axis=2)
+    inner = np.zeros_like(lum)
+    inner[p:p + y1 - y0, p:p + x1 - x0] = 1
+    light = 1 - ndimage.maximum_filter((lum < dark).astype(np.float32), size=5)
+    if light.sum() == 0:
+        raise ValueError(f"erase_lines {box}：框里外全是深色，没有皮肤可以取，换了原图要重新量")
+    skin = light.copy()
+    for _ in range(2):  # 第一遍把线也算进皮肤（线细，影响小），找出线以后第二遍不算它
+        num = np.stack([ndimage.gaussian_filter(big[..., c] * skin, r, mode="nearest") for c in range(3)], axis=-1)
+        bg = num / np.maximum(ndimage.gaussian_filter(skin, r, mode="nearest"), 1e-3)[..., None]
+        line = np.clip((bg.mean(axis=2) - lum - thresh) / ramp, 0, 1)
+        skin = light * (1 - np.clip(line * 3, 0, 1))
+    w = line * light * inner
+    big[...] = big * (1 - w[..., None]) + bg * w[..., None]
 
 
 def douse(rgb: np.ndarray, box: tuple[int, int, int, int]) -> None:
@@ -220,7 +243,8 @@ def douse(rgb: np.ndarray, box: tuple[int, int, int, int]) -> None:
     x0, y0, x1, y1 = box
     part = rgb[y0:y1, x0:x1]
     r, g, b = part[..., 0], part[..., 1], part[..., 2]
-    glow = np.clip((r - g - 20) / 40, 0, 1) * np.clip((r - 110) / 60, 0, 1)  # 0 = 不是火光，1 = 最亮的火
+    # 0 = 不是火光，1 = 最亮的火。暗红的余烬（约 105,55,32）也算：d9-4e 3 号只压亮的会剩一圈暗红的火边（2026-12-21 试过）
+    glow = np.clip((r - g - 15) / 30, 0, 1) * np.clip((r - 70) / 40, 0, 1)
     dark = part[glow == 0]
     if len(dark) == 0:  # 框在图外、或者框里全是火光：没有暗色可以取，宁可报错
         raise ValueError(f"douse {box}：框里没有不发光的像素，换了原图要重新量")
@@ -479,24 +503,28 @@ def make_title() -> None:
     print(f"title: {TITLE_SRC}；{img.width}×{img.height}px，{kb:.1f}KB")
 
 
+def apply_fixes(original: Image.Image, fixes: list[tuple[str, tuple[int, int, int, int]]], name: str = "") -> Image.Image:
+    """在原图上做 SCENE_FIXES 里的局部修补，返回新图（原图对象不动）。样张页的对比图也用它"""
+    if not fixes:
+        return original
+    arr = np.asarray(original).astype(np.float32).copy()
+    for kind, box in fixes:
+        if kind == "douse":
+            douse(arr, box)
+        elif kind == "erase_lines":
+            erase_lines(arr, box)
+        else:  # 名字拼错时别悄悄跳过
+            raise ValueError(f"{name}：不认识的修补「{kind}」")
+    return Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGB")
+
+
 def process_scene(src: str, name: str) -> None:
     """章末剧情的整幅插图：整张缩放到 STORY_H 高，调成午后（傍晚）的暖色、加一层很淡的宣纸纹理，存成 webp"""
     path = INBOX / src
     if not path.exists():
         print(f"跳过（还没有这张原图）：{src}")
         return
-    original = Image.open(path).convert("RGB")
-    fixes = SCENE_FIXES.get(name, [])
-    if fixes:
-        arr = np.asarray(original).astype(np.float32).copy()
-        for kind, box in fixes:
-            if kind == "douse":
-                douse(arr, box)
-            elif kind == "calm_paper":
-                calm_paper(arr, box)
-            else:  # 名字拼错时别悄悄跳过
-                raise ValueError(f"{name}：不认识的修补「{kind}」")
-        original = Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGB")
+    original = apply_fixes(Image.open(path).convert("RGB"), SCENE_FIXES.get(name, []), name)
     s = STORY_H / original.height
     big = original.resize((round(original.width * s), STORY_H), Image.LANCZOS)
     rgb = sd.warm_grade(np.asarray(big).astype(np.float32))

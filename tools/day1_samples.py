@@ -1,7 +1,7 @@
 """
 样张页用：把每样东西的三张候选拼成一张对比图，第 1 天的放进 public/samples/day1/，第 2 天起的放进 public/samples/day2/。
 红框圈出的是游戏里现在用的那一张（和 tools/day1_art.py 里选的一致）；
-只有第一章结尾 v0.4.0 那两张旧对比图（d9_sip、d9_pavilion）圈的是 v0.4.0 用的那张，见 STORY_OLD_PICKS。
+第一章结尾换过图的旧对比图（d9_、d9c_ 的第一口茶和老茶亭）圈的是当时用的那张，见 STORY_OLD_PICKS。
 只读 art_inbox/ 里的原图，不改它们。
 
 用法：python tools/day1_samples.py            # 全部重拼
@@ -94,13 +94,25 @@ STORY_SHEETS = [
                  "d9-2c_ending_sip_v4.png", "d9-2b_ending_sip_v1.png"]),
     ("d9c_pavilion", ["d9-4c_ending_pavilion_v1.png", "d9-4c_ending_pavilion_v2.png",
                       "d9-4c_ending_pavilion_v3.png", "d9-4c_ending_pavilion_v4.png", "d9-4_ending_pavilion_v1.png"]),
+    # Fumi 看过 v0.4.1 以后第三次画的老茶亭（卡 D9d）：对岸的茶亭石台直接接到水里、对岸的人走在水边窄路上。
+    # 1～3 号没带上一版当参考（D9-4d，对岸只照文字画），4～6 号多带了 v0.4.1 那张当参考图（D9-4e），7 号是 v0.4.1 用的那张
+    ("d9d_pavilion", ["d9-4d_ending_pavilion_v1.png", "d9-4d_ending_pavilion_v2.png", "d9-4d_ending_pavilion_v3.png",
+                      "d9-4e_ending_pavilion_v1.png", "d9-4e_ending_pavilion_v2.png", "d9-4e_ending_pavilion_v3.png",
+                      "d9-4c_ending_pavilion_v1.png"]),
 ]
-# ②④ 在 v0.4.1 换成了 d9c 的新图，不在这两张旧对比图的候选里；旧图照样圈 v0.4.0 用的那张，
-# 和样张页「v0.4.0」一节写的「红框是 v0.4.0 用的」对得上（不写死的话，重拼时这两张就一个红框都没有了）
+# ②④ 换过图（v0.4.1 换成 d9c，v0.4.2 第一口茶回到 d9-2b 擦线、老茶亭再换）：旧对比图照样圈当时用的那张，
+# 和样张页各节写的「红框是 vX 用的」对得上（不写死的话，重拼时红框会跑到别处，或者一个都没有）
 STORY_OLD_PICKS = {
-    "d9_sip": "d9-2b_ending_sip_v1.png",
-    "d9_pavilion": "d9-4_ending_pavilion_v1.png",
+    "d9_sip": "d9-2b_ending_sip_v1.png",  # v0.4.0
+    "d9_pavilion": "d9-4_ending_pavilion_v1.png",  # v0.4.0
+    "d9c_sip": "d9-2c_ending_sip_v3.png",  # v0.4.1
+    "d9c_pavilion": "d9-4c_ending_pavilion_v1.png",  # v0.4.1
 }
+# 每一轮对比图最后一张是上一版用的那张（「N 号（原来的，vX）」）
+STORY_OLD_LABEL = {"d9c_": "v0.4.0", "d9d_": "v0.4.1"}
+
+# 第一口茶 v0.4.2 没重画，只擦掉小满脸上的几道线（day1_art.SIP_LINES、SIP_LIDS）：整张看不出差别，所以拼一张脸的特写对比
+SIP_FACE_BOX = (505, 200, 665, 340)  # d9-2b 原图上小满的脸（左上右下）
 
 PAPER = (243, 230, 207)
 INK = (74, 46, 28)
@@ -186,9 +198,9 @@ def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     return out
 
 
-def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "") -> Image.Image:
+def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "", old_ver: str = "") -> Image.Image:
     """整幅插图的候选：两列排开，每张上面写「N 号」，游戏里用的那张画红框。
-    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里。old 是以前用的那张，号码后面注一句「原来的」"""
+    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里。old 是上一版用的那张，号码后面注一句「原来的，old_ver」"""
     font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
     tiles = []
     for f in files:
@@ -204,12 +216,39 @@ def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "") -
         x = pad + (i % cols) * (cell_w + pad)
         y = (i // cols) * (top + cell_h + pad)
         out.paste(t, (x, y + top))
-        d.text((x, y + 8), f"{i + 1} 号" + ("（原来的，v0.4.0）" if f == old else ""), fill=INK, font=font)
+        d.text((x, y + 8), f"{i + 1} 号" + (f"（原来的，{old_ver}）" if f == old else ""), fill=INK, font=font)
         line_y = y + top + round(t.height * 0.7)
         for x0 in range(x, x + cell_w, 18):
             d.line([(x0, line_y), (min(x0 + 9, x + cell_w), line_y)], fill=(255, 250, 235), width=2)
         if f == pick:
             d.rounded_rectangle([x - 10, y + top - 10, x + cell_w + 10, y + top + t.height + 10], radius=12, outline=RED, width=5)
+    return out
+
+
+def sip_face_sheet(cell_w: int = 448) -> Image.Image:
+    """第一口茶小满的脸：v0.4.0 原来的、A（擦掉法令纹和脸上的细线）、B（再擦掉眼睛上面的弯线）三张并排，
+    和游戏里用的一样的那张（day1_art.SCENE_FIXES["c1_sip"]）画红框"""
+    src_name = dict((n, s) for s, n in day1_art.SCENES)["c1_sip"]
+    src = Image.open(INBOX / src_name).convert("RGB")
+    a = [("erase_lines", b) for b in day1_art.SIP_LINES]
+    b = a + [("erase_lines", x) for x in day1_art.SIP_LIDS]
+    used = day1_art.SCENE_FIXES.get("c1_sip", [])
+    versions = [("原来的（v0.4.0）", []), ("A", a), ("B", b)]
+    font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
+    pad, top = 24, 52
+    tiles = []
+    for _, fixes in versions:
+        c = day1_art.apply_fixes(src, fixes, "c1_sip").crop(SIP_FACE_BOX)
+        tiles.append(c.resize((cell_w, round(c.height * cell_w / c.width)), Image.LANCZOS))
+    cell_h = tiles[0].height
+    out = Image.new("RGB", (pad + len(tiles) * (cell_w + pad), top + cell_h + pad + pad // 2), PAPER)
+    d = ImageDraw.Draw(out)
+    for i, ((label, fixes), t) in enumerate(zip(versions, tiles)):
+        x = pad + i * (cell_w + pad)
+        out.paste(t, (x, top))
+        d.text((x, 8), label, fill=INK, font=font)
+        if fixes == used:
+            d.rounded_rectangle([x - 10, top - 10, x + cell_w + 10, top + cell_h + 10], radius=12, outline=RED, width=5)
     return out
 
 
@@ -288,13 +327,20 @@ def main() -> None:
     for name, files in STORY_SHEETS:
         if only and only not in name:
             continue
-        # d9_door、d9c_sip → c1_door、c1_sip（游戏里现在用的）；d9_sip、d9_pavilion 圈 v0.4.0 用的
+        # d9_door、d9d_pavilion → c1_door、c1_pavilion（游戏里现在用的）；换过图的旧对比图圈当时用的
         pick = STORY_OLD_PICKS.get(name) or scene_picks.get("c1_" + name.split("_", 1)[1], "")
-        im = scene_sheet(files, pick, old=files[-1] if name.startswith("d9c_") else "")
+        old_ver = STORY_OLD_LABEL.get(name.split("_", 1)[0] + "_", "")
+        im = scene_sheet(files, pick, old=files[-1] if old_ver else "", old_ver=old_ver)
         path = OUT2 / f"{name}.webp"
         im.save(path, "WEBP", quality=80, method=6)
         total += path.stat().st_size
         print(f"{name}: 选的是 {pick}，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
+    if not only or only in "d9d_sip_face":
+        im = sip_face_sheet()
+        path = OUT2 / "d9d_sip_face.webp"
+        im.save(path, "WEBP", quality=85, method=6)
+        total += path.stat().st_size
+        print(f"d9d_sip_face: 小满的脸三张并排，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
     print(f"一共 {total / 1024:.0f}KB")
 
 
