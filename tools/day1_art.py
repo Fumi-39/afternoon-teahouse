@@ -173,10 +173,64 @@ STORY_OUT = ROOT / "src" / "assets" / "later" / "story"
 STORY_H = 940
 SCENES: list[tuple[str, str]] = [
     ("d9-1_ending_door_v3.png", "c1_door"),
-    ("d9-2b_ending_sip_v1.png", "c1_sip"),
+    # ②④ 是 Fumi 看过 v0.4.0 以后重画的（卡 D9c，2026-12-21）：② 原来的 d9-2b 小满脸显老；
+    # ④ 原来的 d9-4 茶亭不像茶亭、门口台阶直接下到水里
+    ("d9-2c_ending_sip_v3.png", "c1_sip"),
     ("d9-3b_ending_smile_v1.png", "c1_smile"),
-    ("d9-4_ending_pavilion_v1.png", "c1_pavilion"),
+    ("d9-4c_ending_pavilion_v1.png", "c1_pavilion"),
 ]
+
+# 原图上的局部修补（缩放之前做，坐标是原图的像素，左上右下）。
+# c1_pavilion：老茶亭「空了好些年」，可对岸茶亭里铜壶下的小炭炉炉口画出了一点橘红的火光（约 6×6 像素），
+# 把炉口里偏橘红、偏亮的像素压成炉口本来的暗色（换了原图要重新量）
+# c1_sip：左边纸窗大体是淡紫的，可中间几格有几块偏桃粉、偏橘的晕染，挑剔地看像透过玻璃看到的晚霞；
+# 把窗纸里偏暖的那些拉回和别的窗纸一样的淡紫（只动亮、颜色淡的窗纸，窗格木头、小满的头发和脸都不碰）
+SCENE_FIXES: dict[str, list[tuple[str, tuple[int, int, int, int]]]] = {
+    # 左边的窗，到 435 为止：再往右的窗纸大多被小满的头发挡住、脸也在那边；框里带进的一条头发（约 388 起）由 calm_paper 里的 strong 护住
+    "c1_sip": [("calm_paper", (0, 0, 435, 417))],
+    "c1_pavilion": [("douse", (1388, 359, 1405, 367))],  # 只框炉口：下面 367 行起是柜台面（木头也偏橘，不能碰）
+}
+
+
+def calm_paper(rgb: np.ndarray, box: tuple[int, int, int, int]) -> None:
+    """纸窗上偏暖的晕染拉回淡紫（就地改 rgb）。只动「亮、颜色淡」的窗纸像素，越偏橘红动得越多，
+    亮度和纸的纹理不变，只换颜色；目标颜色取这扇窗里本来就是淡紫的那些窗纸（R−B 在 10～28 之间）"""
+    x0, y0, x1, y1 = box
+    part = rgb[y0:y1, x0:x1]
+    lum = part.mean(axis=2)
+    sat = part.max(axis=2) - part.min(axis=2)
+    paper = np.clip((lum - 160) / 12, 0, 1) * np.clip((95 - sat) / 15, 0, 1)  # 窗纸：亮、颜色淡（木头暗、头发高光和花颜色浓，饱和度都在 110 以上）
+    rb = part[..., 0] - part[..., 2]
+    # 头发的金色高光、黄花这些又亮颜色又浓的地方，连同旁边 7 像素都不碰：头发边上那些浅米色的发丝也「亮、颜色淡、偏暖」，
+    # 不护住会被拉成淡紫，放大看是一块块紫斑（2026-12-21 试过）。窗格的木头颜色也浓，可是暗（亮度 140 以下），不算进来，
+    # 不然窗纸挨着木头的一圈全护住了，几乎拉不动
+    strong = Image.fromarray((((sat > 105) & (lum > 140)) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(15))
+    keep = 1 - np.asarray(strong).astype(np.float32) / 255
+    w = paper * keep * np.clip((rb - 28) / 22, 0, 1) * 0.9  # 越偏橘红（R−B 越大）拉得越多，最多拉九成
+    chroma = part - lum[..., None]
+    ref = chroma[(paper > 0.99) & (rb > 10) & (rb < 28) & (sat < 80)]
+    if len(ref) == 0:  # 取不到参考色时 median 是 NaN，整框会悄悄变黑：宁可报错
+        raise ValueError(f"calm_paper {box}：框里没有淡紫的窗纸可以当参考，换了原图要重新量")
+    target = np.median(ref, axis=0)
+    part[...] = lum[..., None] + chroma + (target - chroma) * w[..., None]
+
+
+def douse(rgb: np.ndarray, box: tuple[int, int, int, int]) -> None:
+    """把框里的火光压暗：越橘红、越亮的像素，越接近框里暗处的颜色（就地改 rgb）"""
+    x0, y0, x1, y1 = box
+    part = rgb[y0:y1, x0:x1]
+    r, g, b = part[..., 0], part[..., 1], part[..., 2]
+    glow = np.clip((r - g - 20) / 40, 0, 1) * np.clip((r - 110) / 60, 0, 1)  # 0 = 不是火光，1 = 最亮的火
+    dark = part[glow == 0]
+    if len(dark) == 0:  # 框在图外、或者框里全是火光：没有暗色可以取，宁可报错
+        raise ValueError(f"douse {box}：框里没有不发光的像素，换了原图要重新量")
+    sums = dark.sum(axis=1)
+    darkest = dark[sums < np.percentile(sums, 40)]  # 炉口里暗的那些
+    if len(darkest) == 0:  # 颜色都一样时「小于」一个都取不到，退一步用「不大于」（median 是 NaN 的话整框会变黑）
+        darkest = dark[sums <= np.percentile(sums, 40)]
+    target = np.median(darkest, axis=0)
+    part[...] = part * (1 - glow[..., None]) + target * glow[..., None]
+
 
 TITLE_SRC = "c6c-5_title_xingkai_v2.png"
 TITLE_W = 1000  # 标题字导出的宽度（像素）；游戏里按屏幕缩放
@@ -432,6 +486,17 @@ def process_scene(src: str, name: str) -> None:
         print(f"跳过（还没有这张原图）：{src}")
         return
     original = Image.open(path).convert("RGB")
+    fixes = SCENE_FIXES.get(name, [])
+    if fixes:
+        arr = np.asarray(original).astype(np.float32).copy()
+        for kind, box in fixes:
+            if kind == "douse":
+                douse(arr, box)
+            elif kind == "calm_paper":
+                calm_paper(arr, box)
+            else:  # 名字拼错时别悄悄跳过
+                raise ValueError(f"{name}：不认识的修补「{kind}」")
+        original = Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGB")
     s = STORY_H / original.height
     big = original.resize((round(original.width * s), STORY_H), Image.LANCZOS)
     rgb = sd.warm_grade(np.asarray(big).astype(np.float32))

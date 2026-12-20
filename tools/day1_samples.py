@@ -1,6 +1,7 @@
 """
 样张页用：把每样东西的三张候选拼成一张对比图，第 1 天的放进 public/samples/day1/，第 2 天起的放进 public/samples/day2/。
-红框圈出的是游戏里现在用的那一张（和 tools/day1_art.py 里选的一致）。
+红框圈出的是游戏里现在用的那一张（和 tools/day1_art.py 里选的一致）；
+只有第一章结尾 v0.4.0 那两张旧对比图（d9_sip、d9_pavilion）圈的是 v0.4.0 用的那张，见 STORY_OLD_PICKS。
 只读 art_inbox/ 里的原图，不改它们。
 
 用法：python tools/day1_samples.py            # 全部重拼
@@ -87,7 +88,19 @@ STORY_SHEETS = [
     ("d9_sip", ["d9-2_ending_sip_v1.png", "d9-2_ending_sip_v2.png", "d9-2_ending_sip_v3.png", "d9-2b_ending_sip_v1.png"]),
     ("d9_smile", ["d9-3_ending_smile_v1.png", "d9-3_ending_smile_v2.png", "d9-3_ending_smile_v3.png", "d9-3b_ending_smile_v1.png"]),
     ("d9_pavilion", ["d9-4_ending_pavilion_v1.png", "d9-4_ending_pavilion_v2.png", "d9-4_ending_pavilion_v3.png"]),
+    # Fumi 看过 v0.4.0 以后重画的两张（卡 D9c）：第一口茶的小满脸太老、老茶亭不像茶亭、门口的路直接下到水里。
+    # 1～4 号是新画的，5 号是 v0.4.0 用的那张，放在最后对比
+    ("d9c_sip", ["d9-2c_ending_sip_v1.png", "d9-2c_ending_sip_v2.png", "d9-2c_ending_sip_v3.png",
+                 "d9-2c_ending_sip_v4.png", "d9-2b_ending_sip_v1.png"]),
+    ("d9c_pavilion", ["d9-4c_ending_pavilion_v1.png", "d9-4c_ending_pavilion_v2.png",
+                      "d9-4c_ending_pavilion_v3.png", "d9-4c_ending_pavilion_v4.png", "d9-4_ending_pavilion_v1.png"]),
 ]
+# ②④ 在 v0.4.1 换成了 d9c 的新图，不在这两张旧对比图的候选里；旧图照样圈 v0.4.0 用的那张，
+# 和样张页「v0.4.0」一节写的「红框是 v0.4.0 用的」对得上（不写死的话，重拼时这两张就一个红框都没有了）
+STORY_OLD_PICKS = {
+    "d9_sip": "d9-2b_ending_sip_v1.png",
+    "d9_pavilion": "d9-4_ending_pavilion_v1.png",
+}
 
 PAPER = (243, 230, 207)
 INK = (74, 46, 28)
@@ -173,9 +186,9 @@ def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     return out
 
 
-def scene_sheet(files: list[str], pick: str, cell_w: int = 660) -> Image.Image:
+def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "") -> Image.Image:
     """整幅插图的候选：两列排开，每张上面写「N 号」，游戏里用的那张画红框。
-    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里"""
+    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里。old 是以前用的那张，号码后面注一句「原来的」"""
     font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
     tiles = []
     for f in files:
@@ -191,7 +204,7 @@ def scene_sheet(files: list[str], pick: str, cell_w: int = 660) -> Image.Image:
         x = pad + (i % cols) * (cell_w + pad)
         y = (i // cols) * (top + cell_h + pad)
         out.paste(t, (x, y + top))
-        d.text((x, y + 8), f"{i + 1} 号", fill=INK, font=font)
+        d.text((x, y + 8), f"{i + 1} 号" + ("（原来的，v0.4.0）" if f == old else ""), fill=INK, font=font)
         line_y = y + top + round(t.height * 0.7)
         for x0 in range(x, x + cell_w, 18):
             d.line([(x0, line_y), (min(x0 + 9, x + cell_w), line_y)], fill=(255, 250, 235), width=2)
@@ -275,8 +288,9 @@ def main() -> None:
     for name, files in STORY_SHEETS:
         if only and only not in name:
             continue
-        pick = scene_picks.get(name.replace("d9_", "c1_"), "")
-        im = scene_sheet(files, pick)
+        # d9_door、d9c_sip → c1_door、c1_sip（游戏里现在用的）；d9_sip、d9_pavilion 圈 v0.4.0 用的
+        pick = STORY_OLD_PICKS.get(name) or scene_picks.get("c1_" + name.split("_", 1)[1], "")
+        im = scene_sheet(files, pick, old=files[-1] if name.startswith("d9c_") else "")
         path = OUT2 / f"{name}.webp"
         im.save(path, "WEBP", quality=80, method=6)
         total += path.stat().st_size
