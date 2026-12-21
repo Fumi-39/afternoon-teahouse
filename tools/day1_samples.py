@@ -78,7 +78,14 @@ DAY2_GROUPS = [
     ("d10_palace_lantern", "d10-5_palace_lantern", 260),
     ("d10_landscape_scroll", "d10-6_landscape_scroll", 150),
     ("d10_bird_cage", "d10-7_bird_cage", 300),
+    # v0.4.4 重画的鸟笼（卡 D10c）：从下往上看、顶上有木钩（Fumi 12-21 说照小克发现的问题再改）
+    ("d10c_bird_cage", "d10-9_bird_cage", 300),
 ]
+
+# 换掉了的图：旧的候选图照样圈当时用的那张，和样张页那一节写的「红框是 N 号」对得上
+OLD_PICKS = {
+    "d10-7_bird_cage": 3,  # v0.4.3 用的，v0.4.4 换成 d10-9
+}
 
 # 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的外婆，和交给小克挑的桂花糕。
 # 学生妹妹 2 号、小满 1 号第 4 天放进了游戏（day1_art.JOBS），从这里拿掉了
@@ -129,8 +136,9 @@ RED = (184, 53, 42)
 MAX_W = 1400
 
 # 这几组候选垫一块深色的底再拼（默认是米色纸底）：鸟笼 1、2 号笼条之间是一整块不透明的米色，铺在米色纸上看不出来，
-# 垫上门洞那样的深色才看得出「像一块板」（v0.4.3 复查时发现的）
-DARK_UNDER = {"d10-7_bird_cage": (59, 38, 24)}
+# 垫上门洞那样的深色才看得出「像一块板」（v0.4.3 复查时发现的）。
+# d10-9（v0.4.4 重画的）笼条之间是透明的；垫深色底是为了和 d10-7 那组一样，像在游戏的门洞里看，好比较
+DARK_UNDER = {"d10-7_bird_cage": (59, 38, 24), "d10-9_bird_cage": (59, 38, 24)}
 
 
 def chosen_versions() -> dict[str, int]:
@@ -325,7 +333,7 @@ def main() -> None:
         if only and only not in name:
             continue
         out_dir.mkdir(parents=True, exist_ok=True)
-        pick = picks.get(prefix, 0)
+        pick = picks.get(prefix, OLD_PICKS.get(prefix, 0))
         im = sheet(prefix, cell_h, pick)
         path = out_dir / f"{name}.webp"
         im.save(path, "WEBP", quality=80, method=6)

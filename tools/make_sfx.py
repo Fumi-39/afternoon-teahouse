@@ -1,19 +1,21 @@
 """
-用代码合成音效：26 个配方，游戏里用其中 14 个，另外 12 个只写到音效试听页上作比较。不用任何外部素材。
+用代码合成音效：28 个配方，游戏里用其中 14 个，另外 14 个只写到音效试听页上作比较。不用任何外部素材。
 （2026-12-11 试过用 Kenney 的 CC0 素材剪 7 个，上线 v0.2.1；12-12 Fumi 说代码做的更好，v0.2.2 又全部换回代码合成；
  12-18 Fumi 在试听页上一个一个比过，定了：打开/关上面板、按按钮、拿起茶、放茶叶、放到出餐台这 6 个用 Kenney 的
  （tools/sfx_kenney.py --install 放进游戏），端给客人用这里 v0.2.2 做的。那 6 个的代码版只写到试听页，见 KENNEY_IN_GAME。
- 12-20 新做的淋蜜 A、B、C（和 sfx_kenney.py 的 K1、K2）Fumi 听过都觉得怪：游戏里淋蜜只用轻一点的「叮」（ready），这几个只留在试听页。）
+ 12-20 新做的淋蜜 A、B、C（和 sfx_kenney.py 的 K1、K2）Fumi 听过都觉得怪：游戏里淋蜜只用轻一点的「叮」（ready），这几个只留在试听页。
+ 12-21 画眉鸟笼的叫声 A、B：Fumi 说画眉先不叫（怕音效太多），可以先做一版听听再定，所以也只放试听页；
+ tools/bird_demo.py 再把它们混进一小段营业曲。）
 
 用法：
-  python tools/make_sfx.py                  # 生成全部 26 个（14 个游戏用 + 12 个只给试听页），再全部检查一遍、画一览图
-  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 26 个）
+  python tools/make_sfx.py                  # 生成全部 28 个（14 个游戏用 + 14 个只给试听页），再全部检查一遍、画一览图
+  python tools/make_sfx.py --only pour,coin # 只重做这几个（检查和一览图还是全部 28 个）
 
 写：
   src/assets/sfx/<id>.mp3          游戏里用的音效（14 个）：单声道、48000Hz、LAME VBR -q:a 4
   public/samples/sfx/<名字>.mp3     游戏里改用 Kenney 的 6 个：代码版写到试听页（名字见 KENNEY_IN_GAME），不碰游戏里的文件
   public/samples/sfx/<名字>.mp3     SAMPLE_COPIES 里的（端给客人、蒸笼 A）再复制一份给音效试听页
-  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B、淋蜜 A、B、C）：只给试听页，不进游戏
+  public/samples/sfx/<id>.mp3      sample=True 的（折扇、蒸笼 B、淋蜜 A、B、C、画眉 A、B）：只给试听页，不进游戏
   <草稿目录>/wav/<id>.wav           编码前的 48000Hz 波形（32 位浮点）
   <草稿目录>/overview.png          一览图：每个音效一行（波形、频谱、开头和结尾 5 毫秒放大）
   <草稿目录>/stats.json            每个音效的检查数字（从 MP3 解码回来量的）
@@ -358,7 +360,7 @@ def _make_room_ir():
 ROOM_IR = _make_room_ir()
 
 
-# ---------------------------------------------------------------- 音效配方（26 个：14 个游戏用；游戏里改用 Kenney 的 6 个、2 个折扇、蒸笼 B、淋蜜 A、B、C 只给试听页）
+# ---------------------------------------------------------------- 音效配方（28 个：14 个游戏用；游戏里改用 Kenney 的 6 个、2 个折扇、蒸笼 B、淋蜜 A、B、C、画眉 A、B 只给试听页）
 
 SOUNDS: dict[str, dict] = {}
 
@@ -868,6 +870,100 @@ def make_jingle_three(rng):
     return tr.buf
 
 
+# ---- 画眉鸟笼（装修）的叫声：A、B 两种，sample=True，先只放试听页（2026-12-21 Fumi：画眉先不叫，怕音效太多；
+#      可以先做一版试试，听过再决定）。tools/bird_demo.py 再把它们混进一小段营业曲，听在店里是什么样子。
+# 画眉（Garrulax canorus）唱得响亮、婉转：一串串清亮的哨音，音高上下滑，同一个小句常连唱两三遍再换，中间夹着很快的颤音。
+# 做法：每一声是一个哨音，音高按几个点平滑地滑（PCHIP，不会冲过头）；每一声的音高、长短、响度都随机差一点。
+# 第一版（12-21 傍晚）请 Gemini 听过（G11）：A、B 两种都只有 2 分（满分 5），像电子玩具鸟、手机提示音——纯正弦太尖太干、
+# 颤音一下一下一样响一样密、结尾往上一挑像提示音、太长太满。照它说的改了这一版：
+#   - 整体低了约 15%（多在 1.6～3.2 kHz），整段再过一个柔和的低通（5 kHz），不扎耳；
+#   - 每一声加一点二、三次泛音，一薄层跟着音高走的「气声」（窄带噪声），音高上有很浅的快颤和慢慢的漂，不是尺子画的；
+#   - 颤音的间隔不均匀，一串里先轻、中间响、再轻；起音、收尾都圆一点；
+#   - 结尾往下收（平收或微降），小句之间留出换气的停顿；A 约 1.9 秒、B 约 2.8 秒（B 比第一版短，A 比第一版长一点）。
+# 鸟在门外：混响 0.12，比按钮、拿杯子这些近处的短声音多一点，和冲水、收钱一样。
+
+def chirp(rng, dur, pts, *, fm=None, h2=0.14, h3=0.04, atk=0.014, rel=0.04, jitter=0.03, swell=0.0, breath=0.09):
+    """一声哨音。pts：[(0～1 的时间, Hz), ...] 音高怎么滑；fm=(抖动快慢 Hz, 抖多少 Hz)，像鸟嗓子里的「揉」；
+    jitter：整声的音高随机高低多少（比例）；swell：音量往中间鼓多少；breath：气声有多少"""
+    from scipy.interpolate import PchipInterpolator
+    dur = dur * rng.uniform(0.93, 1.07)
+    t = time_axis(dur)
+    u = t / dur
+    f = PchipInterpolator([p[0] for p in pts], [p[1] for p in pts])(u) * (1 + rng.uniform(-jitter, jitter))
+    # 很浅的快颤（每秒 20 几下、上下 1% 左右）加一点慢慢的漂：真鸟的哨音不是一条光滑的线。
+    # 注意：smooth_noise 每一声各自归一化、没减平均值，很短的音（颤音三四十毫秒）上它差不多是一个随机的固定音高偏移，
+    # 偶尔能偏到将近一个半音（现在 A 里最大约 0.8 个半音，v0.4.4 复查时量的）。Gemini 听过、试听页上给 Fumi 听的就是这一版，所以先不改；要改就 sn -= sn.mean()，再重新听
+    f = f * (1 + 0.009 * np.sin(2 * np.pi * rng.uniform(22, 32) * t + rng.uniform(0, 2 * np.pi))
+             + 0.006 * smooth_noise(rng, len(t), 12))
+    if fm:
+        rate, depth = fm
+        f = f + depth * np.sin(2 * np.pi * rate * t + rng.uniform(0, 2 * np.pi))
+    ph = phase_of(f)
+    y = np.sin(ph) + h2 * np.sin(2 * ph + 0.3) + h3 * np.sin(3 * ph + 1.1)
+    if breath:
+        # 气声：一薄层窄带噪声，放在这一声的平均音高附近
+        fc = float(np.mean(f))
+        hiss = sos_filter(rng.standard_normal(len(t) + 400), "bandpass", (fc * 0.8, fc * 1.25), 2)[400:]
+        y = y + breath * hiss / (np.abs(hiss).max() + 1e-12)
+    env = np.ones_like(t)
+    na, nr = max(2, n_samples(min(atk, dur * 0.4))), max(2, n_samples(min(rel, dur * 0.5)))
+    env[:na] *= 0.5 * (1 - np.cos(np.pi * np.arange(na) / na))
+    env[-nr:] *= 0.5 * (1 + np.cos(np.pi * np.arange(nr) / nr))
+    if swell:
+        env *= 1 + swell * np.sin(np.pi * u)
+    env *= (f / f.mean()) ** 0.4          # 鸟叫往高处滑的地方稍微响一点
+    return rng.uniform(0.85, 1.0) * env * y
+
+
+def chirp_run(rng, tr, at, n, step, dur, hi, lo, gain=1.0, rise=0.0, slow=0.0):
+    """一串很快的短音（颤音）：每声从 hi 滑到 lo；rise：整串每声往上抬多少 Hz；slow：间隔每次长多少秒（越唱越慢）。
+    间隔随机差一点，音量先轻、中间响、再轻，不是机器打出来的一样密、一样响"""
+    t = at
+    for i in range(n):
+        k = i * rise
+        arc = 0.55 + 0.45 * np.sin(np.pi * (i + 0.5) / n)
+        tr.add(chirp(rng, dur, [(0, hi + k), (1, lo + k)], atk=0.007, rel=0.018, breath=0.06), t,
+               gain * arc * rng.uniform(0.85, 1.0))
+        t += (step + i * slow) * rng.uniform(0.85, 1.18)
+    return t
+
+
+def soften(buf):
+    """整段过一个柔和的低通（5 kHz）：手机小喇叭上不扎耳，也像隔着一点距离"""
+    return sos_filter(buf, "lowpass", 5000, 2)
+
+
+@sfx("bird_a", rms=-22, dur=2.0, fade=0.2, room=0.12, zh="（试听）画眉 A：短的一句", sample=True)
+def make_bird_a(rng):
+    # 「啾—咿」唱两遍（第二遍稍高），一小串颤音（先轻后响再轻），停一下换口气，最后一声「喂—哟」慢慢往下收
+    tr = Track()
+    for i, at in enumerate((0.0, 0.36)):
+        k = 1 + 0.03 * i
+        tr.add(chirp(rng, 0.11, [(0, 1650 * k), (0.6, 2450 * k), (1, 2650 * k)]), at, 0.75)
+        tr.add(chirp(rng, 0.15, [(0, 2950 * k), (0.3, 2800 * k), (1, 1950 * k)]), at + 0.14, 1.0)
+    end = chirp_run(rng, tr, 0.78, 6, 0.06, 0.034, 3050, 2350, gain=0.65, slow=0.004)
+    tr.add(chirp(rng, 0.34, [(0, 2000), (0.35, 2750), (1, 2050)], fm=(7, 45), swell=0.3, rel=0.12), end + 0.14, 0.9)
+    return soften(tr.buf)
+
+
+@sfx("bird_b", rms=-22, dur=3.0, fade=0.25, room=0.12, zh="（试听）画眉 B：长一点的一段", sample=True)
+def make_bird_b(rng):
+    # 一声轻轻打滚的颤音 →「吱—喂」两遍 → 换口气 → 一声长长的「喂——哟」（带一点揉，往下收）→ 换口气 →
+    # 「丢、丢、丢」越唱越慢 → 一声低一点的「啾」收尾
+    tr = Track()
+    tr.add(chirp(rng, 0.26, [(0, 2150), (0.5, 2500), (1, 2250)], fm=(34, 260), swell=0.2), 0.0, 0.7)
+    for at in (0.36, 0.58):
+        tr.add(chirp(rng, 0.05, [(0, 3300), (1, 2550)], atk=0.007, rel=0.018), at, 0.55)
+        tr.add(chirp(rng, 0.10, [(0, 1950), (0.7, 2850), (1, 2950)]), at + 0.065, 0.95)
+    tr.add(chirp(rng, 0.50, [(0, 1800), (0.4, 3000), (1, 2050)], fm=(7, 50), swell=0.35, rel=0.14), 1.06, 1.0)
+    t = 1.86
+    for gap in (0.15, 0.17, 0.2):
+        tr.add(chirp(rng, 0.08, [(0, 2900), (1, 1950)]), t, 0.8 * rng.uniform(0.85, 1.0))
+        t += gap * rng.uniform(0.9, 1.1)
+    tr.add(chirp(rng, 0.16, [(0, 2150), (0.45, 2600), (1, 1800)], rel=0.07), t + 0.08, 0.75)
+    return soften(tr.buf)
+
+
 # ---------------------------------------------------------------- 收尾、响度、检查
 
 def max_rms_db(x, win=0.1):
@@ -1103,7 +1199,7 @@ def mp3_path_for(sid):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：14 个游戏用 + 12 个只给试听页")
+    ap = argparse.ArgumentParser(description="合成《午后茶馆》的音效：14 个游戏用 + 14 个只给试听页")
     ap.add_argument("--only", default="", help="只重做这几个，用逗号分开，例如 pour,coin")
     ap.add_argument("--scratch", default=str(DEFAULT_SCRATCH), help="草稿目录（WAV、一览图、检查数字）")
     args = ap.parse_args()
@@ -1142,7 +1238,7 @@ def main():
         if sid in SAMPLE_COPIES and SAMPLE_DIR.exists():
             shutil.copyfile(mp3_path, SAMPLE_DIR / f"{SAMPLE_COPIES[sid]}.mp3")
 
-    # 全部 26 个都从 MP3 解码回来检查一遍，画一览图
+    # 全部 28 个都从 MP3 解码回来检查一遍，画一览图
     results, rows = {}, []
     total_bytes = 0
     for sid, spec in SOUNDS.items():

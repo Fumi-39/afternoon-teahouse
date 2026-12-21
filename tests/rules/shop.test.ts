@@ -42,8 +42,9 @@ test('小铺的清单：编号不重复、价钱是正整数、上架的天都�
 
 test('小铺、地图、店堂和图鉴要用的图都在 src/assets/day/ 里（标题画面一起载入）', () => {
   // 代码里图不在就跳过不画（不出错），所以漏了图不会报错、只会悄悄少一样东西：这里补一道检查
-  // 店堂里另外用的：留声机连花几、宫灯底下盖圆灯笼的两块补丁（src/scenes/day/shopDecor.ts）
-  const need = new Set<string>(['map', 'stove', 'steamer_lid', 'gramophone_stand', 'lantern_patch_l', 'lantern_patch_r']);
+  // 店堂里另外用的：留声机连花几、宫灯底下盖圆灯笼的两块补丁（src/scenes/day/shopDecor.ts）；
+  // 小铺「双层蒸笼」的图是一笼打开的（steamer_xlb）上面叠一笼盖着的（steamer_lid）
+  const need = new Set<string>(['map', 'stove', 'steamer_lid', 'steamer_xlb', 'gramophone_stand', 'lantern_patch_l', 'lantern_patch_r']);
   for (const it of SHOP) if (it.icon) need.add(it.icon);
   for (const d of DEX) need.add(d.texture);
   for (const name of need) {

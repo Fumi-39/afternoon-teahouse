@@ -25,8 +25,14 @@ const RING_R = 24;
  * 被盖在上面的锅前沿（stove_front）挡住
  */
 const BASKET_SEAT = 0.58;
-/** 两层蒸笼（小铺的「双层蒸笼」）：上面那一笼坐在下面那一笼上，往上挪蒸笼高度的这么多（下面那笼的盖子被挡住） */
-const STACK = 0.55;
+/**
+ * 两层蒸笼（小铺的「双层蒸笼」）：上面那一笼往上挪多少（蒸笼图上的像素，乘 s）。
+ * 真的蒸笼一层层叠起来，只有最上面一层有盖子，上面一层的底就坐在下面一层的口沿上（Fumi 2026-12-21 说的）。
+ * 所以叠着时下面那一笼用打开的图（没有盖子），往上挪的正好是竹壁的高度：
+ * 打开的蒸笼图上口沿那一圈的中心约在第 20 行、底边那一圈的中心约在第 51 行（steamer_xlb、steamer_cake 一样，2026-12-21 量的）。
+ * 原来是盖着盖子的图叠上去、挪 0.55 倍图高（约 40 像素），下面那笼的盖子边露出来一条
+ */
+export const STEAMER_STACK_PX = 31;
 /** 泥炉的炉门（烧火的口）在泥炉图上的位置：从底边往上泥炉高度的这么多（小铺的「旺火」在这里画一团火光） */
 const FIRE_DOOR = 0.3;
 
@@ -162,7 +168,7 @@ export class CounterView {
       // 颜色和泥炉逐像素一样，空着时叠上去看不出来（泥炉边上半透明的那一圈不会叠两遍变深）
       scene.add.image(x, L.baseY, 'stove_front').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.5);
       this.baskets.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
-      // 两层：上面那一笼画在锅前沿（D + 5.5）上面，它不在锅里
+      // 两层：上面那一笼画在锅前沿（D + 5.5）上面，它不在锅里；它的底压在下面那一笼的口沿上（画在下面那一笼上面）
       if (this.layers >= 2) {
         this.upper.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.6).setVisible(false));
         this.upperDrop.push({ y: 0, a: 1 });
@@ -312,11 +318,13 @@ export class CounterView {
       let y: number;
       let topImg = basket;
       if (stacked) {
-        // 下面那一笼坐在锅里、盖子被上面那一笼挡住；拿起来的是上面那一笼
+        // 下面那一笼坐在锅里，没有盖子（盖子在最上面那一笼上），口沿被上面那一笼的底压着；拿起来的是上面那一笼，
+        // 拿起来时露出下面那一笼里的点心（蒸好了才拿得起来，所以画打开的图正好）。
+        // 上面那一笼刚放上去、还在淡入时，下面那一笼先照旧盖着盖子（不然淡入的那一下会透出里面），淡入完（0.16 秒）就换成打开的图（这时上面那笼已经落下来盖住口沿了）
         const lowY = this.basketBottom() + drop;
         const ud = this.upperDrop[i];
-        basket.setTexture('steamer_lid').setVisible(true).setY(lowY);
-        this.stackUp[i] = basket.displayHeight * STACK;
+        basket.setTexture(ud.a >= 1 ? steamerTexture(slot.item, true) : 'steamer_lid').setVisible(true).setY(lowY);
+        this.stackUp[i] = STEAMER_STACK_PX * L.s;
         y = lowY - this.stackUp[i] - (isSel ? LIFT : 0) + ud.y;
         upper.setTexture(steamerTexture(slot.item, slot.phase === 'ready')).setVisible(true).setY(y).setAlpha(basket.alpha * ud.a);
         topImg = upper;
@@ -730,8 +738,8 @@ export class CounterView {
     ud.a = 0;
     this.scene.tweens.add({ targets: ud, y: 0, duration: 220, ease: 'Back.out' });
     this.scene.tweens.add({ targets: ud, a: 1, duration: 160, ease: 'Quad.out' });
-    // 热气从上面那一笼的顶上冒（两笼叠着：下面一笼的 STACK 倍高，再加上面一笼的高）
-    const top = this.basketBottom() - b.displayHeight * (1 + STACK);
+    // 热气从上面那一笼的顶上冒（两笼叠着：往上挪的那一段，再加上面一笼的高）
+    const top = this.basketBottom() - b.displayHeight - STEAMER_STACK_PX * this.L.s;
     for (let n = 0; n < 3; n++) {
       this.scene.time.delayedCall(180 + n * 90, () => this.steam(this.L.steamerX[index] + (n - 1) * 34 * this.L.s, top + 20 * this.L.s, 1.1));
     }

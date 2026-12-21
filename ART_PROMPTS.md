@@ -978,8 +978,9 @@ R4 要做第一章的地图（看每一天、过了几颗星）、小铺（用�
 | D10-6 | 山水画（横幅） | 装修「山水画」：挂在店堂正中那面白墙的高处 | 约 280pt 宽 |
 | D10-7 | 鸟笼 | 装修「画眉鸟笼」：挂在门外的屋檐下，从门洞里看得见 | 约 45pt 宽 |
 | D10-8 | 留声机放在小花几上（补画，换掉 D10-4） | 升级「留声机」：立在右边柜子和门之间的地上 | 约 120pt 高 |
+| D10-9 | 鸟笼重画（补画，改 D10-7 的几处毛病） | 装修「画眉鸟笼」：挂在门外的屋檐下，从门洞里看得见 | 约 45pt 宽（提示词里写的） |
 
-（最后一列是画图时的打算。放进游戏以后实际的大小：宫灯约 68pt 宽、山水画约 220pt 宽、花几留声机约 135pt 高，见 `src/scenes/day/shopDecor.ts`。）
+（最后一列是画图时的打算。放进游戏以后实际的大小：宫灯约 68pt 宽、山水画约 220pt 宽、花几留声机约 135pt 高，鸟笼 v0.4.4 起约 37pt 宽（v0.4.3 约 46pt），见 `src/scenes/day/shopDecor.ts`。）
 
 「旺火」「双层蒸笼」两个升级不用画：旺火由游戏在泥炉的炉口加一团跳动的火光；双层蒸笼把现在的蒸笼叠两层（v0.3.2 加高竹壁就是为这个）。
 「小伙计」这次先不做：店里没有他站的地方，还要画一套动作；前期也要妈妈自己动手。留到第 2 章换新场景时再做。
@@ -988,7 +989,7 @@ R4 要做第一章的地图（看每一天、过了几颗星）、小铺（用�
 - D10-1 地图：内容段 + 下面的 MAP RULES + 第 2 节的 STYLE；
 - 柜台、茶桌上的（D10-2、D10-3）：内容段 + 下面的「柜台 REFERENCE」+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE；
 - 店里的（D10-4～D10-7）：内容段 + 下面的「店堂 REFERENCE」+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE；
-- D10-8（补画）：内容段 + 「店堂 REFERENCE」+ D10-8 下面写的那一句（The second attached image ...）+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE。
+- D10-8、D10-9（补画）：内容段 + 「店堂 REFERENCE」+ 各自下面写的那一句（The second attached image ...）+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE。
 
 MAP RULES：
 ```
@@ -1069,4 +1070,17 @@ The second attached image shows the gramophone to draw: keep its look (dark wood
 ```
 ```
 An antique wind-up gramophone standing on a tall, slender Chinese flower stand, as might stand on the floor beside the door of an old Chinese teahouse. The stand is carved dark rosewood: a small square top with a slightly overhanging edge, simple carved aprons under the top, four tall, slim, straight legs, and a low shelf joining the legs just above the floor. On top of the stand sits the gramophone: a square box of warm dark wood with small brass corner trims, a small brass crank handle on its left side, a black record on the turntable, a slim brass tone arm, and a big flower-shaped horn of polished brass with flared petal-like edges, rising from the back of the box and opening toward the upper right. The stand is a little taller than the gramophone; the whole piece is about 2.5 times as tall as it is wide and stands upright on its four feet. Seen from the front at a standing adult's eye level, so the top of the stand and the record are seen only slightly from above, as thin flat shapes. Warm golden brass with soft highlights. Bold, simple silhouette, recognizable when shown about 120 points tall on a phone.
+```
+
+### D10-9　鸟笼重画（装修「画眉鸟笼」：照 d10-7 v3 的样子，改掉几处毛病）
+2026-12-21 补画（v0.4.4）。Fumi 看过 v0.4.3，说鸟笼可以照小克发现的问题再改一下，改不好就用现在这张。d10-7 v3 的毛病：
+一根笼条插进水罐口、另一根从水罐前面整根穿过（后来核实员指出：前排笼条从杯子前面过本身没错，错在旁边那根又插进杯口，两根前后不一致）；鸟头在前排笼条前面、尾巴在后面，前后不一致；看得到笼底（是从上往下看的，可它挂在门外屋檐下、比人眼高，该从下往上看）；顶上没有木钩，红绳顶端被平着切断。
+游戏里鸟笼挂在门洞里（门外屋檐下），绳子往上伸到门楣后面去（游戏把门洞以外的部分遮掉），所以顶上画一个木钩、钩上挂一段红绳就够了；整只比 d10-7 稍矮一点（约 1.6 倍高于宽），在 15 Plus 上才不会被门口排队客人头上的小茶杯盖住底座。
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂，从右边的门洞里看得见它挂在门外）、`art_inbox/d10-7_bird_cage_v3.png`（现在游戏里的鸟笼，照它的样子画）。比例 2:3（竖）。
+店堂 REFERENCE 后面再加一句（只这一条加）：
+```
+The second attached image shows the bird cage that is in the game now: keep its look and colors (thin golden bamboo bars, the carved crest at the top, the reddish wooden base ring with its carved cloud pattern, the same hwamei thrush and the same little white cup), but draw it as described here, which fixes several mistakes in it.
+```
+```
+A traditional round Chinese bamboo bird cage hanging high under the eaves outside an old teahouse door: a dome-topped cylinder of thin golden bamboo bars with a carved crest at the top, a reddish carved wooden base ring, and above the crest a small carved wooden hook curving over like a question mark; a thin red cord is looped over the hook and rises straight up, ending in a small knot near the top of the picture. The cage hangs above the viewer's eye level, so it is seen slightly from below: the horizontal hoops of the cage and the wooden base curve gently upward in the middle, the underside of the wooden base is just visible as a thin flat ellipse, and the floor inside the cage cannot be seen at all. Inside the cage, completely behind the front bars: one small, plump songbird (a hwamei thrush) with warm olive-brown feathers, a white ring around its eye that runs back in a short line and a pale yellow beak, sitting on a little perch and looking cheerfully to the left; the front bars pass in front of its whole body, its head and its tail alike. A small white porcelain water cup hangs on the inside of the bars at the left, also completely behind the front bars, with no bar passing through it or into its opening. The gaps between all the bars are completely empty and see-through. Including the hook, about 1.6 times as tall as it is wide. Bold, simple silhouette, recognizable when shown about 45 points wide on a phone.
 ```

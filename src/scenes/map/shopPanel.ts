@@ -10,6 +10,7 @@ import { openModal, newBadge } from '../../ui/modal';
 import { COLOR, breakLines, button, fitText, paperInset, text, viewRect } from '../../ui/widgets';
 import { safeAreaInGame } from '../../ui/layout';
 import { petals } from '../day/panels';
+import { STEAMER_STACK_PX } from '../day/CounterView';
 
 export interface ShopPanel {
   close(): void;
@@ -21,6 +22,12 @@ export interface ShopPanel {
 /** 卡片底色（比纸深一点的米色）和边 */
 const CARD_FILL = 0xf3e2c0;
 const CARD_LINE = 0x4a2e1c;
+
+/** 两种颜色按比例调：a 占 t，b 占 1 − t（逐个通道四舍五入） */
+export function mixColor(a: number, b: number, t: number): number {
+  const ch = (shift: number) => Math.round(((a >> shift) & 0xff) * t + ((b >> shift) & 0xff) * (1 - t));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
 /**
  * 一样东西的图，放进 maxW×maxH 的框里（中心在 0,0）。旺火、双层蒸笼没有单独的图，用柜台上的泥炉、蒸笼拼。
@@ -46,11 +53,17 @@ export function shopIcon(scene: Phaser.Scene, item: ShopItem, maxW: number, maxH
     flame(s * 0.06, s * 0.1, s * 0.05, 0xe8641c);
     flame(0, s * 0.16, s * 0.07, 0xf0902a);
     c.add([stove, g]);
-  } else if (item.id === 'layers' && scene.textures.exists('steamer_lid')) {
-    const low = fit(scene.add.image(0, 0, 'steamer_lid'), maxW, maxH * 0.62);
-    low.setY(maxH / 2 - low.displayHeight / 2);
-    const high = fit(scene.add.image(0, 0, 'steamer_lid'), maxW, maxH * 0.62);
-    high.setY(low.y - low.displayHeight * 0.55);
+  } else if (item.id === 'layers' && scene.textures.exists('steamer_lid') && scene.textures.exists('steamer_xlb')) {
+    // 和柜台上叠两笼一样：只有最上面那一笼有盖子，下面那一笼用打开的图（里面被上面那一笼的底挡住），
+    // 上面那一笼往上挪一段竹壁的高度（STEAMER_STACK_PX），两笼用同一个缩放，整叠放在框的正中
+    const low = scene.add.image(0, 0, 'steamer_xlb');
+    const high = scene.add.image(0, 0, 'steamer_lid');
+    const k = Math.min(maxW / Math.max(low.width, high.width), maxH / (STEAMER_STACK_PX + high.height));
+    low.setScale(k);
+    high.setScale(k);
+    const bottom = ((STEAMER_STACK_PX + high.height) * k) / 2;
+    low.setY(bottom - low.displayHeight / 2);
+    high.setY(bottom - STEAMER_STACK_PX * k - high.displayHeight / 2);
     c.add([low, high]);
   } else if (item.icon && scene.textures.exists(item.icon)) {
     c.add(fit(scene.add.image(0, 0, item.icon)));
@@ -61,8 +74,11 @@ export function shopIcon(scene: Phaser.Scene, item: ShopItem, maxW: number, maxH
     c.add([g, text(scene, 0, 0, item.name.slice(0, 1), 28, { bold: true, color: COLOR.dim }).setOrigin(0.5)]);
   }
   if (dark) {
+    // 还没上架的剪影：不用半透明，直接填「深棕 55% + 卡片底色 45%」调好的颜色（卡片底是纯色，看起来和半透明一样）。
+    // 这样两张图叠起来的图标（两层蒸笼）重叠的地方不会变深（v0.4.4 复查时发现的）
+    const shadow = mixColor(0x5a4330, CARD_FILL, 0.55);
     for (const obj of c.list) {
-      if (obj instanceof Phaser.GameObjects.Image) obj.setTintFill(0x5a4330).setAlpha(0.55);
+      if (obj instanceof Phaser.GameObjects.Image) obj.setTintFill(shadow);
       else (obj as Phaser.GameObjects.Graphics).setAlpha(0.35);
     }
   }

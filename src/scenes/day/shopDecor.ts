@@ -26,8 +26,22 @@ const SCROLL_RODS = [17.5, 441.5];
 const SCROLL_ROD_TOP = 13;
 const BEAM_Y = 84;
 const INK = 0x4a2e1c;
-/** 鸟笼：门洞（x 2020～2230）上沿约 70，挂在门外屋檐下 */
-const BIRD = { x: 2132, top: 66, w: 92 };
+/**
+ * 鸟笼：挂在门外屋檐下，从门洞里看得见（v0.4.4 换成重画的 d10-9 v2：从下往上看、顶上有木钩）。
+ * bird_cage.webp 102×192：红绳在第 2～24 行、木钩第 24～40 行、木底座下沿第 186 行。
+ * 宽 74（缩成 0.725 倍）、顶在 63：绳子和木钩藏在门楣后面（挂在门外屋檐下，从门洞里看不到钩；x 2140 处门洞上沿约 93），
+ * 从雕花提梁（第 42 行起）往下露出来；底座下沿约 198，碰不到门口排队客人头上的小茶杯条
+ * （最高的上班小哥，条的上沿约 205；原来 92 宽、底座下沿约 232，被盖住一截）。
+ * 想让木钩整个露出来，就得挂低十来像素（底座会碰到茶杯条），而且钩那一块正好在「还有 N 位客人」那行字底下（2026-12-21 试过）
+ */
+const BIRD = { x: 2140, top: 63, w: 74 };
+/**
+ * 门洞：上沿是一条斜线（左边低、右边高），左右是门柱和门框的里沿。门楣深色木头下面还有一条约 7 行高的浅色木边
+ * （门楣的底面，连着右门框的内侧面），门洞（柳树）从这条木边的下沿才开始：上沿取木边下沿，
+ * 复查的帮手在 x 2060～2215 拟合出 y ≈ 632.9 − 0.2521·x（2026-12-21；原来取的是木边上沿，鸟笼顶会盖在木边上）。
+ * 鸟笼只在这一块里露出来：挂绳往上伸到门楣后面去（挂在门外的屋檐下），不会画到门楣上面
+ */
+const DOOR_HOLE = { left: 2026, right: 2228, topL: 122, topR: 71, bottom: 420 };
 /**
  * 留声机连小花几（gramophone_stand），立在右边柜子（x 1712～1912，柜脚 y 545）和门之间的地上，压在开着的左门板前面。
  * 原来想摆在柜顶上：可宽屏（15 Plus）上右边座位的点单气泡（y 约 110～250）正好把柜顶整个盖住，门口排队时三个座位都坐满，
@@ -35,9 +49,14 @@ const BIRD = { x: 2132, top: 66, w: 92 };
  */
 const PHONO = { x: 1967, bottom: 556, h: 270 };
 
-/** 瓜子小碟在茶桌上的位置（相对桌子中心，乘 ss）和宽 */
+/**
+ * 瓜子小碟在茶桌上的位置（相对桌子中心，乘 ss）和宽。DISH_UP 是碟子图的下沿离桌子图顶边多远：
+ * 桌面在茶桌图（table.webp）的第 10～17 行，碟子图底下空着约 2.5 行（缩小以后）。
+ * 原来是 10，碟子底在第 7.5 行、桌面后沿上面，看着悬在桌子上（Fumi 2026-12-21 说的）；
+ * 改成 15：碟子底在第 12.5 行，坐在桌面上，和端上来的茶、点心（ON_TABLE_Y 14，底在第 10～12 行）差不多齐
+ */
 const DISH_X = 92;
-const DISH_UP = 10;
+const DISH_UP = 15;
 const DISH_W = 74;
 
 export interface ShopDecor {
@@ -84,7 +103,16 @@ export function placeShopDecor(scene: Phaser.Scene, L: DayLayout, active: (id: s
   }
   if (active('bird')) {
     const cage = put(scene, 'bird_cage', rx(BIRD.x), BIRD.top, BIRD.w, 0, 1);
-    if (cage) scene.tweens.add({ targets: cage, angle: { from: -2, to: 2 }, duration: 1900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (cage) {
+      const h = DOOR_HOLE;
+      const hole = scene.make.graphics({}, false).fillStyle(0xffffff).fillPoints([
+        new Phaser.Geom.Point(rx(h.left), h.topL), new Phaser.Geom.Point(rx(h.right), h.topR),
+        new Phaser.Geom.Point(rx(h.right), h.bottom), new Phaser.Geom.Point(rx(h.left), h.bottom),
+      ], true);
+      cage.setMask(hole.createGeometryMask());
+      // 轻轻晃（绕着挂绳顶上，在门楣后面）
+      scene.tweens.add({ targets: cage, angle: { from: -2, to: 2 }, duration: 1900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
   }
   let phono: Phaser.GameObjects.Image | null = null;
   if (active('phono') && scene.textures.exists('gramophone_stand')) {

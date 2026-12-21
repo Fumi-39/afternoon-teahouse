@@ -164,15 +164,45 @@ JOBS = [
     ("d10-8_gramophone_stand_v1.png", "gramophone", ["gramophone"]),
     ("d10-5_palace_lantern_v1.png", "palace_lantern", ["palace_lantern"]),
     ("d10-6_landscape_scroll_v2.png", "landscape_scroll", ["landscape_scroll"]),
-    ("d10-7_bird_cage_v3.png", "bird_cage", ["bird_cage"]),
+    # 鸟笼 v0.4.4 换成重画的 d10-9（卡 D10c：从下往上看、顶上有木钩、杯口没有笼条）；v0.4.3 用的是 d10-7 v3
+    ("d10-9_bird_cage_v2.png", "bird_cage", ["bird_cage"]),
 ]
 
-# 去背景以后、缩小之前，把某些框里半透明的像素清掉（坐标是原图的像素，左上右下；透明度低于门槛的变成全透明）。
-# bird_cage：d10-7 v3 笼子左边一道、左上一团画了半透明的黄色反光（透明度 40～200），夹在笼条之间，
-# 挂到门口会看到一团黄雾。笼条本身不透明（253），清的只是缝里的雾和笼条边上一两个原图像素（缩小 8 倍后看不出）
+# 去背景以后、缩小之前，按顺序改某些框（坐标是原图的像素，左上右下）。只有框和门槛两项时：透明度低于门槛的变成全透明。
+# 第三项（可以没有）换一种做法：
+#   ("pale", n)：只清透明度低于门槛、而且发白（R−B 小于 n）的像素（弯的笼条上的雾，笼条是金黄的，R−B 大）；
+#   ("bars", 行)：框里只留竖笼条所在的那几列（在框外干净的那一行量透明度高于门槛的列，左右各放宽 1 像素），别的全清掉；
+#   ("tile", 起, 止)：框里整块换成同几列第 起～止 行那一段（框外干净的一段竖笼条），竖着重复铺满（门槛不用）；
+#   ("over", 起, 止)：把同几列第 起～止 行那一段按透明度叠在框里上面，不够长就竖着重复（补画被挡住的笼条；门槛不用）。
+# bird_cage：d10-9 v2 笼子左边笼壁、左上笼顶画了一大片半透明的白色反光，雾心透明度 240～250、颜色近白，
+# 和笼条一样「实」，只按门槛清不掉（v0.4.4 挑图的帮手和核实员试出来的做法）：
+#   笼壁那一段的笼条是竖直的：整块换成同几列在杯子下面干净的一段（第 1076～1131 行；杯子下沿约 1066、下横圈上沿约 1138），
+#   框右边停在 349（再往右是鸟嘴尖；评审原来的「只留笼条那几列」框到 368，把嘴尖切掉了，还会在笼条右沿留两道白边）；
+#   笼顶的笼条是弯的：清透明度不到 247 而且发白的，再清不到 200 的；两道横圈之间、鸟肚子下面那一小截笼条残影
+#   只有淡雾，清不到 200 的（框不碰脚趾）；整张图透明度 1～7 的薄膜也清掉。
+#   右上两根弯笼条交汇处那条半透明的缝是笼条的过渡，不清（清了反而起锯齿）。
+#   再补三段被挡住的前排笼条（从同一根笼条在栖杆下面干净的一段取）：鸟嘴前面那根（x 368～385），
+#   让嘴尖从笼条左边露出来，鸟嘴就在笼条后面了；小水杯前面两根（x 251～268、308～325），杯子就挂在笼子里了。
+#   被鸟脸挡住的 x≈439 那根补不了（会正好压在鸟眼睛上）。
+#   （v0.4.3 用的 d10-7 v3 是在 (175,600,265,830)、(215,420,400,560) 两个框里清不到 230 的黄雾）
 # gramophone_stand：d10-8 v1 前后腿之间的窄缝（6～9 像素）里有一层很淡的膜（透明度 16～40），白底上放大能看出一丝粉色
-ALPHA_CUTS: dict[str, list[tuple[tuple[int, int, int, int], int]]] = {
-    "bird_cage": [((175, 600, 265, 830), 230), ((215, 420, 400, 560), 230)],
+CutRule = (
+    tuple[tuple[int, int, int, int], int]
+    | tuple[tuple[int, int, int, int], int, tuple[str, int]]
+    | tuple[tuple[int, int, int, int], int, tuple[str, int, int]]
+)
+ALPHA_CUTS: dict[str, list[CutRule]] = {
+    "bird_cage": [
+        ((158, 735, 349, 919), 0, ("tile", 1076, 1131)),
+        ((172, 495, 368, 640), 247, ("pale", 110)),
+        ((172, 495, 368, 640), 200),
+        ((172, 640, 368, 735), 200),
+        ((434, 950, 448, 968), 200),
+        ((368, 746, 385, 782), 0, ("over", 1030, 1066)),
+        ((251, 905, 268, 1072), 0, ("over", 1072, 1134)),
+        ((308, 905, 325, 1072), 0, ("over", 1072, 1134)),
+        ((0, 0, 1024, 1536), 8),
+    ],
     "gramophone_stand": [((574, 1075, 582, 1341), 50), ((210, 1090, 219, 1191), 50)],
 }
 
@@ -186,7 +216,7 @@ BOTTOM_CUTS: dict[str, tuple[int, int, int, int]] = {
 # 上面两张表量的时候，原图是多大（宽, 高）。坐标是写死的原图像素：换了一张大小不同的原图（重画了），
 # 框会落到别处或者被悄悄截短，清错了也看不出来。所以大小对不上、框超出原图就停下来报错（v0.4.3 复查时加的）
 CUT_SRC_SIZE: dict[str, tuple[int, int]] = {
-    "bird_cage": (1024, 1536),
+    "bird_cage": (1024, 1536),  # d10-9 v2（d10-7 v3 也是这么大）
     "gramophone_stand": (793, 1983),
     "gramophone": (793, 1983),
 }
@@ -200,13 +230,61 @@ def _check_cuts(name: str, size: tuple[int, int]) -> None:
     if want != size:
         raise ValueError(f"{name}：原图是 {size[0]}×{size[1]}，量框时的原图是 {want}，换了原图要重新量 ALPHA_CUTS / BOTTOM_CUTS")
     w, h = size
-    for (x0, y0, x1, y1), _ in ALPHA_CUTS.get(name, []):
+    for rule in ALPHA_CUTS.get(name, []):
+        x0, y0, x1, y1 = rule[0]
         if not (0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h):
             raise ValueError(f"{name}：ALPHA_CUTS 的框 {(x0, y0, x1, y1)} 超出原图 {w}×{h} 或者是空的")
+        if len(rule) > 2:
+            how, *args = rule[2]
+            if how not in ("bars", "pale", "tile", "over"):
+                raise ValueError(f"{name}：ALPHA_CUTS 不认识的清法 {how}")
+            if len(args) != (2 if how in ("tile", "over") else 1):
+                raise ValueError(f"{name}：ALPHA_CUTS 的 {how} 后面跟的数不对：{rule[2]}")
+            if how == "bars" and not (0 <= args[0] < h and not y0 <= args[0] < y1):
+                raise ValueError(f"{name}：ALPHA_CUTS 量笼条的那一行 {args[0]} 要在原图里、在框外")
+            if how in ("tile", "over"):
+                s0, s1 = args
+                if not (0 <= s0 < s1 <= h and (s1 <= y0 or s0 >= y1)):
+                    raise ValueError(f"{name}：ALPHA_CUTS 取笼条的那一段 {s0}～{s1} 要在原图里、和框不重叠")
     if name in BOTTOM_CUTS:
         bottom, band, x0, x1 = BOTTOM_CUTS[name]
         if not (0 <= band < bottom <= h and 0 <= x0 < x1 <= w):
             raise ValueError(f"{name}：BOTTOM_CUTS {BOTTOM_CUTS[name]} 超出原图 {w}×{h} 或者是空的")
+
+
+def apply_alpha_cuts(name: str, cut: Image.Image) -> Image.Image:
+    """按 ALPHA_CUTS 的顺序改去好背景的原图（原图大小，还没缩小）"""
+    for rule in ALPHA_CUTS.get(name, []):
+        (x0, y0, x1, y1), keep_from = rule[0], rule[1]
+        arr = np.asarray(cut.convert("RGBA")).copy()
+        blk = arr[y0:y1, x0:x1, 3]
+        how = rule[2][0] if len(rule) > 2 else ""
+        if how == "":
+            blk[blk < keep_from] = 0
+        elif how == "pale":
+            rb = arr[y0:y1, x0:x1, 0].astype(int) - arr[y0:y1, x0:x1, 2].astype(int)
+            blk[(blk < keep_from) & (rb < rule[2][1])] = 0
+        elif how == "bars":  # 只留竖笼条所在的列
+            ref = arr[rule[2][1], :, 3] > keep_from
+            cols = ref.copy()
+            cols[1:] |= ref[:-1]
+            cols[:-1] |= ref[1:]
+            blk[:, ~cols[x0:x1]] = 0
+        else:  # "tile"、"over"：同几列第 s0～s1 行那一段竖着重复，铺满框的高
+            s0, s1 = rule[2][1], rule[2][2]
+            rows = (np.arange(y1 - y0) % (s1 - s0)) + s0
+            seg = arr[rows, x0:x1].astype(np.float64)
+            if how == "tile":
+                arr[y0:y1, x0:x1] = seg.astype(np.uint8)
+            else:  # 按透明度叠在上面（正常的「盖上去」）
+                dst = arr[y0:y1, x0:x1].astype(np.float64)
+                sa, da = seg[..., 3:] / 255, dst[..., 3:] / 255
+                oa = sa + da * (1 - sa)
+                rgb = (seg[..., :3] * sa + dst[..., :3] * da * (1 - sa)) / np.maximum(oa, 1e-6)
+                arr[y0:y1, x0:x1, :3] = np.clip(np.round(rgb), 0, 255).astype(np.uint8)
+                arr[y0:y1, x0:x1, 3] = np.clip(np.round(oa[..., 0] * 255), 0, 255).astype(np.uint8)
+        cut = Image.fromarray(arr, "RGBA")
+    return cut
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）
 COPIES = {
@@ -344,11 +422,7 @@ def process(src: str, kind: str, names: list[str]) -> None:
     cut, method = sd.cut_out(original)
     for name in names:
         _check_cuts(name, original.size)
-        for (x0, y0, x1, y1), keep_from in ALPHA_CUTS.get(name, []):
-            arr = np.asarray(cut).copy()
-            blk = arr[y0:y1, x0:x1, 3]
-            blk[blk < keep_from] = 0
-            cut = Image.fromarray(arr, "RGBA")
+        cut = apply_alpha_cuts(name, cut)
         if name in BOTTOM_CUTS:
             bottom, band, x0, x1 = BOTTOM_CUTS[name]
             arr = np.asarray(cut).copy()
