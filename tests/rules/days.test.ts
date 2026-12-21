@@ -60,6 +60,34 @@ for (const plan of Object.values(DAYS)) {
     assert.ok(c <= perfectTotal(plan, CATALOG));
   });
 
+  // 下面三条是 v0.4.6 提高目标时加的（docs/rules.md 8.6）：守住一星和三星的意思。
+  // 两星（不买东西、2 秒一下照常玩也够）没有单独守：2 秒一下只比两星线多 7～16 文，机器人的数一跳就挂；
+  // 上面「1.2 秒至少两星」那条守着下限
+  test(`第 ${plan.day} 天：三星离满分至少 45 文（不买东西也容得下断一次连击）`, () => {
+    const gap = perfectTotal(plan, CATALOG) - plan.targets[2];
+    assert.ok(gap >= 45, `三星 ${plan.targets[2]} 离满分只有 ${gap} 文`);
+    // 第 2 天起也不能太松：现在离满分 50～53 文，「嫌难每天降 30 文左右」以后是 80～83 文；
+    // v0.4.5 以前的老目标离满分 110～163 文，会挂在这里（Fumi 2026-12-21：蒸笼里不凉以后太容易了）
+    if (plan.day >= 2) assert.ok(gap <= 90, `三星 ${plan.targets[2]} 离满分有 ${gap} 文，太容易了`);
+  });
+
+  // 机器人的收入在 3 秒附近上下跳几十文（第 5 天照常玩 2.65 秒 290、3 秒 361），只量一档守不住，取几档里最低的
+  test(`第 ${plan.day} 天：普通模式、很慢（2～3 秒一下）也拿得到一星`, () => {
+    for (const tapMs of [2000, 2250, 2500, 2750, 3000]) {
+      const run = playDay(replayPlan(plan), { tapMs });
+      assert.ok(run.finished);
+      assert.ok(run.result.stars >= 1, `${tapMs} 毫秒一下只挣了 ${run.result.total} 文，不到一星的 ${plan.targets[0]} 文`);
+    }
+  });
+
+  // 第 1 天是教学那天，一般手速照样三星；第 2 天起三星要手快或者会安排（Fumi 2026-12-21：蒸笼里不凉以后太容易了）
+  if (plan.day >= 2) {
+    test(`第 ${plan.day} 天：一般手速（1.2 秒一下）照常玩、不买东西拿不到三星`, () => {
+      const run = playDay(replayPlan(plan), { tapMs: 1200 });
+      assert.ok(run.result.stars < 3, `${run.result.total} 文就拿到三星（三星 ${plan.targets[2]} 文）`);
+    });
+  }
+
   test(`第 ${plan.day} 天：用到的图都在（茶罐、茶和点心、泥炉和蒸笼、每种客人的每个样子）`, () => {
     const names = new Set<string>(CANISTERS);
     // 三个茶罐每天都摆着、哪种茶都能泡（不管今天有没有人点），所以三种茶的「放了茶叶」「泡好了」都要有

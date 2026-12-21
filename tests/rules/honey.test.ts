@@ -244,10 +244,10 @@ test('第 3 天沿用第 2 天的茶台、座位、排队和变凉，按 8.3 增
   assert.equal(customers.length, 19);
   assert.equal(steamLayers, 1);
   assert.equal(autoToCounter, false);
-  // 8.3 要求省略 queueSlowdown，沿用 4.6 的默认值 2。
+  // 8.3 要求省略 queueSlowdown，沿用 4.6 的默认值 2。目标是 v9（v0.4.6）提高的（8.6）。
   assert.deepEqual(settings, {
     day: 3, seats: 3, seatPreference: [1, 0, 2], seatDepth: [1, 0.75, 0.5],
-    brewSpots: 2, serveSlots: 3, brewMs: 3000, targets: [195, 335, 455],
+    brewSpots: 2, serveSlots: 3, brewMs: 3000, targets: [235, 365, 535],
     steamers: [{ item: 'xiaolongbao', cookMs: 6000 }, { item: 'osmanthus', cookMs: 5000 }],
     honey: true, queueSpots: 1, coolMs: 15000,
   });

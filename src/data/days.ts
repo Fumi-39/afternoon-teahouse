@@ -26,9 +26,11 @@ export const DAY1: DayPlan = {
 
 // 第 2 天「蒸笼冒热气」：加小笼包（一只蒸笼）和门口排队，做好的东西放久了会凉；客人分三阵来，一般手速下中间那阵会有人在门口等（docs/rules.md 8.2）。
 // 第一位要小笼包的奶奶是教学客人（第一次玩时耐心不掉）。目标按机器人试玩定（tools/botplay.ts，docs/rules.md 8.2）。
+// 第 2～5 天的目标 v0.4.6 提高了（docs/rules.md 8.6）：一星约满分的四成（第 5 天低一点）；两星是不买东西、每 2 秒点一下照常玩也够；
+// 三星约满分少 50 文（不买东西断一次一定还是三星，断两次多半掉到两星）
 export const DAY2: DayPlan = {
   day: 2,
-  targets: [165, 290, 395],
+  targets: [200, 315, 455],
   seats: 3,
   seatPreference: [1, 0, 2],
   seatDepth: [1, 0.75, 0.5],
@@ -64,10 +66,10 @@ export const DAY2: DayPlan = {
 };
 
 // 第 3 天「桂花蜜飘香」：加桂花糕（第二只蒸笼，5 秒）和蜜罐（原味、淋蜜两种点单，docs/rules.md 3.7）；排队、变凉和第 2 天一样（docs/rules.md 8.3）。
-// 第一位要淋蜜桂花糕的奶奶是教学客人。目标按机器人试玩定（tools/botplay.ts）
+// 第一位要淋蜜桂花糕的奶奶是教学客人。目标按机器人试玩定（tools/botplay.ts；v0.4.6 起的目标见 docs/rules.md 8.6）
 export const DAY3: DayPlan = {
   day: 3,
-  targets: [195, 335, 455],
+  targets: [235, 365, 535],
   seats: 3,
   seatPreference: [1, 0, 2],
   seatDepth: [1, 0.75, 0.5],
@@ -108,10 +110,10 @@ export const DAY3: DayPlan = {
 };
 
 // 第 4 天「放学吃甜点」：来了学生妹妹，一次点两样（总有一样桂花糕）；工作台、排队、变凉和第 3 天一样（docs/rules.md 8.4）。
-// 第一位学生妹妹是教学客人。目标按机器人试玩定（tools/botplay.ts）
+// 第一位学生妹妹是教学客人。目标按机器人试玩定（tools/botplay.ts；v0.4.6 起的目标见 docs/rules.md 8.6）
 export const DAY4: DayPlan = {
   day: 4,
-  targets: [205, 350, 480],
+  targets: [245, 405, 560],
   seats: 3,
   seatPreference: [1, 0, 2],
   seatDepth: [1, 0.75, 0.5],
@@ -151,10 +153,10 @@ export const DAY4: DayPlan = {
 };
 
 // 第 5 天「庙会前夜」：上班小哥们下了班帮着搭庙会的台子，好些人一次点三样（一样茶 + 小笼包 + 一样桂花糕）；工作台、排队、变凉和第 4 天一样（docs/rules.md 8.5）。
-// 分三阵来，一阵比一阵热闹（隔 6 秒 → 4 秒 → 3 秒），每一阵都是点三样的小哥打头。第一位小哥是教学客人。目标按机器人试玩定（tools/botplay.ts）
+// 分三阵来，一阵比一阵热闹（隔 6 秒 → 4 秒 → 3 秒），每一阵都是点三样的小哥打头。第一位小哥是教学客人。目标按机器人试玩定（tools/botplay.ts；v0.4.6 起的目标见 docs/rules.md 8.6）
 export const DAY5: DayPlan = {
   day: 5,
-  targets: [245, 425, 580],
+  targets: [270, 495, 690],
   seats: 3,
   seatPreference: [1, 0, 2],
   seatDepth: [1, 0.75, 0.5],
