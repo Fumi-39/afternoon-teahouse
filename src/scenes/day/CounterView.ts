@@ -2,7 +2,9 @@
 // 茶盘、托盘、蒸笼上放的东西每帧照着规则的状态画（sync），这样不会和规则对不上；动画（冲水、冒热气、闪光、飞）另外加。
 // 蒸笼：空着时泥炉上只有一口锅；点一下放上一笼开始蒸（盖着盖子、冒热气、小圆圈转）；蒸好了打开盖子露出点心。
 // 变凉（第 2 天起，docs/rules.md 3.8）：做好的东西都冒热气；快凉了热气又淡又少；凉了不冒热气、颜色发灰发蓝，
-// 再挂一个「凉」字小圆牌（不只靠颜色）。茶盘、蒸笼上的小圆牌就挂在打勾的小圆圈那里（点它也算点这样东西）。
+// 再挂一个「凉」字小圆牌（不只靠颜色）。茶盘上的小圆牌就挂在打勾的小圆圈那里（点它也算点这样东西）。
+// 蒸笼里的点心在炉子上一直是热的（v0.4.5 起，规则里 heat.steam 总是满的），所以蒸笼不会变灰、不挂牌；
+// 下面蒸笼那段还是照热度画，规则以后再变也对得上。
 import Phaser from 'phaser';
 import type { DayState, Heat, ItemId, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
 import { itemTexture, steamerTexture, teaTexture } from '../../game/images';
@@ -339,7 +341,7 @@ export class CounterView {
         else b.clearTint();
       }
       const top = y - topImg.displayHeight;
-      // 在蒸：热气一阵一阵往上冒（比泡茶的大、密）；蒸好了：慢慢冒；快凉了又淡又少，凉了不冒
+      // 在蒸：热气一阵一阵往上冒（比泡茶的大、密）；蒸好了：慢慢冒（在炉子上一直是热的，v0.4.5 起）
       const st = this.steamStyle(heat);
       if (st && now >= this.nextPuff[i]) {
         this.nextPuff[i] = now + (slot.phase === 'steaming' ? 300 : 650 * st.every);

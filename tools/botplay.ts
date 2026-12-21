@@ -25,7 +25,7 @@ for (const plan of Object.values(DAYS)) {
   if (only && plan.day !== only) continue;
   const perfect = perfectTotal(plan, CATALOG);
   const [one, two, three] = plan.targets;
-  const cool = plan.coolMs === undefined ? '不会凉' : `做好 ${plan.coolMs / 1000} 秒后凉`;
+  const cool = plan.coolMs === undefined ? '不会凉' : `做好 ${plan.coolMs / 1000} 秒后凉（点心从放到出餐台算）`;
   console.log(`\n第 ${plan.day} 天：${plan.customers.length} 位客人，${cool}，满分 ${perfect}，目标 ${one} / ${two} / ${three}（满分的 ${Math.round((one / perfect) * 100)}% / ${Math.round((two / perfect) * 100)}% / ${Math.round((three / perfect) * 100)}%）`);
   for (const sp of SPEEDS) {
     const run = playDay(replayPlan(plan), sp);

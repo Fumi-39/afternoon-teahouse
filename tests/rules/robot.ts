@@ -88,7 +88,7 @@ function readySpot(st: DayState, item: ItemId): Spot | null {
   return null;
 }
 
-/** 凉了的东西在哪里（先茶盘、再蒸笼、再出餐台）；没有就是 null */
+/** 凉了的东西在哪里（先茶盘、再蒸笼、再出餐台）；没有就是 null。v0.4.5 起蒸笼里的不会凉，那一支走不到，留着以防规则再变 */
 function coldSpot(st: DayState): Spot | null {
   const b = st.heat.brew.findIndex((h) => h.cold);
   if (b >= 0) return { at: 'brew', index: b };
@@ -149,7 +149,7 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[], 
     }
   }
 
-  // 1c. 凉了的倒掉：点它、再点小木桶（两下；茶盘上、蒸笼里凉了的，画面上点一下是拿起来，不往出餐台放）
+  // 1c. 凉了的倒掉：点它、再点小木桶（两下；茶盘上凉了的，画面上点一下是拿起来，不往出餐台放；v0.4.5 以前蒸笼里的也会凉）
   const cold = coldSpot(st);
   if (cold) {
     events.push(...sim.discard(cold).events);

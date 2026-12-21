@@ -419,7 +419,8 @@ export class DayScene extends Phaser.Scene {
         const here: Spot = { at: 'steam', index: hit.index };
         const holding = this.selected?.at === 'steam' && this.selected.index === hit.index;
         // 蒸好了：点一下放到出餐台（和泡好的茶一样）；出餐台满了就拿在手上，拿着的再点一下：放下。
-        // 凉了的（docs/rules.md 3.8）：点一下是拿起来，再点小木桶倒掉
+        // 蒸笼里的在炉子上一直是热的（v0.4.5 起，docs/rules.md 3.8）；拿在手上的那一笼在规则里还在蒸笼上，也不凉。
+        // 下面看 cold 的那一条留着：规则以后要是又让蒸笼里的凉，凉了的点一下是拿起来，再点小木桶倒掉
         if (slot.phase === 'ready') {
           if (!this.plan.autoToCounter && !st.heat.steam[hit.index]?.cold && (!holding || st.serve.includes(null))) {
             const r = this.sim.tapSteamer(hit.index);
@@ -475,7 +476,7 @@ export class DayScene extends Phaser.Scene {
         this.counter.honeyNudge();
         services.audio.playSfx('wrong', { volume: 0.7 });
         if (r.reason === 'empty') this.select(null);
-        // 还在蒸笼里的原味桂花糕：凉了的放不到出餐台上（只能拿起放下），就说倒掉
+        // 还在蒸笼里的原味桂花糕：说先放到出餐台上（蒸笼里的不会凉，v0.4.5 起；看 isCold 的那一支留着，以防规则再变）
         else if (r.reason === 'notOnCounter') this.tip(before !== 'osmanthus' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.honeyCold : HINTS.honeyOnCounter);
         // 已经淋过蜜的：还热就说「可以端过去」，凉了就说倒掉（规则先看是不是原味、再看凉没凉，所以这里自己看一眼）
         else if (r.reason === 'notPlain') this.tip(before !== 'osmanthusHoney' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.cooledHeld : HINTS.honeyAgain);
@@ -726,7 +727,7 @@ export class DayScene extends Phaser.Scene {
             const p = this.counter.steamerPos(e.steamer);
             this.hint('hint-steamReady', HINTS.steamReady, { x: p.x, y: L.baseY + 6 }, true);
           }
-          this.coolIntro();
+          this.coolIntro(true);
           break;
         }
         case 'steamToCounter': {
@@ -746,7 +747,8 @@ export class DayScene extends Phaser.Scene {
             undefined,
             70,
           );
-          // 凉了的（以后有「小伙计」时他照样端，docs/rules.md 3.8）：飞的这一路也是凉的颜色，落地不变色
+          // 凉了的：飞的这一路也是凉的颜色，落地不变色。v0.4.5 起点心离开蒸笼时总是热的，
+          // 只有 coolMs 为 0 时才会走到这里（docs/rules.md 3.8）；留着以防规则再变
           if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
           if (follows) this.selected = { at: 'serve', index: e.to };
           // 第一次有原味桂花糕放到出餐台、正好有人等着要淋蜜的：落地以后小手从下往上指着蜜罐，说怎么淋
@@ -1069,12 +1071,17 @@ export class DayScene extends Phaser.Scene {
    * 会凉的一天（第 2 天起，docs/rules.md 3.8），第一次做好东西时说一句「要趁热端」。
    * 别的第一次提示（蒸好了、点一下放过去）先说，这句排在后面。
    * 有蒸笼的一天，等「蒸好了」那句说过了再说：「蒸好了」不排队（轮到它时那一笼可能已经拿走了），
-   * 第一杯茶先泡好时这句要是先说了，正好蒸好的第一笼就没有「蒸好了」和小手（v0.3.3 复查时发现的）
+   * 第一杯茶先泡好时这句要是先说了，正好蒸好的第一笼就没有「蒸好了」和小手（v0.3.3 复查时发现的）。
+   * steamed：这次是蒸笼蒸好了。「要趁热端」说过以后，蒸好时再说一句蒸笼里的不会凉（v0.4.5 起）：
+   * 「要趁热端」这次才排上队的话，这句等下一笼蒸好再说，多数时候两句不挨着
+   * （「要趁热端」刚说出来、3.8 秒内又蒸好一笼的话，这句还是紧跟在后面说）
    */
-  private coolIntro(): void {
+  private coolIntro(steamed = false): void {
     if (this.plan.coolMs === undefined) return;
     if ((this.plan.steamers ?? []).length > 0 && !this.plan.autoToCounter && !hasSeen('hint-steamReady')) return;
+    const introSeen = hasSeen('hint-coolIntro');
     this.hint('hint-coolIntro', HINTS.coolIntro);
+    if (steamed && introSeen) this.hint('hint-steamWarm', HINTS.steamWarm);
   }
 
   /** 点的顺序不对时的小提醒（不记存档；隔一会儿才会再说） */

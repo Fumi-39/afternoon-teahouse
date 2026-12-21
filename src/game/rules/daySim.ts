@@ -5,7 +5,8 @@
 // 一步走到那里、处理掉，再找下一件；所以一次 tick 10 秒和分成 625 次 16 毫秒，结果完全一样。
 // 耐心在内部乘 8 存成整数（坐着：普通模式每毫秒减 8，轻松模式减 4；在门口排队更慢，最慢每毫秒减 1），不会有小数误差。
 // 变凉（docs/rules.md 3.8）用一只自己的「变凉时钟」：普通模式 1 毫秒走 2，轻松模式走 1（凉得慢一半），教学时停住；
-// 每样做好的东西记下它做好时变凉时钟走到哪里，走过 coolMs × 2 就凉了。东西从茶盘、蒸笼挪到出餐台，这个记号跟着走。
+// 每样做好的东西记下它开始变凉时变凉时钟走到哪里，走过 coolMs × 2 就凉了。茶从茶盘挪到出餐台，这个记号跟着走；
+// 蒸笼里的点心在炉子上一直是热的（v0.4.5 起，Fumi 2026-12-21 说的），放到出餐台的那一刻才开始变凉。
 
 import type {
   BrewSlot,
@@ -56,7 +57,7 @@ const QUEUE_WALK = 0.4;
 /** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走 1 格，凉得慢一半） */
 const COOL_UNIT = 2;
 
-/** 一样做好的东西：什么时候做好的（变凉时钟走到哪里）、报没报过「凉了」 */
+/** 一样做好的东西：什么时候开始变凉的（变凉时钟走到哪里）、报没报过「凉了」 */
 interface Made {
   madeAt: number;
   coldSent: boolean;
@@ -89,7 +90,7 @@ interface Slot extends BrewSlot, Made {
   fullNotified: boolean;
 }
 
-interface Steam extends SteamSlot, Made {
+interface Steam extends SteamSlot {
   /** 蒸多久 */
   cookMs: number;
   /** 这一批蒸好了却走不到出餐台，已经报过 steamCounterFull */
@@ -114,7 +115,7 @@ export class DaySim {
   private readonly brew: Slot[];
   private readonly steamers: Steam[];
   private readonly serveSlots: (ItemId | null)[];
-  /** 出餐台每格那一样是什么时候做好的（和 serveSlots 一一对应；空格的不用看） */
+  /** 出餐台每格那一样是什么时候开始变凉的（茶是泡好时，点心是放到出餐台时；和 serveSlots 一一对应；空格的不用看） */
   private readonly serveMade: Made[];
   /** 变凉时钟（见文件开头） */
   private coolClock = 0;
@@ -157,8 +158,6 @@ export class DaySim {
       readyAtMs: 0,
       count: 0,
       fullNotified: false,
-      madeAt: 0,
-      coldSent: false,
     }));
     this.serveSlots = Array.from({ length: plan.serveSlots }, () => null);
     this.serveMade = Array.from({ length: plan.serveSlots }, () => ({ madeAt: 0, coldSent: false }));
@@ -509,8 +508,6 @@ export class DaySim {
         // 蒸着几笼就蒸好几笼（双层蒸笼蒸着时多放的那一笼一起好）
         s.count = Math.max(1, s.count);
         s.fullNotified = false;
-        s.madeAt = this.coolClock;
-        s.coldSent = false;
         events.push({ type: 'steamReady', steamer: i, item: s.item, count: s.count });
         changed = true;
       }
@@ -520,14 +517,14 @@ export class DaySim {
 
   // ---------------- 变凉（docs/rules.md 3.8） ----------------
 
-  /** 现在所有做好的东西：泡好的茶、蒸好的点心（每只蒸笼算一项）、出餐台上的，按这个顺序、编号从小到大 */
+  /**
+   * 现在所有会变凉的东西：泡好的茶、出餐台上的，按这个顺序、编号从小到大。
+   * 蒸笼里蒸好的点心不在里面：在炉子上一直是热的（v0.4.5 起），放到出餐台才开始变凉
+   */
   private madeItems(): { at: Spot; item: ItemId; made: Made }[] {
     const out: { at: Spot; item: ItemId; made: Made }[] = [];
     this.brew.forEach((s, i) => {
       if (s.phase === 'ready' && s.tea) out.push({ at: { at: 'brew', index: i }, item: s.tea, made: s });
-    });
-    this.steamers.forEach((s, i) => {
-      if (s.phase === 'ready') out.push({ at: { at: 'steam', index: i }, item: s.item, made: s });
     });
     this.serveSlots.forEach((item, i) => {
       if (item) out.push({ at: { at: 'serve', index: i }, item, made: this.serveMade[i] });
@@ -539,7 +536,7 @@ export class DaySim {
     return this.coolClock - m.madeAt >= this.coolLimit;
   }
 
-  /** 到时间的变凉：每样东西只报一次 cooled（挪到出餐台以后不再报） */
+  /** 到时间的变凉：每样东西只报一次 cooled（凉了的茶挪到出餐台以后不再报；点心只会在出餐台上报） */
   private processCool(events: DayEvent[]): boolean {
     if (this.coolLimit === Infinity) return false;
     let changed = false;
@@ -564,9 +561,14 @@ export class DaySim {
     return { warmth: cold ? 0 : warmth, cold };
   }
 
-  /** 东西挪到出餐台第 to 格：做好的时刻跟着走 */
+  /** 茶挪到出餐台第 to 格：开始变凉的时刻跟着走 */
   private carryMade(to: number, from: Made): void {
     this.serveMade[to] = { madeAt: from.madeAt, coldSent: from.coldSent };
+  }
+
+  /** 蒸好的点心离开炉子、放到出餐台第 to 格：从这一刻开始变凉（热度是满的） */
+  private startCooling(to: number): void {
+    this.serveMade[to] = { madeAt: this.coolClock, coldSent: false };
   }
 
   /** 做好的茶和点心自己走到出餐台（只在 plan.autoToCounter 时） */
@@ -611,7 +613,7 @@ export class DaySim {
         const s = this.steamers[p.i];
         const item = s.item;
         this.serveSlots[to] = item;
-        this.carryMade(to, s);
+        this.startCooling(to);
         this.takeSteam(s);
         events.push({ type: 'steamToCounter', steamer: p.i, to, item });
       }
@@ -628,8 +630,6 @@ export class DaySim {
     s.elapsedMs = 0;
     s.readyAtMs = 0;
     s.fullNotified = false;
-    s.madeAt = 0;
-    s.coldSent = false;
   }
 
   private clearSlot(s: Slot): void {
@@ -718,7 +718,8 @@ export class DaySim {
       ok = true;
     } else if (s.phase === 'steaming' && s.count < this.layers) {
       // 双层蒸笼（v0.4.3）：蒸着的时候再点一下，多放一笼，和下面那一笼一起蒸好（不重新计时）。
-      // 以前是一开始就蒸两笼：没人要的那一笼放凉了要倒掉，还占着蒸笼，机器人试玩时买了反而少赚（复查发现的）
+      // 以前是一开始就蒸两笼：没人要的那一笼放凉了要倒掉，还占着蒸笼，机器人试玩时买了反而少赚（复查发现的）。
+      // v0.4.5 起蒸笼里的不会凉了，还是照这样：想蒸两笼时再点一下，不点就和没买一样
       s.count += 1;
       events.push({ type: 'steamAddLayer', steamer: index, item: s.item, count: s.count });
       ok = true;
@@ -731,7 +732,7 @@ export class DaySim {
       } else {
         const item: SnackId = s.item;
         this.serveSlots[to] = item;
-        this.carryMade(to, s);
+        this.startCooling(to);
         this.takeSteam(s);
         events.push({ type: 'steamToCounter', steamer: index, to, item });
         ok = true;
@@ -906,7 +907,8 @@ export class DaySim {
       serve: [...this.serveSlots],
       heat: {
         brew: this.brew.map((s) => this.heatOf(s.phase === 'ready' ? s : null)),
-        steam: this.steamers.map((s) => this.heatOf(s.phase === 'ready' ? s : null)),
+        // 蒸笼里的一直是热的（v0.4.5 起）
+        steam: this.steamers.map(() => this.heatOf(null)),
         serve: this.serveSlots.map((item, i) => this.heatOf(item ? this.serveMade[i] : null)),
       },
       customers,

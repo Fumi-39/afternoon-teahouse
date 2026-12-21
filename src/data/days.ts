@@ -37,7 +37,7 @@ export const DAY2: DayPlan = {
   brewMs: 3000,
   steamers: [{ item: 'xiaolongbao', cookMs: 6000 }],
   queueSpots: 1,
-  // 做好 15 秒后凉（docs/rules.md 3.8；2026-12-19 Fumi 试玩后加的：不能靠提前做好一大堆来过关）
+  // 茶泡好、点心放到出餐台 15 秒后凉（docs/rules.md 3.8；2026-12-19 Fumi 试玩后加的：不能靠提前做好一大堆来过关）
   coolMs: 15000,
   customers: [
     // 第一阵：街坊来吃早点
