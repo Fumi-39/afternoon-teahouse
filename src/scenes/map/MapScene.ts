@@ -52,6 +52,8 @@ export class MapScene extends Phaser.Scene {
   private redrawQueued = false;
   /** 屏幕上方那一行小字提示（同时只留一行：连点灰印章时不叠成好几层） */
   private hintText?: Phaser.GameObjects.Text;
+  /** 第一次来时「过一会儿说一句怎么用」的计时（重排时先取消它） */
+  private introTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super('Map');
@@ -68,6 +70,8 @@ export class MapScene extends Phaser.Scene {
     this.card = undefined;
     this.settings = undefined;
     this.hintText = undefined;
+    // Phaser 会重复用同一个场景对象：上一次的计时已经随场景关掉了，别再拿它去删
+    this.introTimer = undefined;
     this.build();
     this.scale.on('resize', this.rebuild, this);
     this.events.once('shutdown', () => {
@@ -86,8 +90,13 @@ export class MapScene extends Phaser.Scene {
    * 重排（转屏、工具栏伸缩）会把还没弹出来的、已经弹出来的说明一起删掉，所以重排以后也再排一次
    */
   private introLater(): void {
+    // 先取消还没弹出来的那一次：两次重排挨在同一帧里时，removeAllEvents 删不掉刚排上的计时器，
+    // 会弹出两张一样的说明（Astra 审查 D7 第 15 条）。removeEvent 连还没生效的也删
+    if (this.introTimer) this.time.removeEvent(this.introTimer);
+    this.introTimer = undefined;
     if (hasSeen('map-intro')) return;
-    this.time.delayedCall(450, () => {
+    this.introTimer = this.time.delayedCall(450, () => {
+      this.introTimer = undefined;
       if (this.leaving || this.isPanelOpen() || hasSeen('map-intro')) return;
       noteDialog(this, '这是老街的地图：点一下印章，再点「开门营业」，就去那一天营业', () => rememberSeen('map-intro'));
     });
@@ -263,7 +272,9 @@ export class MapScene extends Phaser.Scene {
     pin.on('pointerout', () => {
       pressed = false;
     });
-    pin.on('pointerup', () => {
+    pin.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      // 来电、系统手势把这次触摸取消了：不算点了（Astra 审查 D7 第 3 条）
+      if (ptr.wasCanceled) pressed = false;
       if (!pressed || this.leaving || this.isPanelOpen()) return;
       pressed = false;
       if (!open) {
@@ -296,7 +307,8 @@ export class MapScene extends Phaser.Scene {
     pin.on('pointerout', () => {
       pressed = false;
     });
-    pin.on('pointerup', () => {
+    pin.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      if (ptr.wasCanceled) pressed = false;
       if (!pressed || this.leaving || this.isPanelOpen()) return;
       pressed = false;
       services.audio.playSfx('button');

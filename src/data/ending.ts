@@ -21,6 +21,11 @@ export interface Ending {
   title: string;
   /** 纸签下面的一行小字 */
   note: string;
+  /**
+   * 最后一张插图里，人物都在这个横向位置（插图宽度的几成）左边：纸签放在它右边，不盖住人
+   * （v0.5.0：原来纸签放正中间，盖住外婆只露出一双脚；跳过时也先换到最后一张插图再弹纸签）
+   */
+  endCardFrom: number;
   pages: EndingPage[];
 }
 
@@ -37,6 +42,8 @@ export const ENDING_1: Ending = {
   chapter: '第一章',
   title: '老街小茶馆',
   note: '第二章「河边茶亭」还在准备中',
+  // 最后一张（c1_pavilion）：小满、外婆在左边，外婆的手指尖到插图宽度的 0.40，留一点空
+  endCardFrom: 0.42,
   pages: [
     {
       // 傍晚，茶馆门口：外婆捧着紫砂壶站在台阶上，小满从门里探出身来迎她

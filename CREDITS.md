@@ -8,17 +8,26 @@
 | 名称 | 作者 | 许可 | 用在哪里 |
 |---|---|---|---|
 | Phaser 3.90.0 | Phaser Studio Inc. | MIT | 游戏引擎，打包进游戏 |
+| eventemitter3 5.0.4 | Arnout Kazemier | MIT | Phaser 自带的，跟着打包进游戏 |
+| matter-js | Liam Brummitt and contributors | MIT | Phaser 里自带的物理引擎，跟着打包进游戏（游戏没用到物理，现在的打包方式会一起带上） |
+| poly-decomp 0.3.0 | Stefan Hedman | MIT | matter-js 用的，跟着打包进游戏 |
+| Earcut 2.2.4 | Mapbox | ISC | Phaser 里自带的（把多边形切成三角形），跟着打包进游戏 |
+| Simplify.js | Vladimir Agafonkin | BSD-2-Clause | Phaser 里自带的（简化折线），跟着打包进游戏 |
+
+这几样的许可都要求把版权声明和许可原文跟着软件一起发出去。打包时代码里的注释会被去掉，所以 v0.5.0 起另放了一个文件 `public/third-party-licenses.txt`（线上是 `…/afternoon-teahouse/third-party-licenses.txt`），里面是这几样的许可原文（后四样是 v0.5.0 发布前的复查发现漏了、补上的：matter-js、Earcut、Simplify.js 的原文抄自 Phaser 源码里的注释；poly-decomp 的源码注释里只写了作者和「MIT License」，版权行和正文是照标准 MIT 许可补的）。
 
 ## 图片
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
-| `public/icons/*`（临时图标） | 小克用代码画（`art_src/icon_placeholder.py`） | 项目自有 |
+| `public/icons/*`（手机桌面的图标，v0.5.0 起） | Astra 画的 `art_inbox/d11-*`（卡 D11，见下面一行），小克用 `tools/make_icons.py` 调色、加纸纹、缩成几种大小。v0.4.6 以前是小克用代码画的临时图标（`art_src/icon_placeholder.py`，留着做记录） | 同下面一行 |
 | 引导页里的图标（手机、锁、分享、箭头） | 小克手写的 SVG，写在 `index.html` 里 | 项目自有 |
 | 风格样张 A 版（`art_src/a/`，样张页 `public/samples/`） | 小克用代码画（SVG） | 项目自有 |
-| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`、`c6*`、`c8-*`、`d5*`、`d6*`（包括 `d6b-*`）、`d7-*`、`d8-*`、`d9-*`（包括 `d9-2b_*`、`d9-3b_*`，Fumi 看过 v0.4.0 以后重画的 `d9-2c_*`、`d9-4c_*`，和看过 v0.4.1 以后第三次画的 `d9-4d_*`、`d9-4e_*`）、`d10-*`（v0.4.3 的老街地图和小铺的东西，包括补画的花几留声机 `d10-8_*`，和 v0.4.4 重画的鸟笼 `d10-9_*`），参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」，游戏里 `src/assets/day/` 的全部图：店堂、柜台、茶具、茶、小泥炉、蒸笼（锅沿那一层是小克从泥炉的图里切出来的）、小笼包、桂花糕、蜜罐、客人（奶奶、上班小哥、学生妹妹）、开门对话里的小满、按钮、纸签、小手、热气、花瓣、标题字，以及第一章结尾剧情的四张插图 `src/assets/later/story/`、老街地图、小铺的铜壶、瓜子碟、花几留声机、宫灯、山水画、鸟笼；宫灯底下的两块补丁 `lantern_patch_l`、`lantern_patch_r` 是小克从店堂图里抹掉原来的两盏圆灯笼做的） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者。正式采用前小克会再核对一次最新条款 |
+| B 版的图（`art_inbox/b0_*`、`b1-*`～`b6-*`、`c6*`、`c8-*`、`d5*`、`d6*`（包括 `d6b-*`）、`d7-*`、`d8-*`、`d9-*`（包括 `d9-2b_*`、`d9-3b_*`，Fumi 看过 v0.4.0 以后重画的 `d9-2c_*`、`d9-4c_*`，和看过 v0.4.1 以后第三次画的 `d9-4d_*`、`d9-4e_*`）、`d10-*`（v0.4.3 的老街地图和小铺的东西，包括补画的花几留声机 `d10-8_*`，和 v0.4.4 重画的鸟笼 `d10-9_*`）、`d11-*`（v0.5.0 的手机桌面图标，四张候选），参考图 `art_ref/`，样张页 `public/samples/`；包括加载画面的门脸、纸窗、竹槽进度条和招牌上的毛笔字「清风茶馆」，游戏里 `src/assets/day/` 的全部图：店堂、柜台、茶具、茶、小泥炉、蒸笼（锅沿那一层是小克从泥炉的图里切出来的）、小笼包、桂花糕、蜜罐、客人（奶奶、上班小哥、学生妹妹）、开门对话里的小满、按钮、纸签、小手、热气、花瓣、标题字，以及第一章结尾剧情的四张插图 `src/assets/later/story/`、老街地图、小铺的铜壶、瓜子碟、花几留声机、宫灯、山水画、鸟笼；宫灯底下的两块补丁 `lantern_patch_l`、`lantern_patch_r` 是小克从店堂图里抹掉原来的两盏圆灯笼做的） | Astra 通过 Codex 自带的画图功能生成（OpenAI 的图像模型），用的是 Fumi 自己的 ChatGPT 账号；提示词见 `ART_PROMPTS.md`，每张的记录见 `ART_LOG.md`；小克去背景、调色、加描边 | 按 OpenAI 的使用条款，生成内容的权利归使用者（见下面） |
 
-样张页里的图只是给 Fumi 挑风格用的，风格定下来以后会从网站上撤掉。
+**OpenAI 条款的核对（2026-12-22，交付初版前，小克的帮手读的原文）**：Terms of Use（2026-01-01 生效；欧洲版 2026-01-16 更新）写着使用者拥有生成的内容，OpenAI 把它在这些内容上的权利（如果有的话）都转让给使用者，所以可以放进公开的游戏里。要守的：不能说成是人画的（所以这里和 README 都写明是 AI 画的）；不能侵犯别人的权利、不能画真人；别的用户可能得到相似的图，那些不归我们。条款里没有要求署名。
+
+样张页里的图是给 Fumi 挑风格、看改动用的，一直放在网站的 `samples/` 下面（游戏不会去下载它们，也不进离线缓存）。
 
 ## 字体
 
@@ -47,7 +56,7 @@
   - Drumline Percussion provided by Michael Schorsch, Copyright © 2016
   - FluidR3 的原作者还感谢了：Suren M. Seron、Scott Hanan、Steve Aupperle、Chris Gillman、Alex Taubr、Chris Prola、Andrew Klenk、Winfried Hubbe、Dylan、Tim、Gort、Uros Katic、Ethan Winer
 - 原作者说明：音色是他自己录的，另有一部分来自公有领域的采样，来源清楚。
-- 正式版游戏会在「设置 → 制作名单」里列出这些署名。
+- 这套音色只用在样张页上的旧版 30 秒试听里（游戏里的音乐是 Suno 的，没有用它），所以署名写在样张页那段试听的下面（v0.5.0 补的）；游戏里不用写。
 
 ### 演奏用的录音（REAPER 新音色版，2026-12-04 起）
 
@@ -60,8 +69,7 @@
 | 大提琴组（长音、拨弦）、中提琴组（长音）、竖琴、立式钢琴 | VSCO 2 Community Edition，GitHub `sgossner/VSCO-2-CE`，版本 `4403009` | Versilian Studios | CC0 1.0（公有领域，不用署名） |
 | 竹笛 | Pianobook 上的「MDM Dizi v1.1」（Fumi 登录 Pianobook 下载） | Mića de Mijatović y Senić（自己做的笛子、自己录的音） | Pianobook 的使用协议：可以用在自己创作的曲子里（包括公开发布的作品），但不能把录音单独分发、也不能拿去单独当音效。所以竹笛只出现在混好的曲子里，不单独做成游戏音效 |
 
-- CC0 的两套不要求署名，正式版的制作名单里还是会写上，感谢作者。
-- 竹笛的作者正式版也会写进制作名单。
+- 这几套录音也只用在样张页上的 REAPER 新音色版试听里，游戏里没有。样张页上写了用的哪几套、作者是谁（CC0 的两套本来不要求署名，写上是感谢作者）。
 - 还下载了 DSK Asian DreamZ（DSK Music，官网写「个人和商用都免费」，里面有琵琶等）当备选，这次没有用到。
 - 之前想用的 Nu Guzheng 没下载：没找到写清楚的许可，按规矩不用。
 

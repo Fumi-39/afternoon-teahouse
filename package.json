@@ -1,6 +1,6 @@
 {
   "name": "afternoon-teahouse",
-  "version": "0.4.6",
+  "version": "0.5.0",
   "private": true,
   "description": "《午后茶馆》：iPhone 横屏的国风茶馆经营小游戏",
   "type": "module",
@@ -15,12 +15,15 @@
     "build:release": "tsc --noEmit && vite build --mode release && node tools/generate-sw.mjs",
     "check:size": "node tools/check-size.mjs",
     "verify:live": "node tools/verify-live.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e": "node tools/e2e.mjs",
+    "e2e:install": "node tools/pw.mjs install webkit"
   },
   "dependencies": {
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@resvg/resvg-js": "2.6.2",
     "typescript": "7.0.2",
     "vite": "8.4.1"

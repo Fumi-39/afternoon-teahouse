@@ -47,8 +47,10 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   body.add(title);
 
   let closed = false;
-  const close = () => {
-    if (closed) return;
+  /** 关上面板；已经在关了就返回 false。按钮靠它只算一次：
+   *  关的 160 毫秒里接着点另一个按钮（「回到地图」接着点「继续营业」），后一下不再执行（Astra 审查 D7 第 1 条） */
+  const close = (): boolean => {
+    if (closed) return false;
     closed = true;
     audio.playSfx('close');
     audio.setDucked(false);
@@ -59,6 +61,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
         shade.destroy();
       },
     });
+    return true;
   };
 
   // ---------- 右边：设置的几行 ----------
@@ -163,8 +166,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   const done = button(scene, lx, top + rh * 0.65, {
     kind: 'wood', label: o.inDay ? '继续营业' : '好了', w: bw * 1.1, h: rh * 1.25, pt: 20,
     onTap: () => {
-      close();
-      o.onClose?.();
+      if (close()) o.onClose?.();
     },
   });
   body.add(done);
@@ -173,15 +175,13 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
     const restart = button(scene, lx, done.y + rh * 1.7, {
       kind: 'paper', label: '重新开始这一天', w: bw, h: rh, pt: 18,
       onTap: () => {
-        close();
-        o.onRestart?.();
+        if (close()) o.onRestart?.();
       },
     });
     const home = button(scene, lx, restart.y + rh * 1.35, {
       kind: 'paper', label: '回到地图', w: bw, h: rh, pt: 18,
       onTap: () => {
-        close();
-        o.onHome?.();
+        if (close()) o.onHome?.();
       },
     });
     const tip = text(scene, lx, home.y + rh / 2 + 14, '下次会从这一天的开头来', 16, { color: COLOR.dim }).setOrigin(0.5, 0);

@@ -12,12 +12,18 @@ export interface PwaController {
   /**
    * 新版本已经下载好、等待启用时，调用 callback（每个新版本只调用一次）。
    * 如果调用这个函数之前就已经有等待中的新版本，也要调用 callback。
+   * （v0.5.0 起）只有这一页正由另一个（旧的）worker 管着时才算「新版本」：第一次安装、页面没人管时都不通知
+   * （第一次安装时 WebKit 可能先让新 worker 接管、才送来 installed，原来会误报）。
    * 界面（标题画面上的「有新版本，点一下更新」）由小克来做，这里只负责通知。
    */
   onUpdateAvailable(callback: () => void): void;
 
-  /** 启用等待中的新版本并刷新页面；没有新版本时什么都不做。 */
-  applyUpdate(): void;
+  /**
+   * 启用等待中的新版本并刷新页面；没有新版本时什么都不做。
+   * （v0.5.0 加返回值）真的去换了（或者已经在换）返回 true；没有等着的新版本、换不了返回 false，
+   * 画面就把「有新版本」收起来，不卡在「正在更新…」。
+   */
+  applyUpdate(): boolean;
 
   /**
    * （④ 加，卡 C2b）离线准备到哪一步了，给标题画面显示「已经可以没网玩了」用。不抛错。
@@ -30,7 +36,8 @@ export interface PwaController {
   /**
    * （④ 加，卡 C2b）别的页面（比如另一个标签页）启用了新版本、这个页面换了管家时调用 callback。
    * 不自动刷新：游戏自己决定什么时候刷新（营业到一半不刷，回到标题画面再刷）。
-   * 自己调用 applyUpdate() 引起的那一次不调用 callback（那一次 applyUpdate 自己会刷新）。
+   * 自己调用 applyUpdate() 引起的那一次也调用，requested 为 true：刷不刷新还是由游戏决定（营业到一半点了更新、
+   * 新版又启用得慢时，不在营业中刷新；Astra 审查 D7 第 7 条）。没有任何 callback 时，那一次直接刷新。
    */
-  onControllerChange(callback: () => void): void;
+  onControllerChange(callback: (requested: boolean) => void): void;
 }

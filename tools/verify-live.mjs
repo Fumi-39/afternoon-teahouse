@@ -1,5 +1,5 @@
 // 上线以后核对：线上的文件和这次打包出来的是不是同一份。
-// 用法：npm run build 之后、推送并等自动上线完成，再跑  node tools/verify-live.mjs
+// 用法：npm run build:release 之后（线上用的是正式版打包，v0.5.0 起）、推送并等自动上线完成，再跑  node tools/verify-live.mjs
 // 做三件事：
 //   1. 线上的 sw.js 和本机 dist/sw.js 逐字节相同（不同多半是还没上线完，或者线上是别的版本）
 //   2. 线上 sw.js 清单里的每个文件都取得到，SHA-256 和清单里写的一致

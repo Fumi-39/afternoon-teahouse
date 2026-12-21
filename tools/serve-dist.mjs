@@ -14,18 +14,29 @@
 //
 // 每个请求打印一行：端口  状态码  发出去的字节数  路径  [谁要的 / 带了什么缓存要求]
 
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = '/afternoon-teahouse/';
-const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+// --dir=别的文件夹：放出别的打包结果（浏览器测试同时测两份时用），默认是 dist/。
+// 相对路径从项目根算起，也可以写绝对路径
+const dirArg = process.argv.slice(2).find((a) => a.startsWith('--dir='));
+const dist = dirArg
+  ? join(resolve(fileURLToPath(new URL('..', import.meta.url)), dirArg.slice(6)), sep)
+  : fileURLToPath(new URL('../dist/', import.meta.url));
+// 文件夹不存在就直接说，不要开起来以后每个请求都 404、看不出为什么
+if (!existsSync(join(dist, 'index.html'))) {
+  console.error(`找不到 ${join(dist, 'index.html')}：先打包（npm run build 或 npm run build:release）`);
+  process.exit(1);
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 const args = process.argv.slice(2);

@@ -145,8 +145,9 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
     if (!open) c.add(text(scene, 0, -tile * 0.1, '？', 34, { bold: true, color: COLOR.cream, stroke: COLOR.dim, strokePx: 6 }).setOrigin(0.5));
     tiles.set(e.id, { frame, badge });
     c.setSize(tile, tile).setInteractive({ useHandCursor: open });
-    c.on('pointerup', () => {
-      if (!modal.isOpen()) return;
+    c.on('pointerup', (p: Phaser.Input.Pointer) => {
+      // 被来电、系统手势打断的触摸不算点了一下（v0.5.0）
+      if (p.wasCanceled || !modal.isOpen()) return;
       if (!open) {
         // 还没开：轻轻摇一下
         scene.tweens.add({ targets: c, angle: { from: -4, to: 0 }, duration: 260, ease: 'Back.out' });

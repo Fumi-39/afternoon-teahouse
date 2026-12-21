@@ -42,8 +42,10 @@ export function initServices(): void {
   audio.init();
   audio.setMusicVolume(services.save.settings.musicVolume);
   audio.setSfxVolume(services.save.settings.sfxVolume);
-  // 音效先下（小，马上要用）；音乐按「标题 → 营业 → 休息」的顺序在后台慢慢下
-  audio.preload(['title', 'business', 'rest'], Object.keys(SOUND_MANIFEST.sfx) as (keyof typeof SOUND_MANIFEST.sfx)[]);
+  // 音效先下（小，马上要用）；音乐按「标题 → 营业 → 休息」的顺序在后台慢慢下。
+  // 分两次排：preload 一次里是先排音乐、再排音效，同时只下两个，音效会被四首音乐堵在后面（Astra 审查 D7 第 12 条）
+  audio.preload([], Object.keys(SOUND_MANIFEST.sfx) as (keyof typeof SOUND_MANIFEST.sfx)[]);
+  audio.preload(['title', 'business', 'rest'], []);
 }
 
 /** 写进手机；写不进去（无痕模式、存储满了）也不影响玩，只是下次打开不记得 */

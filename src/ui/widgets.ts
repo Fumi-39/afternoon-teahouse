@@ -203,7 +203,12 @@ export function button(scene: Phaser.Scene, x: number, y: number, o: ButtonOpts)
   c.on('pointerout', () => {
     if (pressed) reset();
   });
-  c.on('pointerup', () => {
+  c.on('pointerup', (p: Phaser.Input.Pointer) => {
+    // 来电、系统手势把这次触摸取消了：Phaser 也发 pointerup，可这不是妈妈点的（Astra 审查 D7 第 3 条）
+    if (p.wasCanceled) {
+      if (pressed) reset();
+      return;
+    }
     if (!enabled || !pressed) return;
     pressed = false;
     if (o.sound !== false) services.audio.playSfx('button');

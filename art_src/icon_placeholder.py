@@ -1,9 +1,11 @@
 """临时图标（里程碑 ② 用）：杏黄底上一只冒热气的盖碗。
 
-正式图标在选定美术风格后重做。
-用法：python art_src/icon_placeholder.py
+已经不用了：v0.5.0 起正式图标由 tools/make_icons.py 做。只留着当记录。
+再跑一次会把正式图标盖回临时图标，所以现在要加 --overwrite-official 才肯写。
+用法：python art_src/icon_placeholder.py --overwrite-official
 输出：public/icons/ 下的 icon-180.png、icon-192.png、icon-512.png、icon-maskable-512.png
 """
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -74,6 +76,9 @@ def draw_icon(scale: float) -> Image.Image:
 
 
 def main() -> None:
+    if "--overwrite-official" not in sys.argv:
+        sys.exit("这是里程碑 ② 的临时图标，会盖掉 v0.5.0 的正式图标；正式图标请用 tools/make_icons.py。"
+                 "真要写，加 --overwrite-official。")
     OUT.mkdir(parents=True, exist_ok=True)
     full = draw_icon(1.0)
     for size in (180, 192, 512):

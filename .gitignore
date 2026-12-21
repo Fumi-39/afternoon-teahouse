@@ -45,3 +45,11 @@ __pycache__/
 # 复查员临时写的测试台（只在电脑上留着备查；正式的检查在 music_src/suno/verify/）
 music_src/suno/verify_player_tmp/
 music_src/suno/verify_scripts_tmp/
+
+# Playwright 的浏览器（tools/pw.mjs 装在这里，不占 C 盘）
+.pw-browsers/
+# 浏览器测试时另放一份正式版打包（E2E_DIST，见 playwright.config.ts）
+/dist-release/
+# 浏览器测试留给人看的截图（e2e/ 里的测试写在这里，每次跑会覆盖）
+/e2e-shots/
+/test-results-*/

@@ -22,6 +22,10 @@ export function startGame(): Phaser.Game {
       height: DESIGN_H,
     },
     render: { antialias: true },
+    // 只接画布上的点击。Phaser 默认连整个窗口的点击也收，点在「请横过来」「放到手机桌面」这些网页层上，
+    // 会点到压在下面的游戏按钮（比如横着点「知道了」顺带开了门）（Astra 审查 D7 第 2 条）。
+    // 这个游戏只点不拖，手指从画布上按下、滑出去再松开，松开照样算在画布上，不会丢
+    input: { windowEvents: false },
     // 声音不用 Phaser 的，用自己的 audioSystem（指定 48kHz、iPhone 解锁、营业曲 A/C 轮流接）
     audio: { noAudio: true },
     banner: false,

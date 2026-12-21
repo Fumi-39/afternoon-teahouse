@@ -59,10 +59,11 @@ export function openModal(scene: Phaser.Scene, pw: number, ph: number, o: ModalO
   shade.on('pointerout', () => {
     shadePressed = false;
   });
-  shade.on('pointerup', () => {
+  shade.on('pointerup', (p: Phaser.Input.Pointer) => {
     const pressed = shadePressed;
     shadePressed = false;
-    if (pressed) close();
+    // 被来电、系统手势打断的触摸不算点了一下，不关上（v0.5.0）
+    if (pressed && !p.wasCanceled) close();
   });
   popIn(scene, panel);
   return { panel, pw, ph, close, isOpen: () => !closed };

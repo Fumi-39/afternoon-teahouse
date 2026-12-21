@@ -1084,3 +1084,23 @@ The second attached image shows the bird cage that is in the game now: keep its 
 ```
 A traditional round Chinese bamboo bird cage hanging high under the eaves outside an old teahouse door: a dome-topped cylinder of thin golden bamboo bars with a carved crest at the top, a reddish carved wooden base ring, and above the crest a small carved wooden hook curving over like a question mark; a thin red cord is looped over the hook and rises straight up, ending in a small knot near the top of the picture. The cage hangs above the viewer's eye level, so it is seen slightly from below: the horizontal hoops of the cage and the wooden base curve gently upward in the middle, the underside of the wooden base is just visible as a thin flat ellipse, and the floor inside the cage cannot be seen at all. Inside the cage, completely behind the front bars: one small, plump songbird (a hwamei thrush) with warm olive-brown feathers, a white ring around its eye that runs back in a short line and a pale yellow beak, sitting on a little perch and looking cheerfully to the left; the front bars pass in front of its whole body, its head and its tail alike. A small white porcelain water cup hangs on the inside of the bars at the left, also completely behind the front bars, with no bar passing through it or into its opening. The gaps between all the bars are completely empty and see-through. Including the hook, about 1.6 times as tall as it is wide. Bold, simple silhouette, recognizable when shown about 45 points wide on a phone.
 ```
+
+---
+
+## 19. D11：手机桌面的图标（2026-12-22，初版收尾 R6）
+
+现在桌面图标还是里程碑 ② 小克用代码画的临时图标（一只扁平的盖碗），初版要换成正式美术。妈妈在桌面上看到的就是它，下面系统会写「午后茶馆」四个字，所以图里**不要字**。
+iPhone 桌面上图标约 60pt 见方，系统自己切圆角，透明的地方会变成黑色，所以**整张铺满、不透明**；主体放在中间约 70% 的范围里（四角会被切掉，安卓的「可裁切图标」只保证中间 80% 的圆）。
+两种构图各画两张，让 Fumi 挑：A 是一杯茶加一笼小笼包（游戏里最常端的东西），B 是茶馆的门脸（标题画面那一间）。比例 1:1，不透明，不用 OBJECT RULES。
+
+### D11-1　图标 A：一盏茶和一笼小笼包
+参考图（按顺序）：`art_ref/green_tea.png`（游戏里的绿茶）、`art_ref/xiaolongbao.png`（游戏里的小笼包）。
+```
+A square app icon for a cozy teahouse game, painted as one complete picture that fills the whole square edge to edge, with no transparent areas and no border. In the center, slightly from above: a celadon-green porcelain teacup of clear green tea on a small saucer, and just behind it to the right a round bamboo steamer basket with its lid off, holding plump, glossy xiaolongbao soup dumplings; two or three soft wisps of painted steam rise from them. One small sprig of golden osmanthus flowers lies in front. The cup and the steamer look like the two attached reference images (the same cup, the same steamer and dumplings). Background: a warm apricot-to-honey watercolor wash with a soft glow of afternoon sunlight from the upper left, plain and uncluttered, slightly darker toward the edges. Keep the cup, the steamer and the steam inside the central 70% of the square; the corners hold only background. Bold, simple shapes with clear contrast against the background, so it is still easy to recognize when shown only 60 points wide on a phone home screen.
+```
+
+### D11-2　图标 B：茶馆的门脸
+参考图（按顺序）：`art_inbox/b5-1_bg_front_paper_v1.png`（游戏里茶馆的门脸，标题画面和加载画面的背景）。
+```
+A square app icon for a cozy teahouse game, painted as one complete picture that fills the whole square edge to edge, with no transparent areas and no border. In the center: the front of the small old Jiangnan teahouse from the attached reference image, simplified for an icon and seen straight on: a dark grey tiled roof with gently upturned eave corners, warm wooden pillars, the two wooden doors open with warm light inside, a blank dark wooden signboard above the doors (with nothing written on it), and two round red paper lanterns hanging from the eaves on either side, glowing softly. Behind and around it: a warm apricot-and-gold watercolor sky of late afternoon and a hint of green willow leaves at one upper corner. Keep the building inside the central 70% of the square; the corners hold only sky and soft background. Bold, simple shapes with clear contrast, few small details, so it is still easy to recognize when shown only 60 points wide on a phone home screen.
+```

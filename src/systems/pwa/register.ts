@@ -3,7 +3,7 @@ import type { PwaController } from './types';
 const updateInterval = 30 * 60 * 1000;
 const registerDelays = [30_000, 120_000];
 const subscribers = new Map<() => void, ServiceWorker | null>();
-const controllerSubscribers = new Set<() => void>();
+const controllerSubscribers = new Set<(requested: boolean) => void>();
 let registration: ServiceWorkerRegistration | undefined;
 let registrationStarted = false;
 let registerAttempt = 0;
@@ -17,6 +17,12 @@ type OfflineStatus = Awaited<ReturnType<PwaController['offlineStatus']>>;
 
 function notifyUpdate(worker: ServiceWorker | null | undefined) {
   if (!worker) return;
+  // 这一页已经由另一个（旧的）worker 管着，装好的这个才算「新版本」。第一次安装时，页面一忙（游戏正在启动），
+  // WebKit 可能先让刚装好的这个 worker 接管页面（clients.claim）、才把 'installed' 送过来：
+  // 只看「有没有 controller」会把第一次安装误报成新版本，标题上冒出点了也没用的「有新版本」
+  // （v0.5.0，三组浏览器测试都抓到了）。没有 controller 的页面是直接从网上打开的，本来就是最新的，也不提示。
+  const controller = navigator.serviceWorker?.controller;
+  if (!controller || controller === worker) return;
   for (const [callback, lastWorker] of subscribers) {
     if (lastWorker === worker) continue;
     subscribers.set(callback, worker);
@@ -59,7 +65,7 @@ function watchRegistration(reg: ServiceWorkerRegistration) {
       clearTimeout(retryTimer);
       retryTimer = undefined;
       registerAttempt = 0;
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) notifyUpdate(worker);
+      if (worker.state === 'installed') notifyUpdate(worker);
     }
     worker.addEventListener('statechange', checkInstalled);
     checkInstalled();
@@ -118,14 +124,17 @@ function watchController() {
   if (!container || watchingController) return;
   watchingController = true;
   container.addEventListener('controllerchange', () => {
-    if (requestedWorker && container.controller === requestedWorker) {
-      requestedWorker = undefined;
+    const requested = !!requestedWorker && container.controller === requestedWorker;
+    if (requested) requestedWorker = undefined;
+    // 自己要的新版：没有画面管「什么时候刷新」就直接刷新；有的话交给它（src/systems/pwa/swap.ts：
+    // 停在标题、地图上马上刷新，营业到一半等回到这两处再刷，不丢掉打了一半的一天；Astra 审查 D7 第 7 条）
+    if (requested && controllerSubscribers.size === 0) {
       window.location.reload();
       return;
     }
     for (const callback of controllerSubscribers) {
       try {
-        callback();
+        callback(requested);
       } catch {
         // 某个画面已退出时，其他订阅者仍能收到通知。
       }
@@ -148,13 +157,16 @@ export const pwa: PwaController = {
 
   applyUpdate() {
     const waiting = registration?.waiting;
-    if (!waiting || requestedWorker === waiting) return;
+    if (!waiting) return false;
+    if (requestedWorker === waiting) return true;
     watchController();
     requestedWorker = waiting;
     try {
       waiting.postMessage({ type: 'SKIP_WAITING' });
+      return true;
     } catch {
       requestedWorker = undefined;
+      return false;
     }
   },
 

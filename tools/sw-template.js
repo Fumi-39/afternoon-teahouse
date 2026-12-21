@@ -169,7 +169,9 @@ self.addEventListener('activate', (event) => {
     try {
       if (!(await cacheStatus()).core) await fillCore();
     } catch {
-      // 等待启用期间本版可能被清掉。缺件又补不齐，保留旧缓存，也不主动接管旧页面。
+      // 等待启用期间本版可能被清掉。缺件又补不齐，保留旧缓存，也不调用 clients.claim()。
+      // 注意：已经在用这个登记的页面，在新版启用的那一刻照样会换成新版来管（和调不调 claim 无关）；
+      // 这里只是不去接管原来没人管的页面（Astra 审查 D7 第 6 条的旁带发现，v0.5.0 只改了这行注释）。
       await restoreRetry();
       if (Date.now() >= nextHealAt) await scheduleRetry();
       return;

@@ -10,22 +10,27 @@ import { enterSafeStop, leaveSafeStop } from '../systems/pwa/swap';
 import { queueImages } from '../game/images';
 import { services } from '../game/services';
 import { playedAny } from '../game/progress';
-import { COLOR, button, text } from '../ui/widgets';
+import { COLOR, button, text, type Button } from '../ui/widgets';
 import { openSettings, type SettingsPanel } from './settingsPanel';
 import { APP_VERSION } from '../version';
 
 /** 有新版本等着换上（页面开着的时候也可能来） */
 let updateReady = false;
+/** 已经点过「有新版本」、正在换：转屏重排画面以后，按钮照样是「正在更新…」、不能点（v0.5.0 复查时补的）。
+ *  换的过程中网站上又发了一版（又来一次通知）就清掉，按钮恢复成能点的 */
+let updateRequested = false;
 const updateListeners = new Set<() => void>();
 pwa.onUpdateAvailable(() => {
   updateReady = true;
+  // 注册器按 worker 去重，再来一次就是又一版：上次点的那一版已经被顶掉了，按钮要恢复成能点的
+  updateRequested = false;
   for (const fn of updateListeners) fn();
 });
 
 
 export class TitleScene extends Phaser.Scene {
   private offlineNote?: Phaser.GameObjects.Text;
-  private updateBtn?: Phaser.GameObjects.Container;
+  private updateBtn?: Button;
   private settings?: SettingsPanel;
   /** 「能不能没网玩」过一会儿再查一次的定时器（重排画面时要先停掉旧的） */
   private offlineTimer?: Phaser.Time.TimerEvent;
@@ -150,7 +155,8 @@ export class TitleScene extends Phaser.Scene {
     const status = await pwa.offlineStatus();
     if (!this.offlineNote?.active) return;
     if (status === 'ready') this.offlineNote.setText('✓ 已经可以没网玩了');
-    else if (status === 'partial') this.offlineNote.setText('音乐还在下载，没网也能玩');
+    // 后台在下的还有结尾的四张插图（没下完时结尾先用门脸图代替；Astra 审查 D7 第 14 条）
+    else if (status === 'partial') this.offlineNote.setText('音乐和插图还在下载，没网也能玩');
     else this.offlineNote.setText('');
     if (status !== 'ready') {
       this.offlineTimer?.remove();
@@ -159,7 +165,15 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private showUpdate(): void {
-    if (this.updateBtn?.active || this.leaving) return;
+    if (this.leaving) return;
+    if (this.updateBtn?.active) {
+      // 按钮已经在（可能停在「正在更新…」）：又来了一版，就恢复成能点的
+      if (!updateRequested) {
+        this.updateBtn.setLabel('有新版本\n点一下更新');
+        this.updateBtn.setEnabled(true);
+      }
+      return;
+    }
     const canvas = this.game.canvas;
     const safe = safeAreaInGame(canvas);
     // 放在左边窗户那一块（不挡屋顶上的标题字，也不挡下面一排按钮），两行字，按钮紧凑一点
@@ -167,8 +181,26 @@ export class TitleScene extends Phaser.Scene {
     const bw = bh * 2.3;
     this.updateBtn = button(this, safe.left + bw / 2, this.scale.height * 0.47, {
       kind: 'paper', label: '有新版本\n点一下更新', w: bw, h: bh, pt: 18,
-      onTap: () => pwa.applyUpdate(),
+      onTap: () => {
+        if (!pwa.applyUpdate()) {
+          // 其实没有等着换上的新版本（万一误报）：把按钮收起来，不卡在「正在更新…」
+          updateReady = false;
+          if (this.updateBtn) this.tweens.killTweensOf(this.updateBtn);
+          this.updateBtn?.destroy();
+          this.updateBtn = undefined;
+          return;
+        }
+        // 换上新版要一会儿：字改成「正在更新」、不让再点。新版好了，停在标题上就马上刷新；
+        // 这时去了营业，就等打完回到地图（或标题）再刷新，不丢掉打了一半的一天（src/systems/pwa/swap.ts）
+        updateRequested = true;
+        this.updateBtn?.setLabel('正在更新…');
+        this.updateBtn?.setEnabled(false);
+      },
     });
+    if (updateRequested) {
+      this.updateBtn.setLabel('正在更新…');
+      this.updateBtn.setEnabled(false);
+    }
     this.tweens.add({ targets: this.updateBtn, angle: { from: -1.5, to: 1.5 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 

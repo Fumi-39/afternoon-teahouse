@@ -72,12 +72,28 @@ button:focus-visible{outline:3px solid var(--jade);outline-offset:3px}
 .big:active{transform:translateY(2px);box-shadow:0 2px 0 var(--wood2)}
 .link{display:block;margin:10px auto 0;min-height:48px;min-width:48px;padding:0 16px;border:0;background:none;color:var(--muted);font-size:17px;text-decoration:underline}
 .note{margin:0 0 14px;padding:8px 12px;border-radius:12px;background:#e6f0ea;color:#24564b;font-size:16px;line-height:1.45;text-align:left}
+/* 卡片比屏幕高（小屏幕）时，「知道了」贴在卡片底下，不用滑到最下面才看得到（v0.5.0，自动测试发现的） */
+.card .big{position:sticky;bottom:0;z-index:1}
+.card{scroll-padding-bottom:72px} /* 滚到某一步时，停在贴底的「知道了」上面，不被它盖住 */
 /* 横着拿的时候屏幕矮，说明分成两栏，避免要滚动 */
 @media (orientation:landscape){
   .card.wide{max-width:780px;padding:16px 20px 14px}
   .card.wide h2{font-size:26px}
   .card.wide .steps{grid-template-columns:1fr 1fr;margin:10px 0 12px}
   .card.wide .note{margin-bottom:10px}
+}
+/* 横着拿、屏幕更矮（iPhone 在 Safari 里横着只有 380 左右高）：间距收紧，最下面的说明和「知道了」并排，
+   15 Plus 上整张「放到手机桌面」不用滚动（v0.5.0，自动测试发现原来要滚 67 像素才看得到「知道了」） */
+@media (orientation:landscape) and (max-height:500px){
+  .card.wide{padding:12px 18px 12px}
+  .card.wide h2{font-size:24px}
+  .card.wide p{margin:2px 0}
+  .card.wide .steps{margin:8px 0 10px;gap:8px}
+  .card.wide .steps li{padding:7px 12px;line-height:1.35}
+  #ovHome .card.wide{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}
+  #ovHome .card.wide>*{grid-column:1/-1}
+  #ovHome .card.wide>.note{grid-column:1;margin:0}
+  #ovHome .card.wide>.big{grid-column:2;width:auto;min-width:180px;padding:0 28px}
 }
 
 /* ---------- 微信里：请用 Safari 打开 ---------- */

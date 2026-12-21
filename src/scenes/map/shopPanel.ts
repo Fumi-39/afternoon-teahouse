@@ -134,7 +134,8 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
   // 买下、收起来、摆出来以后整排重画，新的按钮正好出现在手指底下：习惯性连点两下的话，第二下会把刚买的装修又收起来。
   // 重画以后这一小会儿，卡片上的按钮不接（v0.4.3 复查时发现的）
   let lockedUntil = 0;
-  const locked = () => scene.time.now < lockedUntil;
+  // 刚买过、刚切过页，或者小铺已经在关了（关的那一下还看得见、还点得到）：先不接着买（Astra 审查 D7 第 3 条）
+  const locked = () => scene.time.now < lockedUntil || !modal.isOpen();
 
   const showWallet = () => wallet.setText(`钱包里有 ${services.save.wallet} 文`);
 

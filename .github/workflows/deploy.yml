@@ -29,7 +29,8 @@ jobs:
       - run: npm ci
       # 先跑测试：有一项不过就停在这里，不会把有问题的版本发出去（Fumi 2026-12-08 同意加的）
       - run: npm test
-      - run: npm run build
+      # 正式版打包（v0.5.0 起）：网址后加 ?debug=1（跳关、加钱）、?slow 这些调试开关在线上都不起作用
+      - run: npm run build:release
       - run: npm run check:size
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

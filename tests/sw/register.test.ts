@@ -227,12 +227,14 @@ test('初装失败后拿到新的登记，回到前台只让当前登记检查�
   assert.deepEqual(updates, ['当前']);
 });
 
-test('持续通知其他页面换版，只在自己要求的 worker 接管时刷新一次', async t => {
+test('持续通知换版；自己要求的 worker 接管时也通知（标记 requested），刷不刷新交给订阅的画面', async t => {
+  // v0.5.0 起（Astra 审查 D7 第 7 条）：有画面订阅时，自己要的那一版也不在这里直接刷新，
+  // 由 swap.ts 决定（停在标题、地图上马上刷，营业到一半等回去再刷）
   const { pwa, reg, changeController, reloads } = await openPage(t);
-  let notices = 0;
-  pwa.onControllerChange(() => { notices++; });
+  const notices: boolean[] = [];
+  pwa.onControllerChange(requested => { notices.push(requested); });
   changeController(new Worker());
-  assert.equal(notices, 1);
+  assert.deepEqual(notices, [false]);
   const waiting = new Worker();
   reg.waiting = waiting;
   const messages: unknown[] = [];
@@ -243,12 +245,86 @@ test('持续通知其他页面换版，只在自己要求的 worker 接管时刷
   pwa.applyUpdate();
   assert.deepEqual(messages, [{ type: 'SKIP_WAITING' }]);
   changeController(new Worker());
-  assert.equal(notices, 2);
+  assert.deepEqual(notices, [false, false]);
+  changeController(waiting);
+  assert.deepEqual(notices, [false, false, true]);
+  changeController(new Worker());
+  assert.deepEqual(notices, [false, false, true, false]);
+  assert.equal(reloads(), 0);
+});
+
+test('第一次安装时新 worker 先接管页面、才送来 installed，不算新版本；旧版管着时装好的才算', async t => {
+  // v0.5.0：三组浏览器测试都抓到，页面一忙，WebKit 会先 clients.claim() 让刚装好的接管，
+  // 再送 'installed'，原来只看「有没有 controller」，第一次打开就冒出点了没用的「有新版本」
+  const { pwa, reg, container } = await openPage(t);
+  container.controller = null;
+  reg.active = null;
+  const first = new Worker();
+  first.state = 'installing';
+  reg.installing = first;
+  let notices = 0;
+  const onUpdate = () => { notices++; };
+  pwa.onUpdateAvailable(onUpdate);
+  await pwa.register();
+  await turn();
+  container.controller = first;
+  first.state = 'installed';
+  first.dispatchEvent(new Event('statechange'));
+  assert.equal(notices, 0, '第一次安装不是新版本');
+  assert.equal(pwa.applyUpdate(), false, '没有等着的新版本，applyUpdate 告诉画面换不了');
+
+  // 没人管着的页面（直接从网上打开的）看到等着的 worker，也不提示
+  container.controller = null;
+  reg.waiting = new Worker();
+  pwa.onUpdateAvailable(onUpdate);
+  assert.equal(notices, 0);
+
+  // 旧版管着页面时装好的新版才提示，applyUpdate 真的去换
+  container.controller = first;
+  const second = new Worker();
+  second.state = 'installing';
+  reg.installing = second;
+  reg.dispatchEvent(new Event('updatefound'));
+  second.state = 'installed';
+  reg.installing = null;
+  reg.waiting = second;
+  second.dispatchEvent(new Event('statechange'));
+  assert.equal(notices, 1);
+  const messages: unknown[] = [];
+  second.postMessage = data => messages.push(data);
+  assert.equal(pwa.applyUpdate(), true);
+  assert.equal(pwa.applyUpdate(), true, '已经在换了也算');
+  assert.deepEqual(messages, [{ type: 'SKIP_WAITING' }]);
+});
+
+test('等着的新版本收不到消息（postMessage 出错）时，applyUpdate 返回 false，再点一次还会重试', async t => {
+  // 标题画面靠这个 false 把「有新版本」收起来，不会一直停在「正在更新…」（v0.5.0 复查时补的）
+  const { pwa, reg } = await openPage(t);
+  await pwa.register();
+  await turn();
+  const waiting = new Worker();
+  reg.waiting = waiting;
+  let tries = 0;
+  waiting.postMessage = () => { tries++; throw new Error('消息发不出去'); };
+  assert.equal(pwa.applyUpdate(), false);
+  const messages: unknown[] = [];
+  waiting.postMessage = data => { tries++; messages.push(data); };
+  assert.equal(pwa.applyUpdate(), true, '上一次没发出去，不算「已经在换了」');
+  assert.equal(tries, 2);
+  assert.deepEqual(messages, [{ type: 'SKIP_WAITING' }]);
+});
+
+test('没有画面订阅时，自己要求的 worker 接管就直接刷新一次', async t => {
+  const { pwa, reg, changeController, reloads } = await openPage(t);
+  const waiting = new Worker();
+  reg.waiting = waiting;
+  await pwa.register();
+  await turn();
+  pwa.applyUpdate();
+  changeController(new Worker());
   assert.equal(reloads(), 0);
   changeController(waiting);
-  assert.equal(notices, 2);
   assert.equal(reloads(), 1);
   changeController(new Worker());
-  assert.equal(notices, 3);
   assert.equal(reloads(), 1);
 });

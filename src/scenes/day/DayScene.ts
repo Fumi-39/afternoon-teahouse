@@ -2,7 +2,7 @@
 // 规则全在 DaySim 里（docs/rules.md），这里只管：把玩家点的东西告诉规则，再按规则返回的事件播动画和声音。
 import Phaser from 'phaser';
 import { DaySim } from '../../game/rules/daySim';
-import type { CustomerState, DayEvent, DayPlan, ItemId, Spot } from '../../game/rules/types';
+import type { CustomerState, DayEvent, DayPlan, DayResult, ItemId, Spot } from '../../game/rules/types';
 import { DAYS, DAY_TITLES, LAST_DAY } from '../../data/days';
 import { HINTS, STORY, TUTORIAL } from '../../data/lines';
 import { ENDING_AFTER_DAY } from '../../data/ending';
@@ -63,6 +63,8 @@ export class DayScene extends Phaser.Scene {
   private layoutW = 0;
   /** 画面被盖住时停下了，等露出来再弹「休息一下」 */
   private pendingPause = false;
+  /** 这一天的成绩记进存档了没有（打烊那一刻就记，只记一次） */
+  private recorded: DayResult | null = null;
   /** 进来的时候是竖着拿的（画面按竖屏的宽度排的）：横过来以后、还没开门营业，就按横屏重新排一次 */
   private builtCovered = false;
   /** 正在倒掉的是凉了的东西（飞去小木桶的那一个也画成凉的颜色） */
@@ -106,6 +108,7 @@ export class DayScene extends Phaser.Scene {
     this.hintHide = undefined;
     this.remainingShown = -1;
     this.pendingPause = false;
+    this.recorded = null;
     this.dayData = data;
     this.builtCovered = this.isCovered();
 
@@ -279,7 +282,12 @@ export class DayScene extends Phaser.Scene {
   }
 
   private leave(go: () => void): void {
+    // 只走一次：淡出的这一会儿接着点别的按钮（结算面板点了「回到地图」又点「再玩一次」），
+    // 不再登记第二次，不然两个场景会同时跑起来（Astra 审查 D7 第 1 条）。
+    // 输入也先关上（结算、暂停面板的按钮自己接点击，modal 拦不住）；进下一个场景时 Phaser 会自己打开
+    if (this.modal === 'leaving') return;
     this.modal = 'leaving';
+    this.input.enabled = false;
     this.cameras.main.fadeOut(280, 0x3b, 0x26, 0x18);
     this.cameras.main.once('camerafadeoutcomplete', go);
   }
@@ -970,7 +978,10 @@ export class DayScene extends Phaser.Scene {
     (this.plan.steamers ?? []).forEach((p, i) => {
       if (!base.includes(p.item)) return;
       const stove = this.counter.stoves[i];
-      if (stove) this.hint(`hint-steam-${p.item}`, HINTS.steamFirst, { x: stove.x, y: this.L.baseY - stove.displayHeight - 4 });
+      // 蒸笼空着才说（先蒸上备着的，就不用说「点一下蒸笼」了，下次空着再说）；照着点了、开始蒸了，
+      // 小手和这句马上收起来，不盖住进度圈（v0.5.0，自动测试看到的）
+      const idle = () => this.sim.state.steam[i]?.phase === 'idle';
+      if (stove) this.hint(`hint-steam-${p.item}`, HINTS.steamFirst, { x: stove.x, y: this.L.baseY - stove.displayHeight - 4 }, false, idle, () => !idle());
     });
     // 第一次点红茶、菊花茶：告诉在哪个罐子
     for (const tea of ['red', 'chrysanthemum'] as const) {
@@ -1036,6 +1047,7 @@ export class DayScene extends Phaser.Scene {
    * 第一次碰到时提示一次（记进存档，以后不再提示）。
    * still：排在后面、轮到它时再看一眼还该不该说（比如小手要指的那样东西还在不在）；不该说就这次不说，下次碰到再说。
    * msg 也可以是一个函数：轮到它说的时候再挑哪一句（比如那样东西这时候是不是拿在手上）；pointAt 也一样（小手指哪里）
+   * doneWhen：玩家已经照着做了（比如蒸笼开始蒸了）：这句和小手提前收起来，不等满 3.8 秒
    */
   private hint(
     id: string,
@@ -1043,28 +1055,61 @@ export class DayScene extends Phaser.Scene {
     pointAt?: { x: number; y: number } | (() => { x: number; y: number }),
     fromBelow = false,
     still?: () => boolean,
+    doneWhen?: () => boolean,
   ): void {
     if (this.tut || hasSeen(id)) return;
     if (still && !still()) return;
+    // 正在暂停（或别的弹窗开着）、画面被「请横过来」盖着：先不说、也不记成看过，等关了再说。
+    // 不然提示会在「休息一下」后面出来又收起，以后再也不提醒（Astra 审查 D7 第 10 条）。
+    // 不去停 Phaser 的计时器：它停了不会自己恢复，从暂停面板重新开始以后会卡住
+    if (this.modal || this.pendingPause || this.isCovered()) {
+      this.time.delayedCall(300, () => {
+        if (this.stage === 'business') this.hint(id, msg, pointAt, fromBelow, still, doneWhen);
+      });
+      return;
+    }
     // 上一条第一次提示还没看完：排在它后面再说，不把它挤掉（挤掉了就再也看不到了）
     const wait = this.hintUntil - this.time.now;
     if (wait > 0) {
       this.time.delayedCall(wait + 200, () => {
-        if (this.stage === 'business') this.hint(id, msg, pointAt, fromBelow, still);
+        if (this.stage === 'business') this.hint(id, msg, pointAt, fromBelow, still, doneWhen);
       });
       return;
     }
     rememberSeen(id);
-    this.hintUntil = this.time.now + 3800;
-    this.toast.show(typeof msg === 'function' ? msg() : msg, 3800);
+    const until = this.time.now + 3800;
+    this.hintUntil = until;
+    const toastId = this.toast.show(typeof msg === 'function' ? msg() : msg, 3800);
     const p = typeof pointAt === 'function' ? pointAt() : pointAt;
+    let hide: Phaser.Time.TimerEvent | undefined;
     if (p) {
       this.pointer.point(p.x, p.y, fromBelow);
-      this.hintHide = this.time.delayedCall(3800, () => {
+      hide = this.hintHide = this.time.delayedCall(3800, () => {
         this.hintHide = undefined;
         if (!this.tut) this.pointer.hide();
       });
     }
+    if (!doneWhen) return;
+    // 照着做了就提前收：每 0.15 秒看一眼，这一条已经被收起（hintUntil 变了）或者到时间了就不看了
+    const check = this.time.addEvent({
+      delay: 150,
+      loop: true,
+      callback: () => {
+        if (this.hintUntil !== until || this.time.now >= until) {
+          check.remove();
+          return;
+        }
+        if (!doneWhen()) return;
+        check.remove();
+        this.toast.hideIf(toastId);
+        if (hide && this.hintHide === hide) {
+          hide.remove();
+          this.hintHide = undefined;
+          if (!this.tut) this.pointer.hide();
+        }
+        this.hintUntil = this.time.now;
+      },
+    });
   }
 
   /**
@@ -1188,8 +1233,21 @@ export class DayScene extends Phaser.Scene {
     if (this.stage !== 'business') return;
     this.stage = 'closing';
     this.select(null);
+    // 打烊那一刻就存档：结算面板 1.2 秒后才出来，这一会儿关掉游戏也不会丢掉这一天（Astra 审查 D7 第 9 条）
+    this.recordOnce();
     this.toast.show('今天的客人都招待完啦！', 1600);
     this.time.delayedCall(1200, () => this.showResults());
+  }
+
+  /** 把这一天的成绩记进存档，只记一次（打烊以后规则不再走，什么时候算出来的成绩都一样） */
+  private recordOnce(): DayResult {
+    if (this.recorded) return this.recorded;
+    const r = this.sim.result();
+    recordDay({ day: r.day, total: r.total, stars: r.stars });
+    // 第 2 天起：打完过一次，教学用的那位客人以后就是普通客人（第 1 天的在手把手教完时记）
+    if (this.plan.day > 1) rememberSeen(`tut-${this.plan.day}`);
+    this.recorded = r;
+    return r;
   }
 
   private showResults(): void {
@@ -1198,10 +1256,7 @@ export class DayScene extends Phaser.Scene {
     this.modal = 'results';
     this.toast.hide(true);
     this.pointer.hide();
-    const r = this.sim.result();
-    recordDay({ day: r.day, total: r.total, stars: r.stars });
-    // 第 2 天起：打完过一次，教学用的那位客人以后就是普通客人（第 1 天的在手把手教完时记）
-    if (this.plan.day > 1) rememberSeen(`tut-${this.plan.day}`);
+    const r = this.recordOnce();
     services.audio.playMusic('rest');
     // 下一天开了（这一天最好的成绩有一颗星以上，docs/rules.md 第 7 节；上面刚记过这一次）、后面还有：可以接着玩下一天。
     // 按最好的成绩算：以前过了的一天再玩一次、这次没拿到星，也照样能去下一天

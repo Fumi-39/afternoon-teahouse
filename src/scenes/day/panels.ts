@@ -106,8 +106,12 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
     }
     show();
   };
-  shade.on('pointerup', next);
-  box.setSize(pw, ph).setInteractive().on('pointerup', next);
+  // 来电、系统手势打断了手指（touchcancel），Phaser 照样发 pointerup：这种不算点了一下，不翻句（v0.5.0）
+  const tapNext = (p: Phaser.Input.Pointer) => {
+    if (!p.wasCanceled) next();
+  };
+  shade.on('pointerup', tapNext);
+  box.setSize(pw, ph).setInteractive().on('pointerup', tapNext);
   next();
 }
 
@@ -156,6 +160,8 @@ export class Toast {
   private readonly scene: Phaser.Scene;
   private box?: Phaser.GameObjects.Container;
   private timer?: Phaser.Time.TimerEvent;
+  /** 第几条（show 返回它；hideIf 只收起还在显示的那一条，不误收后来的） */
+  private seq = 0;
 
   /**
    * band：提示条能用的左右范围（营业画面里在左上角纸牌和「还有 N 位客人」之间，不挡住它们）。
@@ -164,10 +170,11 @@ export class Toast {
     this.scene = scene;
   }
 
-  /** ms 为 0：一直显示，直到下一句或 hide() */
-  show(msg: string, ms = 3200): void {
+  /** ms 为 0：一直显示，直到下一句或 hide()。返回这一条的编号（给 hideIf 用） */
+  show(msg: string, ms = 3200): number {
     const scene = this.scene;
     this.hide(true);
+    const id = ++this.seq;
     const safe = safeAreaInGame(scene.game.canvas);
     const v = viewRect(scene);
     const W = v.w;
@@ -191,6 +198,12 @@ export class Toast {
     scene.tweens.add({ targets: box, alpha: 1, y: box.y + 20, duration: 220, ease: 'Quad.out' });
     this.box = box;
     if (ms > 0) this.timer = scene.time.delayedCall(ms, () => this.hide());
+    return id;
+  }
+
+  /** 第 id 条还在显示（没被后来的换掉）才收起 */
+  hideIf(id: number): void {
+    if (this.box && this.seq === id) this.hide();
   }
 
   hide(now = false): void {
