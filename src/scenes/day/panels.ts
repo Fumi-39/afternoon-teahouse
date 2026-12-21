@@ -276,6 +276,10 @@ export interface ResultsOpts {
   nextTitle?: string;
   /** 按钮上写什么（不写是「下一天 ▶」） */
   nextLabel?: string;
+  /** 小费里有多少是装修多给的（「店面雅致」，docs/rules.md 第 10 节）；0 或不写就不显示 */
+  decorTips?: number;
+  /** 右边星星下面再写一行（比如「小铺里有 2 样东西买得起了」） */
+  shopNote?: string;
 }
 
 export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
@@ -318,6 +322,10 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   box.add(totalText);
   y += 60;
   box.add(text(scene, lx, y, `招待了 ${r.servedCount} 位客人　最多连击 ${r.bestCombo} 位`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
+  if (o.decorTips && o.decorTips > 0) {
+    y += 40;
+    box.add(text(scene, lx, y, `店面雅致：客人多给了 ${o.decorTips} 文小费`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
+  }
 
   // 右边：三颗星，一颗一颗亮
   const rx = pw / 4 - 10;
@@ -333,6 +341,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   box.add(
     text(scene, rx, starY + 170, o.onNext ? (o.nextTitle ?? '') : good ? '明天的故事还在准备中' : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
   );
+  if (o.shopNote) box.add(text(scene, rx, starY + 220, o.shopNote, 16, { bold: true, color: COLOR.red }).setOrigin(0.5, 0));
 
   // 下面：按钮。能去下一天时三个（下一天是木牌，最显眼），不然两个
   const bh = unitsForPt(56, canvas);
@@ -341,7 +350,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
     // 按钮之间隔 40，两边离纸边的红框还留一点（不压在红框上）
     const gap = 40;
     const bw = Math.min(bh * 3.3, (pw - 2 * inset - 2 * gap - 24) / 3);
-    const home = button(scene, -(bw + gap), by, { kind: 'paper', label: '回到门口', w: bw, h: bh, pt: 20, onTap: o.onHome });
+    const home = button(scene, -(bw + gap), by, { kind: 'paper', label: '回到地图', w: bw, h: bh, pt: 20, onTap: o.onHome });
     const again = button(scene, 0, by, { kind: 'paper', label: good ? '再玩一次' : '再试一次', w: bw, h: bh, pt: 20, onTap: o.onAgain });
     const next = button(scene, bw + gap, by, { kind: 'wood', label: o.nextLabel ?? '下一天 ▶', w: bw, h: bh, pt: 20, onTap: o.onNext });
     box.add([home, again, next]);
@@ -350,7 +359,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
       kind: 'wood', label: good ? '再玩一次' : '再试一次', w: bh * 3.3, h: bh, pt: 20, onTap: o.onAgain,
     });
     const home = button(scene, pw / 4 - 10, by, {
-      kind: 'paper', label: '回到门口', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
+      kind: 'paper', label: '回到地图', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
     });
     box.add([again, home]);
   }

@@ -17,6 +17,8 @@ const defaults: SaveData = {
   days: {},
   settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 },
   seen: [],
+  owned: [],
+  off: [],
 };
 
 function storedWallet(wallet: number) {
@@ -46,6 +48,8 @@ test('空存储读出默认值，保存后重新打开能读回完整内容', ()
     days: { '2': { bestStars: 2, bestTotal: 35, plays: 1 } },
     settings: { relaxed: true, musicVolume: 0, sfxVolume: 1 },
     seen: ['开门', '泡茶'],
+    owned: ['dish', 'lanterns'],
+    off: ['lanterns'],
   };
   assert.equal(store.save(data), true);
   const reopened = createSaveStore(storage);
@@ -385,7 +389,7 @@ test('第 1 版存档升到第 2 版：轻松模式关一次，别的照旧；�
   };
   const storage = new MemoryStorage([[SAVE_KEY, JSON.stringify(v1)]]);
   const store = createSaveStore(storage);
-  assert.deepEqual(store.load(), { ...v1, version: SAVE_VERSION, settings: { ...v1.settings, relaxed: false } });
+  assert.deepEqual(store.load(), { ...v1, version: SAVE_VERSION, settings: { ...v1.settings, relaxed: false }, owned: [], off: [] });
   assert.equal(store.lastLoad, 'migrated');
   // 升级以后玩家自己打开，存成第 2 版，再读还是开着
   const turnedOn = { ...store.load(), settings: { ...v1.settings, relaxed: true } };
@@ -399,4 +403,44 @@ test('第 1 版存档升到第 2 版：轻松模式关一次，别的照旧；�
     assert.equal(s.load().settings.relaxed, false);
     assert.equal(s.lastLoad, 'migrated');
   }
+});
+
+test('第 2 版存档升到第 3 版：小铺是空的，钱包、星星、设置、看过的提示都原样留着', () => {
+  const v2 = {
+    version: 2, wallet: 830,
+    days: { '1': { bestStars: 3, bestTotal: 257, plays: 2 }, '2': { bestStars: 2, bestTotal: 400, plays: 1 } },
+    settings: { relaxed: true, musicVolume: 0.4, sfxVolume: 0.9 },
+    seen: ['tut-1', 'story-2'],
+  };
+  const storage = new MemoryStorage([[SAVE_KEY, JSON.stringify(v2)]]);
+  const store = createSaveStore(storage);
+  assert.deepEqual(store.load(), { ...v2, version: SAVE_VERSION, owned: [], off: [] });
+  assert.equal(store.lastLoad, 'migrated');
+  // 写回去就是第 3 版
+  assert.equal(store.save(store.load()), true);
+  assert.equal(JSON.parse(storage.get(SAVE_KEY)!).version, 3);
+});
+
+test('小铺的编号：只留字符串、去重、最多 50 个；不认识的编号（以后版本的东西）原样留着', () => {
+  const many = Array.from({ length: 60 }, (_, i) => `x${i}`);
+  const dirty = {
+    version: SAVE_VERSION,
+    owned: ['dish', 7, 'dish', null, 'future-thing', '', 'a'.repeat(41)],
+    off: 'lanterns',
+  };
+  const loaded = createSaveStore(new MemoryStorage([[SAVE_KEY, JSON.stringify(dirty)]])).load();
+  assert.deepEqual(loaded.owned, ['dish', 'future-thing']);
+  assert.deepEqual(loaded.off, []);
+  const big = createSaveStore(new MemoryStorage([[SAVE_KEY, JSON.stringify({ version: SAVE_VERSION, owned: many, off: many })]])).load();
+  assert.deepEqual(big.owned, many.slice(10));
+  assert.deepEqual(big.off, many.slice(10));
+});
+
+test('第 1 版存档一路升到第 3 版', () => {
+  const v1 = { version: 1, wallet: 9, settings: { relaxed: true }, seen: ['tut-1'] };
+  const s = createSaveStore(new MemoryStorage([[SAVE_KEY, JSON.stringify(v1)]]));
+  const data = s.load();
+  assert.equal(s.lastLoad, 'migrated');
+  assert.equal(data.settings.relaxed, false);
+  assert.deepEqual([data.wallet, data.owned, data.off, data.seen], [9, [], [], ['tut-1']]);
 });

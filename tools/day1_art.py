@@ -59,6 +59,19 @@ KINDS = {
     # 学生妹妹（第 4 天起）：比奶奶、小哥小一号，框的高度是 character 的 0.9（src/data/figures.ts 的 KIND_SIZE；
     # Fumi 2026-12-20 说她应该稍微小一点）。改了比例要同时改那边和下面 TRIOS 里她坐姿的高度
     "child": {**sd.KINDS["character"], "box_pt": (110, 135)},
+    # 小铺（2026-12-21 卡 D10，v0.4.3）。框按游戏里最大的用处定：小铺卡片上的图约 200×110 单位，
+    # 店堂里按 src/scenes/day/shopDecor.ts 写的宽度缩小。
+    # 摆在柜台、茶桌上的（瓜子碟；铜壶用上面的 "kettle"）和别的柜台东西一样描边；
+    # 挂在店堂里的四样不描边：和店堂背景里画的灯笼、柜子一样是画出来的样子。而且描边是沿所有透明的边画的，
+    # 鸟笼笼条之间、宫灯的穗子、留声机的镂空都会被描粗
+    "shop_dish": {"box_pt": (100, 50), "outline_px": 1.5, "soft_edge": False, "aa": True},
+    # 留声机：店堂里用连小花几的整件（gramophone_stand，游戏里 270 单位高）；小铺卡片上的图（gramophone）从同一张原图里
+    # 只切出留声机（见下面 BOTTOM_CUTS），连花几的整件太瘦高，放进卡片的图框里留声机只有一点点大
+    "gramophone": {"box_pt": (80, 80), "outline_px": 0.0, "soft_edge": False},
+    "gramophone_stand": {"box_pt": (60, 135), "outline_px": 0.0, "soft_edge": False},
+    "palace_lantern": {"box_pt": (80, 120), "outline_px": 0.0, "soft_edge": False},
+    "landscape_scroll": {"box_pt": (230, 90), "outline_px": 0.0, "soft_edge": False},
+    "bird_cage": {"box_pt": (64, 96), "outline_px": 0.0, "soft_edge": False},
 }
 
 # 坐着的客人（2026-12-11 C8）：一张图里从左到右画了「等着、不耐烦、开心」三个姿势。
@@ -142,7 +155,58 @@ JOBS = [
     ("d8-2_student_happy_v2.png", "child", ["student_happy"]),
     ("d8-3_student_impatient_v1.png", "child", ["student_impatient"]),
     ("d8-4_student_angry_v2.png", "child", ["student_angry"]),
+    # v0.4.3 小铺的东西（2026-12-21 卡 D10，各 3 张）：小克挑的（帮手盲挑、核实员核对，见 ART_LOG「卡 D10」），等 Fumi 看
+    ("d10-2_kettle_brass_v3.png", "kettle", ["kettle_brass"]),
+    ("d10-3_seed_dish_v1.png", "shop_dish", ["shop_dish"]),
+    # 留声机：d10-4 摆在柜顶上会被气泡挡住，改用补画的「放在小花几上」（卡 D10b）
+    # 挑 v1（帮手盲挑、核实员核对都选它）：唱针落在唱片最里圈的黑纹上，v2 的针在红标签上、v3 的针戳在中心轴上
+    ("d10-8_gramophone_stand_v1.png", "gramophone_stand", ["gramophone_stand"]),
+    ("d10-8_gramophone_stand_v1.png", "gramophone", ["gramophone"]),
+    ("d10-5_palace_lantern_v1.png", "palace_lantern", ["palace_lantern"]),
+    ("d10-6_landscape_scroll_v2.png", "landscape_scroll", ["landscape_scroll"]),
+    ("d10-7_bird_cage_v3.png", "bird_cage", ["bird_cage"]),
 ]
+
+# 去背景以后、缩小之前，把某些框里半透明的像素清掉（坐标是原图的像素，左上右下；透明度低于门槛的变成全透明）。
+# bird_cage：d10-7 v3 笼子左边一道、左上一团画了半透明的黄色反光（透明度 40～200），夹在笼条之间，
+# 挂到门口会看到一团黄雾。笼条本身不透明（253），清的只是缝里的雾和笼条边上一两个原图像素（缩小 8 倍后看不出）
+# gramophone_stand：d10-8 v1 前后腿之间的窄缝（6～9 像素）里有一层很淡的膜（透明度 16～40），白底上放大能看出一丝粉色
+ALPHA_CUTS: dict[str, list[tuple[tuple[int, int, int, int], int]]] = {
+    "bird_cage": [((175, 600, 265, 830), 230), ((215, 420, 400, 560), 230)],
+    "gramophone_stand": [((574, 1075, 582, 1341), 50), ((210, 1090, 219, 1191), 50)],
+}
+
+# 去背景以后、缩小之前，只留上半截（坐标是原图的像素）：(从第几行起全部不要, 底座那一条从第几行起, 底座左边, 底座右边)。
+# 底座那一条里，留声机木箱底座以外的像素（后面露出来的花几面）也不要。
+# gramophone：d10-8 v1 木箱底座的下沿在 854～856 行（深色描边），底座左右在 195～612；底座两边从 812 行起露出花几面
+BOTTOM_CUTS: dict[str, tuple[int, int, int, int]] = {
+    "gramophone": (858, 812, 195, 613),
+}
+
+# 上面两张表量的时候，原图是多大（宽, 高）。坐标是写死的原图像素：换了一张大小不同的原图（重画了），
+# 框会落到别处或者被悄悄截短，清错了也看不出来。所以大小对不上、框超出原图就停下来报错（v0.4.3 复查时加的）
+CUT_SRC_SIZE: dict[str, tuple[int, int]] = {
+    "bird_cage": (1024, 1536),
+    "gramophone_stand": (793, 1983),
+    "gramophone": (793, 1983),
+}
+
+
+def _check_cuts(name: str, size: tuple[int, int]) -> None:
+    """ALPHA_CUTS、BOTTOM_CUTS 的框和这张原图对得上（大小一样、框在图里、框不是空的）"""
+    if name not in ALPHA_CUTS and name not in BOTTOM_CUTS:
+        return
+    want = CUT_SRC_SIZE.get(name)
+    if want != size:
+        raise ValueError(f"{name}：原图是 {size[0]}×{size[1]}，量框时的原图是 {want}，换了原图要重新量 ALPHA_CUTS / BOTTOM_CUTS")
+    w, h = size
+    for (x0, y0, x1, y1), _ in ALPHA_CUTS.get(name, []):
+        if not (0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h):
+            raise ValueError(f"{name}：ALPHA_CUTS 的框 {(x0, y0, x1, y1)} 超出原图 {w}×{h} 或者是空的")
+    if name in BOTTOM_CUTS:
+        bottom, band, x0, x1 = BOTTOM_CUTS[name]
+        if not (0 <= band < bottom <= h and 0 <= x0 < x1 <= w):
+            raise ValueError(f"{name}：BOTTOM_CUTS {BOTTOM_CUTS[name]} 超出原图 {w}×{h} 或者是空的")
 
 # ③ 已经处理好的成品，直接拿来用（art_processed/b/ 里的文件 → 游戏里的名字）
 COPIES = {
@@ -203,6 +267,15 @@ SIP_LIDS = [
     (545, 257, 583, 278),
     (615, 240, 641, 255),  # 右眼上面的弯线（紧贴睫毛的两三个像素同样擦不到）
 ]
+# 第一章的老街地图（2026-12-21 卡 D10，v0.4.3）：和剧情插图一样整张不去背景、调暖色、加宣纸纹理，
+# 不缩放（原图 887 高，游戏里铺满 860 高的画面），存进 src/assets/day/（标题画面一起载入，点「继续营业」就到地图）。
+# 换了地图要重新量 src/data/map.ts 里每一天的位置。
+# 用 v2（盲挑的评审排 v1 第一）：评审扣 v2 最重的一条是「老茶亭大半在顶上一成半里，钱包放右上就挡没了」，
+# 是按「顶上一成半有一条界面」的假设扣的；实际地图顶边对齐、钱包在左上、右上角空着，老茶亭整个露出来；v2 的桂花树长在院子里、学堂门里有小桌凳、左边石桥两头都看得清接到岸上，
+# 这三处 v1 都不如它（核实员也这么说）。v2 剩下的毛病：底下两个角有截断的屋顶（大半被按钮盖住）、后岸远处一小段石阶下到水边（旁边有船）
+MAP_SRC = "d10-1_map_v2.png"
+MAP_H = 887
+
 SCENE_FIXES: dict[str, list[tuple[str, tuple[int, int, int, int]]]] = {
     "c1_sip": [("erase_lines", b) for b in SIP_LINES + SIP_LIDS],
     # 只框炉口：上面 304 行以上是炉沿和铜壶底，下面 310 行起是柜台面（铜和木头也偏橘，不能碰）
@@ -269,6 +342,20 @@ def process(src: str, kind: str, names: list[str]) -> None:
     original = Image.open(path)
     original.load()
     cut, method = sd.cut_out(original)
+    for name in names:
+        _check_cuts(name, original.size)
+        for (x0, y0, x1, y1), keep_from in ALPHA_CUTS.get(name, []):
+            arr = np.asarray(cut).copy()
+            blk = arr[y0:y1, x0:x1, 3]
+            blk[blk < keep_from] = 0
+            cut = Image.fromarray(arr, "RGBA")
+        if name in BOTTOM_CUTS:
+            bottom, band, x0, x1 = BOTTOM_CUTS[name]
+            arr = np.asarray(cut).copy()
+            arr[bottom:, :, 3] = 0
+            arr[band:bottom, :x0, 3] = 0
+            arr[band:bottom, x1:, 3] = 0
+            cut = Image.fromarray(arr, "RGBA")
     n = len(names)
     cut = sd.clean_alpha(cut) if n > 1 else sd.trim(sd.clean_alpha(cut))
     parts = sd.split_parts(cut, n) if n > 1 else [cut]
@@ -518,21 +605,21 @@ def apply_fixes(original: Image.Image, fixes: list[tuple[str, tuple[int, int, in
     return Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGB")
 
 
-def process_scene(src: str, name: str) -> None:
-    """章末剧情的整幅插图：整张缩放到 STORY_H 高，调成午后（傍晚）的暖色、加一层很淡的宣纸纹理，存成 webp"""
+def process_scene(src: str, name: str, out_dir: Path = STORY_OUT, height: int = STORY_H) -> None:
+    """整幅的图（章末剧情的插图、地图）：整张缩放到 height 高，调成午后（傍晚）的暖色、加一层很淡的宣纸纹理，存成 webp"""
     path = INBOX / src
     if not path.exists():
         print(f"跳过（还没有这张原图）：{src}")
         return
     original = apply_fixes(Image.open(path).convert("RGB"), SCENE_FIXES.get(name, []), name)
-    s = STORY_H / original.height
-    big = original.resize((round(original.width * s), STORY_H), Image.LANCZOS)
+    s = height / original.height
+    big = original.resize((round(original.width * s), height), Image.LANCZOS) if s != 1 else original
     rgb = sd.warm_grade(np.asarray(big).astype(np.float32))
     rgb = rgb * (1 + (sd.paper_texture(big.size, 1.0) - 1) * 0.6)[..., None]
     out = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
-    STORY_OUT.mkdir(parents=True, exist_ok=True)
-    out.save(STORY_OUT / f"{name}.webp", "WEBP", quality=82, method=6)
-    kb = (STORY_OUT / f"{name}.webp").stat().st_size / 1024
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out.save(out_dir / f"{name}.webp", "WEBP", quality=82, method=6)
+    kb = (out_dir / f"{name}.webp").stat().st_size / 1024
     print(f"{name}: {src}，原图 {original.width}×{original.height} → {out.width}×{out.height}（{out.width / out.height:.2f}:1），{kb:.0f}KB")
 
 
@@ -574,6 +661,111 @@ def make_bubble_mirror() -> None:
     print(f"bubble_r: bubble 的底下一条左右翻（小尾巴到右边）；{img.width}×{img.height}px，{kb:.1f}KB")
 
 
+# 小铺的「宫灯一对」（2026-12-21，v0.4.3）：宫灯是六角的、比原来的素面圆灯笼窄，直接盖上去两边和底下会露出一圈红边、
+# 一根红穗子。所以从 room.webp 上把两盏圆灯笼「抹掉」，存成两小块补丁，买了宫灯时先铺补丁、再挂宫灯（shopDecor.ts）。
+# 每盏灯笼（room.webp 坐标，2026-12-21 放大量的）：灯身椭圆（中心 x、y，半宽、半高），上金帽、下金帽、穗子三个框（左上右下）。
+# 挂绳（上金帽以上，LANTERN_CORD_Y 行以上）留着：宫灯挂在同一根绳上。
+LANTERN_SPOTS = {
+    "lantern_patch_l": ((846, 93, 58, 58), [(828, 30, 868, 47), (825, 137, 871, 161), (834, 157, 860, 218)]),
+    "lantern_patch_r": ((1738, 92, 57, 56), [(1719, 31, 1761, 46), (1716, 137, 1763, 159), (1730, 155, 1756, 216)]),
+}
+LANTERN_CORD_Y = 28
+# 补丁存成多大一块（room.webp 坐标，左上右下）；shopDecor.ts 的 LANTERN_PATCH 要写一样的左上角
+LANTERN_PATCH_BOX = {"lantern_patch_l": (760, 18, 932, 244), "lantern_patch_r": (1652, 18, 1824, 244)}
+# 右边那盏的穗子尾巴压在柜子顶板上（196 行以下）：这一小块用同一条顶板左右挪过来的一段直接盖上
+LANTERN_CABINET_Y = 196
+
+
+def _lantern_mask(room: np.ndarray, ellipse: tuple[int, int, int, int], boxes: list[tuple[int, int, int, int]]) -> np.ndarray:
+    h, w = room.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    cx, cy, hw, hh = ellipse
+    m = ((xx - cx) / hw) ** 2 + ((yy - cy) / hh) ** 2 <= 1
+    for x0, y0, x1, y1 in boxes:
+        m[y0:y1, x0:x1] = True
+    # 灯笼边上偏红的像素也算进来（墙是黄褐色，r-g 约 50；灯笼纸 100 以上）：不算的话补出来边上会洇开一圈粉红（试过）
+    red = (room[..., 0] - room[..., 1] > 72) & ndimage.binary_dilation(m, iterations=14)
+    m = ndimage.binary_dilation(m | red, iterations=4)
+    m[:LANTERN_CORD_Y] = False
+    return m
+
+
+def _best_shift(img: np.ndarray, mask: np.ndarray, forbid: np.ndarray, dxs, dys) -> tuple[int, int]:
+    """找一个左右（上下）挪动量：挪过去那一块的外圈和这里的外圈最像（减掉平均色以后比），并且挪过去的地方没有灯笼"""
+    ring = ndimage.binary_dilation(mask, iterations=10) & ~ndimage.binary_dilation(mask, iterations=2)
+    ys, xs = np.nonzero(ring)
+    my, mx = np.nonzero(mask)
+    h, w = mask.shape
+    best = None
+    for dy in dys:
+        for dx in dxs:
+            sy, sx = ys + dy, xs + dx
+            if sx.min() < 0 or sx.max() >= w or sy.min() < 0 or sy.max() >= h or forbid[my + dy, mx + dx].any():
+                continue
+            a, b = img[ys, xs], img[sy, sx]
+            s = (((a - a.mean(0)) - (b - b.mean(0))) ** 2).mean()
+            if best is None or s < best[0]:
+                best = (s, dx, dy)
+    if best is None:
+        raise ValueError("lantern patch：找不到可以搬过来的一块，换了店堂图要重新量")
+    return best[1], best[2]
+
+
+def _poisson_fill(img: np.ndarray, mask: np.ndarray, dx: int, dy: int) -> None:
+    """无缝搬运（就地改 img）：挪过来那一块的纹理（梯度）+ 边上和这里接得上的颜色，解一个泊松方程"""
+    from scipy import sparse
+    from scipy.sparse.linalg import spsolve
+    ys, xs = np.nonzero(mask)
+    idx = -np.ones(mask.shape, int)
+    idx[ys, xs] = np.arange(len(ys))
+    rows, cols, vals = [], [], []
+    b = np.zeros((len(ys), 3))
+    for i, (y, x) in enumerate(zip(ys, xs)):
+        rows.append(i); cols.append(i); vals.append(4.0)
+        for qy, qx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            b[i] += img[y + dy, x + dx] - img[qy + dy, qx + dx]
+            if mask[qy, qx]:
+                rows.append(i); cols.append(idx[qy, qx]); vals.append(-1.0)
+            else:
+                b[i] += img[qy, qx]
+    a = sparse.csr_matrix((vals, (rows, cols)), shape=(len(ys), len(ys)))
+    for c in range(3):
+        img[ys, xs, c] = spsolve(a, b[:, c])
+
+
+def make_lantern_patches() -> None:
+    src = OUT / "room.webp"
+    if not src.exists():
+        print("跳过 lantern_patch：还没有 room.webp")
+        return
+    room = np.asarray(Image.open(src).convert("RGB")).astype(np.float64)
+    masks = {name: _lantern_mask(room, *spot) for name, spot in LANTERN_SPOTS.items()}
+    forbid = ndimage.binary_dilation(np.logical_or.reduce(list(masks.values())), iterations=12)
+    work = room.copy()
+    far = [d for d in range(-520, 521, 2) if abs(d) >= 150]  # 灯笼约 120 宽：挪得比它远，才搬得到干净的墙和梁
+    yy = np.arange(room.shape[0])[:, None]
+    for name, m in masks.items():
+        low = m & (yy >= LANTERN_CABINET_Y) if name.endswith("_r") else np.zeros_like(m)
+        if low.any():
+            dx, dy = _best_shift(work, low, forbid, [d for d in range(-120, 121) if abs(d) >= 22], range(-2, 3))
+            ly, lx = np.nonzero(low)
+            work[ly, lx] = work[ly + dy, lx + dx]
+        up = m & ~low
+        dx, dy = _best_shift(work, up, forbid, far, range(-4, 5))
+        _poisson_fill(work, up, dx, dy)
+        x0, y0, x1, y1 = LANTERN_PATCH_BOX[name]
+        dist = ndimage.distance_transform_edt(~m)
+        alpha = np.clip(1 - (dist - 2) / 6, 0, 1)  # 抹掉的地方往外 2 像素全盖，再往外 6 像素慢慢淡掉
+        ys, xs = np.nonzero(alpha > 0)
+        if xs.min() < x0 or xs.max() >= x1 or ys.min() < y0 or ys.max() >= y1:
+            raise ValueError(f"{name}：补丁超出 LANTERN_PATCH_BOX，换了店堂图要重新量")
+        rgba = np.dstack([work[y0:y1, x0:x1], alpha[y0:y1, x0:x1] * 255])
+        out = Image.fromarray(np.clip(rgba + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        out.save(OUT / f"{name}.webp", "WEBP", quality=90, method=6)
+        kb = (OUT / f"{name}.webp").stat().st_size / 1024
+        print(f"{name}: 从 room.webp 抹掉圆灯笼（纹理从 {dx:+d} 像素外搬来），左上角 ({x0}, {y0})，{x1 - x0}×{y1 - y0}px，{kb:.1f}KB")
+
+
 def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -604,10 +796,14 @@ def main() -> None:
         make_title()
     if not only or only in "bubble_r":
         make_bubble_mirror()
+    if not only or only in "lantern_patch":
+        make_lantern_patches()
     for src, name in SCENES:
         if only and only not in name:
             continue
         process_scene(src, name)
+    if MAP_SRC and (not only or only in "map"):
+        process_scene(MAP_SRC, "map", OUT, MAP_H)
 
 
 if __name__ == "__main__":

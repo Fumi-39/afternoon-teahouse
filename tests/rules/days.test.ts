@@ -49,7 +49,7 @@ for (const plan of Object.values(DAYS)) {
     for (const line of story) assert.ok([...line.text].length <= 24, `「${line.text}」超过 24 个字`);
   });
 
-  // 「选一天」、开门的牌子、结算单上的「下一天」都用这个名字（缺了会写成「第 5 天「」」；v0.4.0 复查时加）
+  // 地图上的日卡、开门的牌子、结算单上的「下一天」都用这个名字（缺了会写成「第 5 天「」」；v0.4.0 复查时加）
   test(`第 ${plan.day} 天：有名字`, () => {
     assert.ok(DAY_TITLES[plan.day], `第 ${plan.day} 天没有名字`);
   });

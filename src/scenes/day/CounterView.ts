@@ -25,6 +25,20 @@ const RING_R = 24;
  * 被盖在上面的锅前沿（stove_front）挡住
  */
 const BASKET_SEAT = 0.58;
+/** 两层蒸笼（小铺的「双层蒸笼」）：上面那一笼坐在下面那一笼上，往上挪蒸笼高度的这么多（下面那笼的盖子被挡住） */
+const STACK = 0.55;
+/** 泥炉的炉门（烧火的口）在泥炉图上的位置：从底边往上泥炉高度的这么多（小铺的「旺火」在这里画一团火光） */
+const FIRE_DOOR = 0.3;
+
+/** 小铺买的东西在柜台上的样子（docs/rules.md 第 10 节） */
+export interface CounterOpts {
+  /** 一只蒸笼一次蒸几笼（2：两层叠着画） */
+  layers?: number;
+  /** 旺火：炉门里的火光更亮、一跳一跳 */
+  fire?: boolean;
+  /** 水壶的图（长嘴铜壶：kettle_brass；图还没有就用原来的） */
+  kettle?: string;
+}
 /** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
 export const COLD_TINT = 0xa2b2c4;
 /** 「凉」字小圆牌的墨色（青灰，和暖色的店堂分得开） */
@@ -73,6 +87,13 @@ export class CounterView {
   /** 一笼刚放上锅时往下落的那一小段（sync 每帧按它画；不能直接动图的 y，sync 每帧都会重新摆一次） */
   private readonly basketDrop: { y: number }[] = [];
   private readonly cookMs: number[] = [];
+  /** 两层蒸笼时上面那一笼（没买就是空数组） */
+  private readonly upper: Phaser.GameObjects.Image[] = [];
+  /** 蒸着时多放上去的那一笼往下落、淡入的那一小段（和 basketDrop 一样由 sync 每帧照着画） */
+  private readonly upperDrop: { y: number; a: number }[] = [];
+  /** 这一帧最上面那一笼比只有一笼时高多少（飞出去的起点用） */
+  private readonly stackUp: number[] = [];
+  private readonly layers: number;
   /** 「凉」字小圆牌：茶盘每个位子、每只蒸笼、出餐台每一格各一个 */
   private readonly brewTag: Phaser.GameObjects.Container[] = [];
   private readonly steamTag: Phaser.GameObjects.Container[] = [];
@@ -89,11 +110,12 @@ export class CounterView {
   /** 出餐台每一格上的「蜜」字小圆牌（淋了蜜的桂花糕才显示） */
   private readonly serveHoney: Phaser.GameObjects.Container[] = [];
 
-  constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = []) {
+  constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = [], opts: CounterOpts = {}) {
     this.scene = scene;
     this.L = L;
     const s = L.s;
     const D = 40;
+    this.layers = Math.max(1, Math.floor(opts.layers ?? 1));
 
     TEAS.forEach((tea, i) => {
       const img = scene.add.image(L.canisterX[i], L.baseY, CANISTER_TEX[tea]).setOrigin(0.5, 1).setScale(s).setDepth(D);
@@ -103,7 +125,8 @@ export class CounterView {
         .setOrigin(0.5, 0)
         .setDepth(D);
     });
-    this.kettle = scene.add.image(L.kettleX, L.baseY, 'kettle').setOrigin(0.5, 1).setScale(s).setDepth(D);
+    const kettleTex = opts.kettle && scene.textures.exists(opts.kettle) ? opts.kettle : 'kettle';
+    this.kettle = scene.add.image(L.kettleX, L.baseY, kettleTex).setOrigin(0.5, 1).setScale(s).setDepth(D);
     scene.add.image(L.teaTrayX, L.baseY, 'tray_tea').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
     // 第 3 天起窄屏上托盘横着拉宽一点（dayLayout 的 serveTrayScaleX），三格才放得下
     scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(L.serveTrayScaleX, s).setDepth(D - 1);
@@ -139,6 +162,13 @@ export class CounterView {
       // 颜色和泥炉逐像素一样，空着时叠上去看不出来（泥炉边上半透明的那一圈不会叠两遍变深）
       scene.add.image(x, L.baseY, 'stove_front').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.5);
       this.baskets.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
+      // 两层：上面那一笼画在锅前沿（D + 5.5）上面，它不在锅里
+      if (this.layers >= 2) {
+        this.upper.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.6).setVisible(false));
+        this.upperDrop.push({ y: 0, a: 1 });
+      }
+      this.stackUp.push(0);
+      if (opts.fire) this.makeFire(stove, D + 5.7);
       // 泥炉下面写蒸的是什么（和茶罐一样，不只靠图认）
       text(scene, x, L.baseY + 2, CATALOG.items[p.item].name, 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
         .setOrigin(0.5, 0)
@@ -265,19 +295,42 @@ export class CounterView {
       const isSel = selected?.at === 'steam' && selected.index === i;
       const tag = this.steamTag[i];
       tag.setVisible(false);
+      const upper = this.upper[i];
       if (slot.phase === 'idle') {
         basket.setVisible(false);
+        upper?.setVisible(false);
+        this.stackUp[i] = 0;
         this.steamCount[i].setVisible(false);
         return;
       }
       const heat = slot.phase === 'ready' ? state.heat.steam[i] : undefined;
       const cold = heat?.cold === true;
       const x = L.steamerX[i];
-      const y = this.basketBottom() - (isSel ? LIFT : 0) + (this.basketDrop[i]?.y ?? 0);
-      basket.setTexture(steamerTexture(slot.item, slot.phase === 'ready')).setVisible(true).setY(y);
-      if (cold) basket.setTint(COLD_TINT);
-      else basket.clearTint();
-      const top = y - basket.displayHeight;
+      // 两层蒸笼：蒸着几笼、蒸好了还剩几笼就画几笼（蒸着时再点一下多放的那一笼叠在上面；端走上面那一笼，下面那一笼露出来）
+      const stacked = !!upper && slot.count >= 2;
+      const drop = this.basketDrop[i]?.y ?? 0;
+      let y: number;
+      let topImg = basket;
+      if (stacked) {
+        // 下面那一笼坐在锅里、盖子被上面那一笼挡住；拿起来的是上面那一笼
+        const lowY = this.basketBottom() + drop;
+        const ud = this.upperDrop[i];
+        basket.setTexture('steamer_lid').setVisible(true).setY(lowY);
+        this.stackUp[i] = basket.displayHeight * STACK;
+        y = lowY - this.stackUp[i] - (isSel ? LIFT : 0) + ud.y;
+        upper.setTexture(steamerTexture(slot.item, slot.phase === 'ready')).setVisible(true).setY(y).setAlpha(basket.alpha * ud.a);
+        topImg = upper;
+      } else {
+        upper?.setVisible(false);
+        this.stackUp[i] = 0;
+        y = this.basketBottom() - (isSel ? LIFT : 0) + drop;
+        basket.setTexture(steamerTexture(slot.item, slot.phase === 'ready')).setVisible(true).setY(y);
+      }
+      for (const b of stacked ? [basket, upper] : [basket]) {
+        if (cold) b.setTint(COLD_TINT);
+        else b.clearTint();
+      }
+      const top = y - topImg.displayHeight;
       // 在蒸：热气一阵一阵往上冒（比泡茶的大、密）；蒸好了：慢慢冒；快凉了又淡又少，凉了不冒
       const st = this.steamStyle(heat);
       if (st && now >= this.nextPuff[i]) {
@@ -290,7 +343,7 @@ export class CounterView {
       else this.steamRingPos[i] = this.drawRing(ring, x, top, 1, true, now);
       const n = slot.phase === 'ready' ? slot.count : 0;
       this.steamCount[i].setVisible(n > 1).setText(`×${n}`).setY(y - 20 * L.s);
-      if (isSel) glowAt = { x, y: y - basket.displayHeight / 2, w: basket.displayWidth, h: basket.displayHeight };
+      if (isSel) glowAt = { x, y: y - topImg.displayHeight / 2, w: topImg.displayWidth, h: topImg.displayHeight };
     });
 
     state.serve.forEach((item, i) => {
@@ -427,7 +480,37 @@ export class CounterView {
   /** 蒸笼上那一笼的中心（飞出去的起点）；lifted：拿在手上的画得高一点 */
   steamerPos(index: number, lifted = false): { x: number; y: number } {
     const h = (this.scene.textures.get('steamer_lid').getSourceImage().height as number) * this.L.s;
-    return { x: this.L.steamerX[index], y: this.basketBottom() - h / 2 - (lifted ? LIFT : 0) };
+    return { x: this.L.steamerX[index], y: this.basketBottom() - h / 2 - (lifted ? LIFT : 0) - (this.stackUp[index] ?? 0) };
+  }
+
+  /** 旺火（小铺）：泥炉的炉门里一团火光一跳一跳，偶尔蹦出一点火星 */
+  private makeFire(stove: Phaser.GameObjects.Image, depth: number): void {
+    const scene = this.scene;
+    const x = stove.x;
+    const y = stove.y - stove.displayHeight * FIRE_DOOR;
+    const w = stove.displayWidth * 0.34;
+    const glow = scene.add.image(x, y, 'glow').setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9a3c);
+    glow.setDisplaySize(w, w * 0.8);
+    const sx = glow.scaleX;
+    const sy = glow.scaleY;
+    scene.tweens.add({
+      targets: glow, alpha: { from: 0.65, to: 1 }, scaleX: { from: sx * 0.9, to: sx * 1.08 }, scaleY: { from: sy * 0.85, to: sy * 1.1 },
+      duration: 260, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+    });
+    // 火星：每隔一会儿从炉门往上蹦一颗小亮点
+    scene.time.addEvent({
+      delay: 700,
+      loop: true,
+      callback: () => {
+        if (!glow.active) return;
+        const spark = scene.add.image(x + Phaser.Math.Between(-12, 12) * this.L.s, y - 6 * this.L.s, 'sparkle')
+          .setDepth(depth).setScale(0.25 * this.L.s).setTint(0xffc066).setBlendMode(Phaser.BlendModes.ADD);
+        scene.tweens.add({
+          targets: spark, y: spark.y - 34 * this.L.s, alpha: { from: 1, to: 0 }, duration: 520, ease: 'Quad.out',
+          onComplete: () => spark.destroy(),
+        });
+      },
+    });
   }
 
   /**
@@ -634,10 +717,52 @@ export class CounterView {
     }
   }
 
-  /** 还在蒸时又点了：蒸笼摇一摇 */
+  /**
+   * 双层蒸笼蒸着时又点了一下（docs/rules.md 3.6）：上面那一笼落下来叠上、冒一团热气。
+   * 落和淡入的那一段放在 upperDrop 里，sync 每帧照着画
+   */
+  steamAddLayer(index: number): void {
+    const ud = this.upperDrop[index];
+    const b = this.baskets[index];
+    if (!ud || !b) return;
+    this.scene.tweens.killTweensOf(ud);
+    ud.y = -36;
+    ud.a = 0;
+    this.scene.tweens.add({ targets: ud, y: 0, duration: 220, ease: 'Back.out' });
+    this.scene.tweens.add({ targets: ud, a: 1, duration: 160, ease: 'Quad.out' });
+    // 热气从上面那一笼的顶上冒（两笼叠着：下面一笼的 STACK 倍高，再加上面一笼的高）
+    const top = this.basketBottom() - b.displayHeight * (1 + STACK);
+    for (let n = 0; n < 3; n++) {
+      this.scene.time.delayedCall(180 + n * 90, () => this.steam(this.L.steamerX[index] + (n - 1) * 34 * this.L.s, top + 20 * this.L.s, 1.1));
+    }
+  }
+
+  /** 还在蒸时又点了（放不下更多了）：蒸笼摇一摇 */
   steamBusy(index: number): void {
     const b = this.baskets[index];
     if (!b) return;
+    const up = this.upper[index];
+    if (up?.visible) {
+      // 两笼叠着：两笼一起左右晃（各自绕自己的底边转的话，接缝会张开）。x 只有这里会动，sync 不管
+      const x = this.L.steamerX[index];
+      for (const t of [b, up]) {
+        this.scene.tweens.killTweensOf(t);
+        t.setAngle(0).setX(x);
+      }
+      b.setAlpha(1);
+      this.scene.tweens.add({
+        targets: [b, up],
+        x: { from: x - 5 * this.L.s, to: x + 5 * this.L.s },
+        duration: 60,
+        yoyo: true,
+        repeat: 2,
+        onComplete: () => {
+          b.setX(x);
+          up.setX(x);
+        },
+      });
+      return;
+    }
     // 摇一摇会停掉蒸笼身上的动画：刚放上去、还在淡入时连点两下，也要整个显出来
     this.nudge(b);
     b.setAlpha(1);

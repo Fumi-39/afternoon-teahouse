@@ -123,6 +123,10 @@ export class DaySim {
   private readonly layers: number;
   private readonly queueSpots: number;
   private readonly queueSlowdown: number;
+  /** 满耐心是设定的百分之几（plan.patiencePct，不写是 100） */
+  private readonly patiencePct: number;
+  /** 每位付钱的客人多给的小费（plan.tipBonus，不写是 0） */
+  private readonly tipBonus: number;
 
   private income = 0;
   private tips = 0;
@@ -163,6 +167,10 @@ export class DaySim {
     this.queueSpots = Math.max(0, Math.floor(plan.queueSpots ?? 0));
     const slow = plan.queueSlowdown ?? 2;
     this.queueSlowdown = slow === 1 || slow === 4 ? slow : 2;
+    const pct = plan.patiencePct ?? 100;
+    this.patiencePct = Number.isFinite(pct) && pct > 0 ? pct : 100;
+    const bonus = plan.tipBonus ?? 0;
+    this.tipBonus = Number.isFinite(bonus) ? Math.max(0, Math.floor(bonus)) : 0;
   }
 
   // ---------------- 时间 ----------------
@@ -353,7 +361,8 @@ export class DaySim {
     if (seat === null && this.queueOccupied() >= this.queueSpots) return changed;
 
     const kind = this.catalog.kinds[next.kind];
-    const pMax = kind.patienceMs * PU;
+    // 满耐心 × patiencePct%（小铺的瓜子小碟；docs/rules.md 4.5）：先取整到毫秒，再乘内部单位，还是整数
+    const pMax = Math.round((kind.patienceMs * this.patiencePct) / 100) * PU;
     let walkMs: number;
     let leaveMs: number;
     if (seat !== null) {
@@ -497,7 +506,8 @@ export class DaySim {
       if (s.phase === 'steaming' && s.elapsedMs >= s.cookMs) {
         s.phase = 'ready';
         s.readyAtMs = this.now;
-        s.count = this.layers;
+        // 蒸着几笼就蒸好几笼（双层蒸笼蒸着时多放的那一笼一起好）
+        s.count = Math.max(1, s.count);
         s.fullNotified = false;
         s.madeAt = this.coolClock;
         s.coldSent = false;
@@ -692,8 +702,8 @@ export class DaySim {
   }
 
   /**
-   * 点蒸笼（docs/rules.md 3.6）：空着 → 开始蒸；正在蒸 → steamBusy；蒸好了 → 最上面一笼放到出餐台
-   * （出餐台满了：不动，发出 steamCounterFull，画面让玩家拿在手上）。
+   * 点蒸笼（docs/rules.md 3.6）：空着 → 放一笼开始蒸；正在蒸 → 还能多放（双层蒸笼）就多放一笼，不然 steamBusy；
+   * 蒸好了 → 最上面一笼放到出餐台（出餐台满了：不动，发出 steamCounterFull，画面让玩家拿在手上）。
    */
   tapSteamer(index: number): { ok: boolean; events: DayEvent[] } {
     const events: DayEvent[] = [];
@@ -703,7 +713,14 @@ export class DaySim {
     if (s.phase === 'idle') {
       s.phase = 'steaming';
       s.elapsedMs = 0;
+      s.count = 1;
       events.push({ type: 'steamStart', steamer: index, item: s.item });
+      ok = true;
+    } else if (s.phase === 'steaming' && s.count < this.layers) {
+      // 双层蒸笼（v0.4.3）：蒸着的时候再点一下，多放一笼，和下面那一笼一起蒸好（不重新计时）。
+      // 以前是一开始就蒸两笼：没人要的那一笼放凉了要倒掉，还占着蒸笼，机器人试玩时买了反而少赚（复查发现的）
+      s.count += 1;
+      events.push({ type: 'steamAddLayer', steamer: index, item: s.item, count: s.count });
       ok = true;
     } else if (s.phase === 'steaming') {
       events.push({ type: 'steamBusy', steamer: index });
@@ -786,7 +803,8 @@ export class DaySim {
   private pay(c: Cust, events: DayEvent[]): void {
     const cups = this.cupsOf(c);
     const price = c.order.reduce((sum, item) => sum + this.catalog.items[item].price, 0);
-    const tip = cups * this.catalog.kinds[c.kind].tipPerCup;
+    // 小铺的装修：每位付钱的客人另外多给 tipBonus 文（docs/rules.md 第 5 节），算在小费里
+    const tip = cups * this.catalog.kinds[c.kind].tipPerCup + this.tipBonus;
     if (cups === CUPS) {
       this.combo++;
       this.bestCombo = Math.max(this.bestCombo, this.combo);

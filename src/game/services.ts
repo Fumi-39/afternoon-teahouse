@@ -4,6 +4,8 @@ import { createAudioSystem } from '../systems/audio/audioSystem';
 import type { AudioSystem } from '../systems/audio/types';
 import type { DayOutcome, SaveData, SaveStore } from '../systems/save/types';
 import { SOUND_MANIFEST } from './sound';
+import type { ShopItem } from '../data/shop';
+import { buy, setOn } from './shop';
 
 interface Services {
   audio: AudioSystem;
@@ -71,8 +73,29 @@ export function recordDay(outcome: DayOutcome): void {
   persist();
 }
 
-/** 调试用：往钱包里加钱 */
+/** 调试用：往钱包里加钱（n 是负的就减，最少减到 0） */
 export function addWallet(n: number): void {
   services.save = { ...services.save, wallet: Math.max(0, services.save.wallet + n) };
+  persist();
+}
+
+/** 小铺：买下这一样（上架了、钱够、还没买过才成），马上存。成了返回 true */
+export function shopBuy(item: ShopItem): boolean {
+  const next = buy(services.save, item);
+  if (!next) return false;
+  services.save = next;
+  persist();
+  return true;
+}
+
+/** 小铺：买过的装修收起来 / 摆出来，马上存 */
+export function shopSetOn(id: string, on: boolean): void {
+  services.save = setOn(services.save, id, on);
+  persist();
+}
+
+/** 调试用：小铺买过的全退掉（不退钱） */
+export function shopReset(): void {
+  services.save = { ...services.save, owned: [], off: [] };
   persist();
 }

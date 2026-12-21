@@ -137,6 +137,8 @@ export const HINTS = {
   steamFirst: '点心要蒸：点一下蒸笼，放上一笼开始蒸。',
   steamReady: '蒸好了！点一下蒸笼，放到出餐台上。',
   steamBusy: '还在蒸呢，小圆圈转满一圈就好了。',
+  // 买了双层蒸笼以后第一次蒸（docs/rules.md 3.6）
+  steamLayers: '双层蒸笼：蒸着的时候再点一下，多放一笼。',
   queue: '座位满了，客人先在门口等，有空位就进来。',
   queueWait: '门口的客人还没坐下，坐下点了单再端过去。',
   // 第 2 天起：做好的东西放久了会凉（docs/rules.md 3.8）

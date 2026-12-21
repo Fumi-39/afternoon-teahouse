@@ -44,10 +44,10 @@ test('开门就点蒸笼先开始蒸再迎客，忙时再点不重计时，满 6
     { type: 'steamStart', steamer: 0, item: 'xiaolongbao' },
     { type: 'customerArrive', id: 1, kind: 'grandma', seat: 0, walkMs: 3200 },
   ] });
-  checkSteam(sim, 'steaming', 0);
+  checkSteam(sim, 'steaming', 1);
   assert.equal(sim.state.steam[0].elapsedMs, 0);
   assert.deepEqual(sim.tick(5999).filter(e => e.type === 'steamReady'), []);
-  checkSteam(sim, 'steaming', 0);
+  checkSteam(sim, 'steaming', 1);
   assert.equal(sim.state.steam[0].elapsedMs, 5999);
   const before = structuredClone(sim.state);
   assert.deepEqual(sim.tapSteamer(0), { ok: false, events: [{ type: 'steamBusy', steamer: 0 }] });
@@ -63,8 +63,9 @@ test('开门就点蒸笼先开始蒸再迎客，忙时再点不重计时，满 6
   checkSteam(sim, 'idle', 0);
 });
 
-test('双层一次蒸两笼，每点一下只取一笼放到最小空格，取完才可以再蒸', () => {
+test('双层蒸着时再点一下多放一笼，一起蒸好；每点一下只取一笼放到最小空格，取完才可以再蒸', () => {
   const sim = openShop({ steamLayers: 2 });
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   sim.tapCanister('green');
   sim.tapCanister('red');
@@ -86,11 +87,38 @@ test('双层一次蒸两笼，每点一下只取一笼放到最小空格，取�
   assert.deepEqual(sim.state.serve, ['xiaolongbao', 'red', 'xiaolongbao']);
   checkSteam(sim, 'idle', 0);
   assert.deepEqual(sim.tapSteamer(0), { ok: true, events: [{ type: 'steamStart', steamer: 0, item: 'xiaolongbao' }] });
-  checkSteam(sim, 'steaming', 0);
+  checkSteam(sim, 'steaming', 1);
+});
+
+test('双层蒸笼：只点一下就只蒸一笼；蒸到最后一毫秒再放也一起蒸好、不重新计时；放满了再点是 steamBusy', () => {
+  // 只点一下：和没买一样，蒸好只有一笼
+  const one = openShop({ steamLayers: 2 });
+  one.tapSteamer(0);
+  assert.deepEqual(one.tick(6000).filter(e => e.type === 'steamReady'), [
+    { type: 'steamReady', steamer: 0, item: 'xiaolongbao', count: 1 },
+  ]);
+  // 蒸到 5999 毫秒再点一下：多放一笼，elapsedMs 不变，1 毫秒以后两笼一起好
+  const sim = openShop({ steamLayers: 2 });
+  sim.tapSteamer(0);
+  sim.tick(5999);
+  assert.deepEqual(sim.tapSteamer(0), { ok: true, events: [{ type: 'steamAddLayer', steamer: 0, item: 'xiaolongbao', count: 2 }] });
+  checkSteam(sim, 'steaming', 2);
+  assert.equal(sim.state.steam[0].elapsedMs, 5999);
+  const before = structuredClone(sim.state);
+  assert.deepEqual(sim.tapSteamer(0), { ok: false, events: [{ type: 'steamBusy', steamer: 0 }] });
+  assert.deepEqual(sim.state, before);
+  assert.deepEqual(sim.tick(1), [{ type: 'steamReady', steamer: 0, item: 'xiaolongbao', count: 2 }]);
+  checkSteam(sim, 'ready', 2);
+  // 没买双层蒸笼：蒸着时再点照旧是 steamBusy
+  const single = openShop();
+  single.tapSteamer(0);
+  assert.deepEqual(single.tapSteamer(0), { ok: false, events: [{ type: 'steamBusy', steamer: 0 }] });
+  checkSteam(single, 'steaming', 1);
 });
 
 test('出餐台满了每次手动点都报满，空出位置以后仍要再点一次', () => {
   const sim = openShop({ steamLayers: 2, serveSlots: 1 });
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   sim.tick(6000);
   sim.tapSteamer(0);
@@ -124,6 +152,7 @@ test('从蒸笼直接上菜要蒸好、客人在等且还需要，出餐台满�
   }
   sim.tick(3900);
   reject(1, 'empty');
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   sim.tapCanister('red');
   sim.tapKettle();
@@ -160,6 +189,7 @@ test('空笼和正在蒸的不能倒，蒸好的每次倒一笼，不扣已赚�
   sim.tick(1);
   cannotDiscard();
   sim.tapSteamer(0);
+  sim.tapSteamer(0);
   sim.tick(5999);
   cannotDiscard();
   sim.tick(1);
@@ -177,6 +207,7 @@ test('空笼和正在蒸的不能倒，蒸好的每次倒一笼，不扣已赚�
 
 test('蒸好的双层放一天也不会坏，倒掉上面一笼，下面一笼还能照价端给客人', () => {
   const sim = openShop({ steamLayers: 2 });
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   sim.tick(6000);
   const before = structuredClone(sim.state.steam);
@@ -225,6 +256,8 @@ test('同刻两杯茶和两只双层蒸笼做好，小伙计按茶台优先、�
     steamers: [{ item: 'xiaolongbao', cookMs: 6000 }, { item: 'osmanthus', cookMs: 6000 }],
   });
   sim.tapSteamer(1);
+  sim.tapSteamer(1);
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   sim.tapCanister('green');
   sim.tapCanister('red');
@@ -251,6 +284,7 @@ test('小伙计只放得下一笼时保留另一笼，玩家上菜后当场补�
     customers: [{ atMs: 0, kind: 'grandma', order: ['xiaolongbao', 'green'], tutorial: true }],
   });
   sim.tapSteamer(0);
+  sim.tapSteamer(0);
   sim.tick(5999);
   assert.deepEqual(sim.tick(1), [
     { type: 'steamReady', steamer: 0, item: 'xiaolongbao', count: 2 },
@@ -275,8 +309,7 @@ test('出餐台堵住时每只蒸笼每批只报一次，补位按做好时间�
   sim.tapCanister('green');
   sim.tapKettle();
   sim.tick(3000);
-  sim.tapSteamer(0);
-  sim.tapSteamer(1);
+  for (const i of [0, 0, 1, 1]) sim.tapSteamer(i);
   sim.tick(2500);
   sim.tapCanister('red');
   sim.tapKettle();
@@ -306,6 +339,7 @@ test('出餐台堵住时每只蒸笼每批只报一次，补位按做好时间�
     item = move.item;
   }
   assert.deepEqual(sim.state.serve, ['xiaolongbao']);
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   assert.deepEqual(sim.tick(6000), [
     { type: 'steamReady', steamer: 0, item: 'xiaolongbao', count: 2 },

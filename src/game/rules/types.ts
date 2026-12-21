@@ -68,7 +68,10 @@ export interface DayPlan {
   autoToCounter?: boolean;
   /** 蒸笼（docs/rules.md 3.6），从左到右；不写就没有蒸笼 */
   steamers?: SteamerPlan[];
-  /** 一只蒸笼一次蒸几笼（不写是 1；以后的升级「双层蒸笼」是 2） */
+  /**
+   * 一只蒸笼最多一次蒸几笼（不写是 1；小铺的「双层蒸笼」是 2）。空着时点一下只放一笼开始蒸，
+   * 蒸着的时候再点一下多放一笼（docs/rules.md 3.6，v0.4.3）
+   */
   steamLayers?: number;
   /** 门里能站几位等座位的客人（docs/rules.md 4.6；不写是 0：没有门口排队） */
   queueSpots?: number;
@@ -81,6 +84,13 @@ export interface DayPlan {
   coolMs?: number;
   /** 柜台上有蜜罐（docs/rules.md 3.7，第 3 天起）：出餐台上的原味桂花糕可以淋上桂花蜜。不写就没有 */
   honey?: boolean;
+  /**
+   * 客人的满耐心是设定的百分之几（docs/rules.md 4.5、第 10 节；不写是 100）。
+   * 小铺的「瓜子小碟」是 115：每位客人的满耐心 × 1.15（坐着、在门口排队都按它算）
+   */
+  patiencePct?: number;
+  /** 每位付钱的客人另外多给几文小费（docs/rules.md 第 5、10 节；不写是 0）。小铺的装修：摆出来一件 +1 */
+  tipBonus?: number;
   customers: PlannedCustomer[];
 }
 
@@ -117,7 +127,7 @@ export interface SteamSlot {
   elapsedMs: number;
   /** ready：什么时刻蒸好的（当天时间，毫秒） */
   readyAtMs: number;
-  /** ready：笼里还有几笼（idle、steaming 为 0） */
+  /** steaming：正在蒸几笼；ready：笼里还有几笼；idle 为 0 */
   count: number;
 }
 
@@ -211,6 +221,8 @@ export type DayEvent =
   | { type: 'customerSeat'; id: number; seat: number; walkMs: number }
   | { type: 'steamStart'; steamer: number; item: SnackId }
   | { type: 'steamBusy'; steamer: number }
+  /** 双层蒸笼蒸着的时候又点了一下：多放一笼（count 是现在蒸着几笼），和下面那一笼一起蒸好 */
+  | { type: 'steamAddLayer'; steamer: number; item: SnackId; count: number }
   | { type: 'steamReady'; steamer: number; item: SnackId; count: number }
   | { type: 'steamToCounter'; steamer: number; to: number; item: SnackId }
   | { type: 'steamCounterFull'; steamer: number }

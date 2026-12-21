@@ -1,5 +1,5 @@
 // 设置 / 暂停面板：轻松模式开关、音乐和音效的音量、静音开关的提醒。
-// 营业中打开时（暂停），左边还有「继续营业」「重新开始这一天」「回到门口」。
+// 营业中打开时（暂停），左边还有「继续营业」「重新开始这一天」「回到地图」。
 import Phaser from 'phaser';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
 import { COLOR, blocker, button, paper, paperInset, popIn, text, viewRect } from '../ui/widgets';
@@ -155,7 +155,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
   body.add(note);
   const rightBottom = note.y + note.height;
 
-  // ---------- 左边：营业中是「继续营业 / 重新开始 / 回到门口」；不在营业中是一个「好了」 ----------
+  // ---------- 左边：营业中是「继续营业 / 重新开始 / 回到地图」；不在营业中是一个「好了」 ----------
   const lx = -pw / 2 + pw * 0.2;
   const bw = Math.min(pw * 0.3, rh * 4.2);
   const top = title.y + title.height + 30;
@@ -178,7 +178,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
       },
     });
     const home = button(scene, lx, restart.y + rh * 1.35, {
-      kind: 'paper', label: '回到门口', w: bw, h: rh, pt: 18,
+      kind: 'paper', label: '回到地图', w: bw, h: rh, pt: 18,
       onTap: () => {
         close();
         o.onHome?.();

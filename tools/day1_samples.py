@@ -69,6 +69,15 @@ DAY2_GROUPS = [
     ("d8_student_impatient", "d8-3_student_impatient", 360),
     ("d8_student_angry", "d8-4_student_angry", 360),
     ("d8_student_sit", "d8-5_student_sit", 200),
+    # v0.4.3 小铺的东西（2026-12-21 卡 D10）：红框是游戏里用的那张（day1_art.JOBS）
+    ("d10_kettle_brass", "d10-2_kettle_brass", 220),
+    ("d10_seed_dish", "d10-3_seed_dish", 130),
+    # 柜顶的留声机最后没用（宽屏上被点单气泡挡住），三张都没有红框；换成补画的「放在小花几上」（卡 D10b）
+    ("d10_gramophone", "d10-4_gramophone", 240),
+    ("d10_gramophone_stand", "d10-8_gramophone_stand", 380),
+    ("d10_palace_lantern", "d10-5_palace_lantern", 260),
+    ("d10_landscape_scroll", "d10-6_landscape_scroll", 150),
+    ("d10_bird_cage", "d10-7_bird_cage", 300),
 ]
 
 # 还没放进游戏、但已经选好的（不在 day1_art.JOBS 里）：Fumi 2026-12-19 挑的外婆，和交给小克挑的桂花糕。
@@ -118,6 +127,10 @@ PAPER = (243, 230, 207)
 INK = (74, 46, 28)
 RED = (184, 53, 42)
 MAX_W = 1400
+
+# 这几组候选垫一块深色的底再拼（默认是米色纸底）：鸟笼 1、2 号笼条之间是一整块不透明的米色，铺在米色纸上看不出来，
+# 垫上门洞那样的深色才看得出「像一块板」（v0.4.3 复查时发现的）
+DARK_UNDER = {"d10-7_bird_cage": (59, 38, 24)}
 
 
 def chosen_versions() -> dict[str, int]:
@@ -179,7 +192,10 @@ def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     out = Image.new("RGB", (w, h), PAPER)
     d = ImageDraw.Draw(out)
     x = pad
+    under = DARK_UNDER.get(prefix)
     for v, t in zip((1, 2, 3), tiles):
+        if under:
+            d.rectangle([x, top, x + t.width - 1, top + cell_h - 1], fill=under)
         out.paste(t, (x, top), t)
         d.text((x, 8), f"{v} 号", fill=INK, font=font)
         if v == pick:
@@ -198,9 +214,9 @@ def sheet(prefix: str, cell_h: int, pick: int | list[int]) -> Image.Image:
     return out
 
 
-def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "", old_ver: str = "") -> Image.Image:
+def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "", old_ver: str = "", dialog_line: bool = True) -> Image.Image:
     """整幅插图的候选：两列排开，每张上面写「N 号」，游戏里用的那张画红框。
-    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里。old 是上一版用的那张，号码后面注一句「原来的，old_ver」"""
+    每张下面三成画一条虚线：游戏里对话纸片大约盖到这里（dialog_line=False 不画：地图没有对话）。old 是上一版用的那张，号码后面注一句「原来的，old_ver」"""
     font = ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", 30)
     tiles = []
     for f in files:
@@ -218,7 +234,7 @@ def scene_sheet(files: list[str], pick: str, cell_w: int = 660, old: str = "", o
         out.paste(t, (x, y + top))
         d.text((x, y + 8), f"{i + 1} 号" + (f"（原来的，{old_ver}）" if f == old else ""), fill=INK, font=font)
         line_y = y + top + round(t.height * 0.7)
-        for x0 in range(x, x + cell_w, 18):
+        for x0 in (range(x, x + cell_w, 18) if dialog_line else ()):
             d.line([(x0, line_y), (min(x0 + 9, x + cell_w), line_y)], fill=(255, 250, 235), width=2)
         if f == pick:
             d.rounded_rectangle([x - 10, y + top - 10, x + cell_w + 10, y + top + t.height + 10], radius=12, outline=RED, width=5)
@@ -335,6 +351,14 @@ def main() -> None:
         im.save(path, "WEBP", quality=80, method=6)
         total += path.stat().st_size
         print(f"{name}: 选的是 {pick}，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
+    # v0.4.3 的老街地图（卡 D10）：四张候选两列排开，红框是游戏里用的那张（day1_art.MAP_SRC）
+    if not only or only in "d10_map":
+        files = [f"d10-1_map_v{v}.png" for v in (1, 2, 3, 4)]
+        im = scene_sheet(files, day1_art.MAP_SRC, dialog_line=False)
+        path = OUT2 / "d10_map.webp"
+        im.save(path, "WEBP", quality=80, method=6)
+        total += path.stat().st_size
+        print(f"d10_map: 选的是 {day1_art.MAP_SRC}，{im.width}×{im.height}，{path.stat().st_size / 1024:.0f}KB")
     if not only or only in "d9d_sip_face":
         im = sip_face_sheet()
         path = OUT2 / "d9d_sip_face.webp"

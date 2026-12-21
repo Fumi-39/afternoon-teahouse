@@ -963,3 +963,110 @@ Nobody is on the opposite bank or anywhere else in the picture except Xiaoman an
 ```
 The fifth reference image is an earlier version of this picture. Keep its near side much as it is: the teahouse front at the left edge, the level stone street, the stone balustrade and the two figures. But its opposite bank is wrong: the pavilion's stone platform drops straight into the water and the path along the water is too narrow. Redraw the whole opposite bank exactly as described below, not as in that image.
 ```
+
+## 18. D10：地图、小铺的升级、装修（2026-12-21，做 R4 时）
+
+R4 要做第一章的地图（看每一天、过了几颗星）、小铺（用赚的钱买升级和装修）、图鉴。图鉴用现有的茶和点心的原图，不另外画。这次要画的：
+
+| 编号 | 画什么 | 用在哪里 | 在手机上多大 |
+|---|---|---|---|
+| D10-1 | 第一章的地图（老街鸟瞰） | 地图画面，铺满整个屏幕 | 全屏 |
+| D10-2 | 长嘴铜壶 | 升级「长嘴铜壶」：换掉柜台上的水壶（泡茶 3 秒变 2 秒） | 约 70pt 宽 |
+| D10-3 | 瓜子小碟 | 升级「瓜子小碟」：每张茶桌上摆一碟（客人更有耐心） | 约 36pt 宽 |
+| D10-4 | 留声机（后来没用，换成 D10-8） | 升级「留声机」：摆在店里右边柜子顶上（门口排队的客人等得更开心） | 约 55pt 高 |
+| D10-5 | 宫灯 | 装修「宫灯一对」：盖在店里原来那两盏圆红灯笼上 | 约 50pt 宽 |
+| D10-6 | 山水画（横幅） | 装修「山水画」：挂在店堂正中那面白墙的高处 | 约 280pt 宽 |
+| D10-7 | 鸟笼 | 装修「画眉鸟笼」：挂在门外的屋檐下，从门洞里看得见 | 约 45pt 宽 |
+| D10-8 | 留声机放在小花几上（补画，换掉 D10-4） | 升级「留声机」：立在右边柜子和门之间的地上 | 约 120pt 高 |
+
+（最后一列是画图时的打算。放进游戏以后实际的大小：宫灯约 68pt 宽、山水画约 220pt 宽、花几留声机约 135pt 高，见 `src/scenes/day/shopDecor.ts`。）
+
+「旺火」「双层蒸笼」两个升级不用画：旺火由游戏在泥炉的炉口加一团跳动的火光；双层蒸笼把现在的蒸笼叠两层（v0.3.2 加高竹壁就是为这个）。
+「小伙计」这次先不做：店里没有他站的地方，还要画一套动作；前期也要妈妈自己动手。留到第 2 章换新场景时再做。
+
+每条提示词怎么拼（中间空一行，每一段一字不改）：
+- D10-1 地图：内容段 + 下面的 MAP RULES + 第 2 节的 STYLE；
+- 柜台、茶桌上的（D10-2、D10-3）：内容段 + 下面的「柜台 REFERENCE」+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE；
+- 店里的（D10-4～D10-7）：内容段 + 下面的「店堂 REFERENCE」+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE；
+- D10-8（补画）：内容段 + 「店堂 REFERENCE」+ D10-8 下面写的那一句（The second attached image ...）+ 第 2 节的 OBJECT RULES + 第 2 节的 STYLE。
+
+MAP RULES：
+```
+MAP RULES: one finished, full-bleed illustration for a game's chapter map screen: a wide landscape picture exactly twice as wide as it is tall (2:1), opaque, painted edge to edge, with no border, no frame and no scroll edges. The top 15% of the picture holds only soft, distant rooftops, treetops and warm hazy sky; the bottom 20% holds only calm water or plain stone paving, because buttons will be placed there. Keep the outer 8% on the left and right free of anything important, because narrow phones crop the sides. There is no writing of any kind anywhere: every lantern is completely plain; no signboards, plaques, couplets, banners or flags with writing; no map labels, no compass rose, no legend, no numbers.
+```
+
+柜台 REFERENCE：
+```
+REFERENCE: The first attached image shows four objects that are already in the game: a clay stove, a wooden tea tray, a glass of green tea and a wooden bucket. Match them exactly in viewing angle: seen from the front and only slightly from above (about 20 degrees), so every round opening or rim appears as a thin, flat ellipse only about one quarter as tall as it is wide, and the front side of each object is clearly visible. Match them also in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+```
+
+店堂 REFERENCE：
+```
+REFERENCE: The first attached image is the inside of the old teahouse where this object will be placed. Match it exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette, so the object looks as if it was painted together with that room. Draw only the object itself, not the room.
+```
+
+### D10-1　第一章的地图（老街鸟瞰）
+不透明，比例 2:1。参考图（按顺序）：`art_ref/bg_teahouse.png`（画风）、`art_inbox/b5-1_bg_front_paper_v1.png`（清风茶馆的门脸）、`art_inbox/d9-4e_ending_pavilion_v3.png`（河对岸的老茶亭：第一章结尾提到的、第二章要去的地方）。
+地图上每一天的圆印章、星星由游戏来画，画里只要五处一眼分得开的地方，每处前面留一小块空的石板地。
+```
+A picture-book illustrated map of one small old Jiangnan water-town street, for the chapter map of a cozy teahouse game. Seen from high above at a steep three-quarter bird's-eye angle, like a beautifully painted storybook map, in warm golden afternoon light. A calm jade-green canal flows across the whole picture from the left edge to the right edge in a gentle S-curve, with weeping willows along its banks. A pale stone-paved lane runs along the near (lower) bank, and two arched stone bridges cross the canal. Along the lane, five small landmarks stand one after another from left to right, evenly spaced across the middle band of the picture, each clearly separated from the next, and each with a small open patch of plain stone paving in front of it:
+(1) near the left, the same small old teahouse as in the second reference image: cream plaster walls, dark wooden posts, a grey tiled roof with upturned eaves, lattice windows backed with rice paper, an open double wooden door and two plain round red lanterns at the door;
+(2) the foot of an arched stone bridge, with a small wooden breakfast cart stacked with round bamboo steamer baskets;
+(3) a small walled courtyard with a big old osmanthus tree in full golden bloom, its tiny golden flowers scattered on the paving;
+(4) the gateway of a small old village school: a white wall with a black-tiled gate roof, a wooden double door standing open and a big camphor tree behind the wall;
+(5) near the right, an open-air wooden opera stage for the temple fair, with strings of plain round red paper lanterns and plain colored cloth bunting with no writing.
+Far away in the upper right, across a wide bend of the canal, the same old riverside tea pavilion as in the third reference image stands on dry land among willows, half hidden in soft golden mist, like a promise of the next chapter.
+Around and between the landmarks: grey-tiled rooftops, white walls, little gardens, small wooden boats moored beside the stone embankments, a few ducks on the water. No people, or only a few tiny faceless figures far away. The whole map is warm, peaceful and inviting, with clear, readable shapes that stay recognizable on a phone screen.
+```
+
+### D10-2　长嘴铜壶（升级：换掉柜台上的水壶）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/counter_angle.png`（角度）、`art_inbox/c6a-2_kettle_v3.png`（现在柜台上的水壶：新的要一样大、一样的画风，但一眼看得出是更好的新壶）。比例 1:1。
+柜台 REFERENCE 后面再加一句（只这一条加）：
+```
+The second attached image is the plain red-copper kettle the teahouse uses now. The new kettle must be about the same size and drawn in the same style, but clearly different at a glance: brighter, golden and with a long spout.
+```
+```
+An upgraded water kettle for a teahouse counter: a gleaming, polished golden-brass kettle with a round, slightly squat body, a domed lid with a small round knob, a tall arched handle wrapped in dark rattan, and a long, slender, gracefully curved gooseneck spout that rises from the lower front of the body and reaches up and out to the right, its tip pointing up and to the right, like the long-spout kettles that skilled teahouse waiters pour from. The brass is bright warm gold with soft highlights and a faint hammered texture, clearly brighter and more golden than a reddish copper kettle. Including the spout, the whole kettle is about 1.3 times as wide as it is tall. Seen from the front and only slightly from above. Bold, simple silhouette, recognizable when shown about 70 points wide on a phone.
+```
+
+### D10-3　瓜子小碟（升级：每张茶桌上摆一碟）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/counter_angle.png`（角度）。比例 3:2（横）。
+```
+A small saucer of free nibbles set out on a table in an old Chinese teahouse: a shallow round celadon-green porcelain saucer heaped with roasted sunflower seeds in their striped black-and-white shells, with a few roasted peanuts in their shells on top. Seen from the front and only slightly from above, so the rim of the saucer is a thin, flat ellipse and the little heap of seeds rises above it. Small and low: about three times as wide as it is tall. Bold, simple silhouette, recognizable when shown about 36 points wide on a phone.
+```
+
+### D10-4　留声机（升级：摆在右边柜子顶上）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂，它会摆在右边那个木柜的顶上）。比例 1:1。
+```
+An antique wind-up gramophone from the 1930s, as might stand in an old Chinese teahouse: a square box of warm dark wood with small brass corner trims, a small brass crank handle on its right side, a black record on the turntable, a slim brass tone arm, and a big flower-shaped horn of polished brass with flared petal-like edges, rising from the back of the box and opening toward the upper left. Warm golden brass with soft highlights. Seen from the front at about eye level, slightly from below, so the top of the box is only barely visible, because it will stand on top of a tall cabinet. Bold, simple silhouette, recognizable when shown about 55 points tall on a phone.
+```
+
+### D10-5　宫灯（装修「宫灯一对」：盖在原来的两盏圆红灯笼上）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂；新宫灯要比顶上那两盏素面圆红灯笼更讲究，盖上去要把它们整个遮住）。比例 2:3（竖）。
+```
+A traditional Chinese palace lantern (gongdeng) hanging from an old teahouse ceiling: a hexagonal frame of carved dark rosewood with six glowing panels of warm cream-red silk, each panel painted with a simple sprig of pink plum blossoms (flowers only, no characters or symbols), small carved wooden scroll crests rising from the top corners, and long vermilion-red silk tassels hanging from each lower corner and from the bottom center. It hangs from a short dark cord at the top center. Seen straight from the front at eye level, symmetrical. Including the tassels, it is about 1.6 times as tall as it is wide. Warm light glows softly through the silk. It must look clearly richer and more elaborate than a plain round red paper lantern. Bold, simple silhouette, recognizable when shown about 50 points wide on a phone.
+```
+
+### D10-6　山水画（装修「山水画」：挂在正中那面白墙的高处）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂，挂在两根柱子中间那面米白墙的高处）。比例 3:2（横；画本身约 3:1，四周留空）。
+```
+A horizontal Chinese landscape painting mounted as a hanging scroll for a teahouse wall: a long, low painting about three times as wide as it is tall, mounted on cream silk with a narrow pale-celadon silk border and slim dark wooden rods at its left and right ends. Inside, a gentle ink-and-light-color landscape: soft blue-green misty mountains, a calm river with one tiny boat, a few pine trees and a small pavilion on a hill, with plenty of empty misty space. Absolutely no calligraphy, no poem, no red seal stamps and no signature anywhere on it. Seen straight from the front, flat. Calm, mostly light tones, so it sits quietly on a cream plaster wall. Bold, simple outline, recognizable when shown about 280 points wide on a phone.
+```
+
+### D10-7　鸟笼（装修「画眉鸟笼」：挂在门外屋檐下）
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂，从右边的门洞里看得见它挂在门外）。比例 2:3（竖）。
+```
+A traditional round Chinese bamboo bird cage, the kind old men hang under the eaves of a teahouse: a dome-topped cylinder of thin golden bamboo bars, with a carved wooden hook and a short cord at the top, a dark wooden base ring, a small white porcelain water cup clipped inside, and a little perch. On the perch sits one small, plump songbird (a hwamei thrush): warm olive-brown feathers, a white ring around its eye that runs back in a short line, a pale yellow beak, looking cheerfully to the left. Seen from the front at about eye level. About 1.5 times as tall as it is wide. Bold, simple silhouette, recognizable when shown about 45 points wide on a phone.
+```
+
+### D10-8　留声机放在小花几上（升级「留声机」：摆在门边的地上）
+2026-12-21 补画。D10-4 的留声机摆在右边柜子顶上试过：右边座位一坐人，点单气泡正好把柜顶整个盖住，门口有人排队时（音符该冒出来的时候）三个座位都坐满了，留声机一直看不见。
+改成连花几一起画，立在柜子和门之间的地上（那里不会被气泡和客人挡住）；人站着看矮几上的东西本来就是略俯视，D10-4 三张都画成俯视的问题也顺便没了。
+透明背景，OBJECT。参考图（按顺序）：`art_ref/bg_teahouse.png`（店堂，立在右边木柜和门之间的地上）、`art_inbox/d10-4_gramophone_v1.png`（留声机照这个样子画）。比例 2:3（竖）。
+店堂 REFERENCE 后面再加一句（只这一条加）：
+```
+The second attached image shows the gramophone to draw: keep its look (dark wooden box with brass corners and a plum-blossom panel, black record, brass tone arm, big flower-shaped brass horn), but stand it on the flower stand and turn its horn to open toward the upper right.
+```
+```
+An antique wind-up gramophone standing on a tall, slender Chinese flower stand, as might stand on the floor beside the door of an old Chinese teahouse. The stand is carved dark rosewood: a small square top with a slightly overhanging edge, simple carved aprons under the top, four tall, slim, straight legs, and a low shelf joining the legs just above the floor. On top of the stand sits the gramophone: a square box of warm dark wood with small brass corner trims, a small brass crank handle on its left side, a black record on the turntable, a slim brass tone arm, and a big flower-shaped horn of polished brass with flared petal-like edges, rising from the back of the box and opening toward the upper right. The stand is a little taller than the gramophone; the whole piece is about 2.5 times as tall as it is wide and stands upright on its four feet. Seen from the front at a standing adult's eye level, so the top of the stand and the record are seen only slightly from above, as thin flat shapes. Warm golden brass with soft highlights. Bold, simple silhouette, recognizable when shown about 120 points tall on a phone.
+```

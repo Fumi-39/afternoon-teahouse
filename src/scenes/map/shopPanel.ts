@@ -1,0 +1,253 @@
+// 小铺（docs/rules.md 第 10 节）：两页，「升级」和「装修」。每样东西一张卡片：图、名字、一句说明、价钱，
+// 下面是「买下」（钱不够写「还差 N 文」，还没上架写「过了第 N 天上架」）；买过的升级写「✓ 已经用上了」，
+// 买过的装修可以「收起来」「摆出来」。买东西当场扣钱、存档。
+import Phaser from 'phaser';
+import { SHOP, DECOR_TIP, type ShopItem, type ShopKind } from '../../data/shop';
+import { shopStatus } from '../../game/shop';
+import { services, shopBuy, shopSetOn } from '../../game/services';
+import { unitsForPt } from '../../ui/layout';
+import { openModal, newBadge } from '../../ui/modal';
+import { COLOR, breakLines, button, fitText, paperInset, text, viewRect } from '../../ui/widgets';
+import { safeAreaInGame } from '../../ui/layout';
+import { petals } from '../day/panels';
+
+export interface ShopPanel {
+  close(): void;
+  isOpen(): boolean;
+  /** 现在在哪一页（转屏重排以后接着开这一页） */
+  tab(): ShopKind;
+}
+
+/** 卡片底色（比纸深一点的米色）和边 */
+const CARD_FILL = 0xf3e2c0;
+const CARD_LINE = 0x4a2e1c;
+
+/**
+ * 一样东西的图，放进 maxW×maxH 的框里（中心在 0,0）。旺火、双层蒸笼没有单独的图，用柜台上的泥炉、蒸笼拼。
+ * dark：还没上架，画成剪影
+ */
+export function shopIcon(scene: Phaser.Scene, item: ShopItem, maxW: number, maxH: number, dark = false): Phaser.GameObjects.Container {
+  const c = scene.add.container(0, 0);
+  const fit = (img: Phaser.GameObjects.Image, w = maxW, h = maxH) => img.setScale(Math.min(w / img.width, h / img.height));
+  if (item.id === 'fire' && scene.textures.exists('stove')) {
+    const stove = fit(scene.add.image(0, 0, 'stove'));
+    // 炉门（泥炉图从底边往上 30% 的地方）里烧得旺：一团亮光，炉门上沿冒出几舌火苗（营业画面里也是在炉门画火光）
+    const g = scene.add.graphics();
+    const s = stove.displayWidth;
+    const doorY = stove.displayHeight / 2 - stove.displayHeight * 0.3;
+    g.fillStyle(0xffb040, 0.45).fillEllipse(0, doorY, s * 0.42, s * 0.26);
+    g.fillStyle(0xffd25a, 0.8).fillEllipse(0, doorY + s * 0.01, s * 0.16, s * 0.1);
+    const top = doorY - s * 0.07;
+    const flame = (x: number, h: number, w: number, color: number) => {
+      g.fillStyle(color, 1);
+      g.fillTriangle(x - w / 2, top, x + w / 2, top, x, top - h);
+    };
+    flame(-s * 0.06, s * 0.12, s * 0.06, 0xe8641c);
+    flame(s * 0.06, s * 0.1, s * 0.05, 0xe8641c);
+    flame(0, s * 0.16, s * 0.07, 0xf0902a);
+    c.add([stove, g]);
+  } else if (item.id === 'layers' && scene.textures.exists('steamer_lid')) {
+    const low = fit(scene.add.image(0, 0, 'steamer_lid'), maxW, maxH * 0.62);
+    low.setY(maxH / 2 - low.displayHeight / 2);
+    const high = fit(scene.add.image(0, 0, 'steamer_lid'), maxW, maxH * 0.62);
+    high.setY(low.y - low.displayHeight * 0.55);
+    c.add([low, high]);
+  } else if (item.icon && scene.textures.exists(item.icon)) {
+    c.add(fit(scene.add.image(0, 0, item.icon)));
+  } else {
+    // 图还没画好（开发时）：一个圆框写名字的第一个字
+    const g = scene.add.graphics();
+    g.lineStyle(4, CARD_LINE, 0.5).strokeCircle(0, 0, Math.min(maxW, maxH) * 0.42);
+    c.add([g, text(scene, 0, 0, item.name.slice(0, 1), 28, { bold: true, color: COLOR.dim }).setOrigin(0.5)]);
+  }
+  if (dark) {
+    for (const obj of c.list) {
+      if (obj instanceof Phaser.GameObjects.Image) obj.setTintFill(0x5a4330).setAlpha(0.55);
+      else (obj as Phaser.GameObjects.Graphics).setAlpha(0.35);
+    }
+  }
+  return c;
+}
+
+/** 一页里有没有买得起的（页签上的「新」） */
+function hasBuyable(kind: ShopKind): boolean {
+  return SHOP.some((it) => it.kind === kind && shopStatus(it, services.save).state === 'buyable');
+}
+
+/** 点「小铺」先开哪一页：升级页没有买得起的、装修页有，就先开装修页（不用自己找页签上的「新」） */
+export function shopStartTab(): ShopKind {
+  return !hasBuyable('upgrade') && hasBuyable('decor') ? 'decor' : 'upgrade';
+}
+
+export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: ShopKind = 'upgrade', sound = true): ShopPanel {
+  const canvas = scene.game.canvas;
+  const v = viewRect(scene);
+  const safe = safeAreaInGame(canvas);
+  const pw = Math.min(v.w - safe.left - safe.right - 30, 1760);
+  const ph = Math.min(v.h - safe.top - safe.bottom - 10, 800);
+  const modal = openModal(scene, pw, ph, { sound });
+  const panel = modal.panel;
+  const inset = paperInset();
+  const bh = unitsForPt(48, canvas);
+  let tab: ShopKind = startTab;
+
+  // ---- 第一行：左边「小铺」和钱包，中间两个页签，右边「关上」 ----
+  const rowY = -ph / 2 + inset + bh / 2 + 4;
+  const title = text(scene, -pw / 2 + inset + 24, rowY, '小铺', 26, { bold: true }).setOrigin(0, 0.5);
+  const wallet = text(scene, title.x + title.width + 30, rowY, '', 20, { bold: true, color: COLOR.red }).setOrigin(0, 0.5);
+  const closeBtn = button(scene, pw / 2 - inset - 24 - bh * 1.1, rowY, {
+    kind: 'paper', label: '关上', w: bh * 2.2, h: bh, pt: 18, onTap: () => modal.close(),
+  });
+  panel.add([title, wallet, closeBtn]);
+  // 两个页签本来放在正中；窄屏（SE）上正中会压住钱包那行字，就挪到钱包后面，还挤就收窄一点（2026-12-21 浏览器里看到的）。
+  // 钱包按五位数量宽（第一章打满五天也就两三千文；真攒到六位数以上，就按实际的钱数量）
+  const probe = text(scene, 0, 0, `钱包里有 ${Math.max(99999, services.save.wallet)} 文`, 20, { bold: true });
+  const walletRight = wallet.x + probe.width;
+  probe.destroy();
+  const closeLeft = closeBtn.x - bh * 1.1;
+  const TAB_GAP = 24;
+  let tabW = bh * 2.6;
+  let tabsLeft = Math.max(-(tabW + TAB_GAP / 2), walletRight + 20);
+  const room = closeLeft - 20 - tabsLeft;
+  if (2 * tabW + TAB_GAP > room) tabW = Math.max(bh * 1.8, (room - TAB_GAP) / 2);
+  if (tabsLeft + 2 * tabW + TAB_GAP > closeLeft - 20) tabsLeft = closeLeft - 20 - 2 * tabW - TAB_GAP;
+  let tabs: Phaser.GameObjects.Container[] = [];
+
+  // ---- 下面：说明一行 + 一排卡片（换页、买东西以后整排重画） ----
+  let body: Phaser.GameObjects.Container | null = null;
+  // 买下、收起来、摆出来以后整排重画，新的按钮正好出现在手指底下：习惯性连点两下的话，第二下会把刚买的装修又收起来。
+  // 重画以后这一小会儿，卡片上的按钮不接（v0.4.3 复查时发现的）
+  let lockedUntil = 0;
+  const locked = () => scene.time.now < lockedUntil;
+
+  const showWallet = () => wallet.setText(`钱包里有 ${services.save.wallet} 文`);
+
+  const drawTabs = () => {
+    for (const t of tabs) t.destroy();
+    tabs = (['upgrade', 'decor'] as ShopKind[]).map((k, i) => {
+      const x = tabsLeft + tabW / 2 + i * (tabW + TAB_GAP);
+      const b = button(scene, x, rowY, {
+        // 现在这一页用木牌（显眼），另一页用纸签
+        kind: k === tab ? 'wood' : 'paper', label: k === 'upgrade' ? '升级' : '装修', w: tabW, h: bh, pt: 20,
+        onTap: () => {
+          if (tab === k) return;
+          tab = k;
+          drawTabs();
+          drawBody();
+        },
+      });
+      const c = scene.add.container(0, 0, [b]);
+      if (hasBuyable(k)) c.add(newBadge(scene, x + tabW / 2 - 10, rowY - bh / 2 + 6));
+      panel.add(c);
+      return c;
+    });
+  };
+
+  const drawBody = () => {
+    body?.destroy();
+    body = scene.add.container(0, 0);
+    panel.add(body);
+    const items = SHOP.filter((it) => it.kind === tab);
+    let y = rowY + bh / 2 + 18;
+    const note = tab === 'upgrade'
+      ? '买下以后一直都在，用得上的日子里自己就用上了'
+      : `摆出来的每一件装修，让每位付钱的客人多给 ${DECOR_TIP} 文小费；买过的可以收起来`;
+    const noteText = text(scene, 0, y, note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
+    fitText(noteText, pw - 2 * inset - 40, 60);
+    body.add(noteText);
+    y += noteText.displayHeight + 14;
+
+    const gap = 22;
+    const innerW = pw - 2 * inset - 40;
+    const cw = Math.min(330, (innerW - gap * (items.length - 1)) / items.length);
+    const ch = ph / 2 - inset - 6 - y;
+    items.forEach((it, i) => {
+      const cx = (i - (items.length - 1) / 2) * (cw + gap);
+      body!.add(card(it, cx, y, cw, ch));
+    });
+  };
+
+  /** 一张卡片：上沿在 top，中心横坐标 cx */
+  const card = (it: ShopItem, cx: number, top: number, cw: number, ch: number): Phaser.GameObjects.Container => {
+    const c = scene.add.container(cx, top);
+    const st = shopStatus(it, services.save);
+    const g = scene.add.graphics();
+    g.fillStyle(CARD_FILL, 1).fillRoundedRect(-cw / 2, 0, cw, ch, 18);
+    // 买过的：边框粗一点（形状上也看得出来，不只靠颜色）
+    g.lineStyle(st.state === 'owned' ? 6 : 3, CARD_LINE, st.state === 'owned' ? 0.7 : 0.3).strokeRoundedRect(-cw / 2, 0, cw, ch, 18);
+    c.add(g);
+
+    const iconH = Math.min(170, ch * 0.32);
+    const icon = shopIcon(scene, it, cw - 50, iconH, st.state === 'locked');
+    icon.setPosition(0, 18 + iconH / 2);
+    c.add(icon);
+    let y = 18 + iconH + 10;
+    const name = text(scene, 0, y, it.name, 20, { bold: true }).setOrigin(0.5, 0);
+    c.add(name);
+    y += name.height + 2;
+    // 说明：按卡片宽度断行（每个字约 32 单位宽）
+    const perLine = Math.max(4, Math.floor((cw - 30) / 32));
+    const desc = text(scene, 0, y, breakLines(it.desc, Math.ceil(it.desc.length / perLine)), 16, { color: COLOR.dim, lineSpacing: 4 }).setOrigin(0.5, 0);
+    fitText(desc, cw - 24, 200);
+    c.add(desc);
+
+    // 下面：价钱 / 状态一行，再一个按钮
+    const btnY = ch - 16 - bh / 2;
+    const lineY = btnY - bh / 2 - 8;
+    const bw = cw - 30;
+    const say = (s: string, color = COLOR.ink) => {
+      const t = text(scene, 0, lineY, s, 18, { bold: true, color }).setOrigin(0.5, 1);
+      fitText(t, cw - 24, 80);
+      c.add(t);
+    };
+    if (st.state === 'locked') {
+      say(`${it.price} 文`, COLOR.dim);
+      const t = text(scene, 0, btnY, breakLines(`过了第 ${it.afterDay} 天上架`, cw > 300 ? 1 : 2), 16, { color: COLOR.dim }).setOrigin(0.5);
+      fitText(t, cw - 24, bh);
+      c.add(t);
+    } else if (st.state === 'short') {
+      say(`${it.price} 文`, COLOR.red);
+      const b = button(scene, 0, btnY, { kind: 'paper', label: `还差 ${st.need} 文`, w: bw, h: bh, pt: 18, onTap: () => {} });
+      b.setEnabled(false);
+      c.add(b);
+    } else if (st.state === 'buyable') {
+      say(`${it.price} 文`, COLOR.red);
+      c.add(button(scene, 0, btnY, {
+        kind: 'wood', label: '买下', w: bw, h: bh, pt: 20,
+        onTap: () => {
+          if (locked() || !shopBuy(it)) return;
+          services.audio.playSfx('coin');
+          petals(scene, panel.x + cx, panel.y + top + 18 + iconH / 2, 12);
+          refresh();
+        },
+      }));
+    } else if (it.kind === 'upgrade') {
+      say('✓ 已经用上了');
+    } else {
+      say(st.on ? '✓ 摆在店里' : '收起来了', st.on ? COLOR.ink : COLOR.dim);
+      c.add(button(scene, 0, btnY, {
+        kind: st.on ? 'paper' : 'wood', label: st.on ? '收起来' : '摆出来', w: bw, h: bh, pt: 20,
+        onTap: () => {
+          if (locked()) return;
+          shopSetOn(it.id, !st.on);
+          services.audio.playSfx('place');
+          refresh();
+        },
+      }));
+    }
+    return c;
+  };
+
+  const refresh = () => {
+    lockedUntil = scene.time.now + 350;
+    showWallet();
+    drawTabs();
+    drawBody();
+    onChange();
+  };
+
+  showWallet();
+  drawTabs();
+  drawBody();
+  return { close: () => modal.close(), isOpen: modal.isOpen, tab: () => tab };
+}

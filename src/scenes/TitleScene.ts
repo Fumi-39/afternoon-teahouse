@@ -6,14 +6,12 @@ import { isDebug } from '../env';
 import { bootArt, markBooted } from '../ui/boot';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
 import { pwa } from '../systems/pwa/register';
+import { enterSafeStop, leaveSafeStop } from '../systems/pwa/swap';
 import { queueImages } from '../game/images';
 import { services } from '../game/services';
-import { latestOpenDay } from '../game/progress';
-import { LAST_DAY } from '../data/days';
-import { ENDING_AFTER_DAY } from '../data/ending';
+import { playedAny } from '../game/progress';
 import { COLOR, button, text } from '../ui/widgets';
 import { openSettings, type SettingsPanel } from './settingsPanel';
-import { openDayPicker, type DayPickerPanel } from './dayPicker';
 import { APP_VERSION } from '../version';
 
 /** 有新版本等着换上（页面开着的时候也可能来） */
@@ -24,27 +22,11 @@ pwa.onUpdateAvailable(() => {
   for (const fn of updateListeners) fn();
 });
 
-// 别的页面（比如另一个标签页）换上了新版本，这个页面的文件也跟着换了管家：
-// 在标题画面就马上刷新；营业到一半先不刷，回到标题画面时再刷
-let titleShowing = false;
-let controllerChanged = false;
-// 第一次打开时，离线缓存第一次接管页面也会发 controllerchange（从「没有管家」变成「有」），
-// 那不是换版本，不能刷新（不然第一次打开会莫名其妙重来一遍加载画面）
-let lastController: ServiceWorker | null =
-  typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker.controller : null;
-pwa.onControllerChange(() => {
-  const prev = lastController;
-  lastController = navigator.serviceWorker?.controller ?? null;
-  if (!prev) return;
-  controllerChanged = true;
-  if (titleShowing) window.location.reload();
-});
 
 export class TitleScene extends Phaser.Scene {
   private offlineNote?: Phaser.GameObjects.Text;
   private updateBtn?: Phaser.GameObjects.Container;
   private settings?: SettingsPanel;
-  private picker?: DayPickerPanel;
   /** 「能不能没网玩」过一会儿再查一次的定时器（重排画面时要先停掉旧的） */
   private offlineTimer?: Phaser.Time.TimerEvent;
   private leaving = false;
@@ -65,21 +47,17 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    if (controllerChanged) {
-      window.location.reload();
-      return;
-    }
+    // 别的页面换上了新版本：在这里刷新（src/systems/pwa/swap.ts）
+    if (enterSafeStop()) return;
     this.leaving = false;
     this.settings = undefined;
-    this.picker = undefined;
     this.offlineTimer = undefined;
-    titleShowing = true;
     this.build();
     this.scale.on('resize', this.rebuild, this);
     const onUpdate = () => this.showUpdate();
     updateListeners.add(onUpdate);
     this.events.once('shutdown', () => {
-      titleShowing = false;
+      leaveSafeStop();
       // 设置开着就离开了（不该发生，保险起见）：音乐别一直压低
       if (this.settings?.isOpen()) services.audio.setDucked(false);
       this.scale.off('resize', this.rebuild, this);
@@ -95,28 +73,16 @@ export class TitleScene extends Phaser.Scene {
     const reopen = this.settings?.isOpen() ?? false;
     if (reopen) services.audio.setDucked(false);
     this.settings = undefined;
-    const reopenPicker = this.picker?.isOpen() ?? false;
-    this.picker = undefined;
     this.offlineTimer?.remove();
     this.offlineTimer = undefined;
     this.tweens.killAll();
     for (const obj of [...this.children.list]) obj.destroy();
     this.build();
     if (reopen) this.openSettingsPanel();
-    else if (reopenPicker) this.openPicker();
-  }
-
-  /** 「选一天」：开着的每一天都能回去玩（地图画面做好以前先用它）；打完一章的最后一天（拿到过星星），还能再看那一章的结尾 */
-  private openPicker(): void {
-    if (this.picker?.isOpen() || this.settings?.isOpen() || this.leaving) return;
-    const extras = Object.values(ENDING_AFTER_DAY)
-      .filter((e) => (services.save.days[String(e.afterDay)]?.bestStars ?? 0) >= 1)
-      .map((e) => ({ label: `${e.chapter}的结尾　▶`, onTap: () => this.startStory(e.afterDay) }));
-    this.picker = openDayPicker(this, latestOpenDay(services.save.days, LAST_DAY), (d) => this.startDay(d), extras);
   }
 
   private openSettingsPanel(): void {
-    if (this.settings?.isOpen() || this.picker?.isOpen() || this.leaving) return;
+    if (this.settings?.isOpen() || this.leaving) return;
     this.settings = openSettings(this, { inDay: false });
   }
 
@@ -142,9 +108,13 @@ export class TitleScene extends Phaser.Scene {
     const bh = unitsForPt(56, canvas);
     const bw = bh * 3.3;
     const by = h - safe.bottom - bh / 2 - 6;
-    // 第 2 天开了以后写「第 N 天营业」：开着的最后一天（docs/rules.md 第 7 节）
-    const day = latestOpenDay(services.save.days, LAST_DAY);
-    button(this, cx, by, { kind: 'wood', label: day === 1 ? '开张营业' : `第 ${day} 天营业`, w: bw, h: bh, pt: 22, onTap: () => this.startDay(day) });
+    // 还没玩过：「开张营业」直接进第 1 天（第一次打开不先看地图）；
+    // 玩过以后「继续营业」去老街的地图，在地图上选哪一天、逛小铺、看图鉴（v0.4.3 起，代替以前的「选一天」）
+    const fresh = !playedAny(services.save.days);
+    button(this, cx, by, {
+      kind: 'wood', label: fresh ? '开张营业' : '继续营业', w: bw, h: bh, pt: 22,
+      onTap: () => (fresh ? this.go('Day', { day: 1 }) : this.go('Map')),
+    });
 
     // 右下：设置（轻松模式、音量、静音提醒）
     const sh = unitsForPt(48, canvas);
@@ -153,17 +123,6 @@ export class TitleScene extends Phaser.Scene {
       kind: 'paper', label: '设置', w: sh * 2.1, h: sh, pt: 18,
       onTap: () => this.openSettingsPanel(),
     });
-
-    // 第 2 天开了以后：「开张营业」和「设置」中间多一个「选一天」，玩过的天也能回去玩
-    if (day > 1) {
-      const left = cx + bw / 2;
-      const right = setX - sh * 1.05;
-      const pw = Math.min(sh * 2.6, right - left - 40);
-      button(this, (left + right) / 2, by, {
-        kind: 'paper', label: '选一天', w: pw, h: sh, pt: 18,
-        onTap: () => this.openPicker(),
-      });
-    }
 
     // 左下：钱包、版本号、离线准备好了没有
     const wallet = services.save.wallet;
@@ -213,18 +172,11 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: this.updateBtn, angle: { from: -1.5, to: 1.5 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
-  private startDay(day: number): void {
+  /** 去营业（第一次打开）或者去地图 */
+  private go(scene: 'Day' | 'Map', data?: object): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Day', { day }));
-  }
-
-  /** 再看一遍章末剧情 */
-  private startStory(afterDay: number): void {
-    if (this.leaving) return;
-    this.leaving = true;
-    this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Story', { afterDay }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(scene, data));
   }
 }

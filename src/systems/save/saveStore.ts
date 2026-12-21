@@ -7,8 +7,12 @@ export const MIGRATIONS: Migrations = {
   // 第 1 版 → 第 2 版（2026-12-12）：轻松模式从「默认开」改成「默认关」。第 1 版的存档都是按默认开建的，
   // 升级时关一次；想开的玩家可以在暂停/设置里再打开（打开后存成第 2 版，不会再被关掉）
   1: (old) => ({ ...old, settings: { ...(isRecord(old.settings) ? old.settings : {}), relaxed: false } }),
+  // 第 2 版 → 第 3 版（2026-12-21 v0.4.3）：小铺开张，买过的、收起来的都是空的。钱包、星星、看过的提示原样留着
+  2: (old) => ({ ...old, owned: [], off: [] }),
 };
 const MAX_SEEN = 500;
+/** 小铺的东西最多记几个（现在一共 8 样；多留些给以后的章节） */
+const MAX_OWNED = 50;
 
 export function defaultSave(): SaveData {
   return {
@@ -17,7 +21,16 @@ export function defaultSave(): SaveData {
     days: {},
     settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 },
     seen: [],
+    owned: [],
+    off: [],
   };
+}
+
+/** 一串编号：只留字符串、去掉重复、最多 max 个（留最后的）。不按现在的清单删 */
+function idList(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 40);
+  return [...new Set(ids)].slice(-max);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,6 +77,8 @@ function sanitize(value: unknown): SaveData {
     const ids = value.seen.filter((id): id is string => typeof id === 'string');
     clean.seen = [...new Set(ids)].slice(-MAX_SEEN);
   }
+  clean.owned = idList(value.owned, MAX_OWNED);
+  clean.off = idList(value.off, MAX_OWNED);
   return clean;
 }
 

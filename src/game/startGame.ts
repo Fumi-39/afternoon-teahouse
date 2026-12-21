@@ -4,6 +4,7 @@ import { DESIGN_H, computeGameWidth } from '../ui/layout';
 import { TitleScene } from '../scenes/TitleScene';
 import { DayScene } from '../scenes/day/DayScene';
 import { StoryScene } from '../scenes/StoryScene';
+import { MapScene } from '../scenes/map/MapScene';
 import { initServices } from './services';
 import { isDebug } from '../env';
 
@@ -24,7 +25,7 @@ export function startGame(): Phaser.Game {
     // 声音不用 Phaser 的，用自己的 audioSystem（指定 48kHz、iPhone 解锁、营业曲 A/C 轮流接）
     audio: { noAudio: true },
     banner: false,
-    scene: [TitleScene, DayScene, StoryScene],
+    scene: [TitleScene, MapScene, DayScene, StoryScene],
   });
 
   const fit = () => {

@@ -165,18 +165,16 @@ function act(sim: DaySim, plan: DayPlan, opt: RobotOptions, events: DayEvent[], 
   const add = (it: ItemId, n = 1) => supply.set(base(it), (supply.get(base(it)) ?? 0) + n);
   for (const it of st.serve) if (it) add(it);
   for (const b of st.brew) if (b.tea) add(b.tea);
-  const layers = plan.steamLayers ?? 1;
-  for (const s of st.steam) {
-    if (s.phase === 'steaming') add(s.item, layers);
-    else if (s.phase === 'ready') add(s.item, s.count);
-  }
+  for (const s of st.steam) if (s.phase !== 'idle') add(s.item, s.count);
   const short = (it: ItemId) => (demand.get(it) ?? 0) - (supply.get(it) ?? 0);
+  const layers = plan.steamLayers ?? 1;
 
-  // 2. 蒸笼最慢，先蒸上
+  // 2. 蒸笼最慢，先蒸上；双层蒸笼蒸着时还缺，就再放一笼（docs/rules.md 3.6）
   for (let i = 0; i < st.steam.length; i++) {
     const s = st.steam[i];
-    if (s.phase !== 'idle') continue;
-    if (short(s.item) > 0 || (opt.presteam && (supply.get(s.item) ?? 0) === 0)) {
+    const start = s.phase === 'idle' && (short(s.item) > 0 || (opt.presteam && (supply.get(s.item) ?? 0) === 0));
+    const addLayer = s.phase === 'steaming' && s.count < layers && short(s.item) > 0;
+    if (start || addLayer) {
       events.push(...sim.tapSteamer(i).events);
       return 1;
     }

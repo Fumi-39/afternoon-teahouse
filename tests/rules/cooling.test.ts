@@ -118,6 +118,7 @@ test('茶在 3000 泡好，10500 还剩一半热度，17999 仍热，18000 正�
 test('双层从蒸好起一起降温，笼里只报一次凉，凉了也要逐笼取完才能再蒸', () => {
   const sim = openShop({ steamLayers: 2 });
   sim.tapSteamer(0);
+  sim.tapSteamer(0);
   assert.deepEqual(cooled(sim.tick(5999)), []);
   assert.deepEqual(sim.tick(1), [{ type: 'steamReady', steamer: 0, item: 'xiaolongbao', count: 2 }]);
   assert.deepEqual(sim.state.heat.steam, [hot]);
@@ -150,6 +151,7 @@ test('双层分开后同刻在两处报凉，同刻腾出的座位等这一轮�
       { atMs: 1000, kind: 'worker', order: ['xiaolongbao'] },
     ],
   });
+  sim.tapSteamer(0);
   sim.tapSteamer(0);
   startTea(sim, 'green');
   // 两笼在 6000 + 4000 变凉。第一位在 6800 上齐，6800 + 1400 + 1800 正好走完。

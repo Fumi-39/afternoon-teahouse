@@ -196,7 +196,7 @@ export const DAY5: DayPlan = {
 
 export const DAYS: Record<number, DayPlan> = { 1: DAY1, 2: DAY2, 3: DAY3, 4: DAY4, 5: DAY5 };
 
-/** 每一天的名字（开门前的目标单、结算单的「下一天」、标题画面的「选一天」上写） */
+/** 每一天的名字（开门前的目标单、结算单的「下一天」、地图上的日卡写） */
 export const DAY_TITLES: Record<number, string> = { 1: '开张第一天', 2: '蒸笼冒热气', 3: '桂花蜜飘香', 4: '放学吃甜点', 5: '庙会前夜' };
 
 /** 一共有几天（地图、「下一天」用） */

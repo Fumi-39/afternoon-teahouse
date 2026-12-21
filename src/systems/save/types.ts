@@ -1,8 +1,11 @@
 // 存档的接口（小克定，Astra 实现；实现时不许改这里的签名，要改先报告小克）
 // 存在手机浏览器的 localStorage 里。键名都用 teahouse- 开头：网站和《午后消消乐》在同一个域名下，localStorage 是共用的。
 
-/** 现在的存档格式版本。格式变了就 +1，并在 migrations 里写怎么从旧版升上来 */
-export const SAVE_VERSION = 2;
+/**
+ * 现在的存档格式版本。格式变了就 +1，并在 migrations 里写怎么从旧版升上来。
+ * 第 3 版（2026-12-21 v0.4.3）：加了小铺买的东西（owned）和收起来不用的（off）
+ */
+export const SAVE_VERSION = 3;
 
 /** 存档用的键 */
 export const SAVE_KEY = 'teahouse-save';
@@ -38,6 +41,13 @@ export interface SaveData {
   settings: Settings;
   /** 看过的教学提示和对话的编号（只在第一次出现时提示用），不重复，最多留 500 个 */
   seen: string[];
+  /**
+   * 小铺里买过的东西（升级、装修的编号，src/data/shop.ts），不重复，最多 50 个。
+   * 读的时候不按现在的清单删：以后的版本加的东西，这一版读到也原样留着
+   */
+  owned: string[];
+  /** 买了但收起来、这几天不用的（装修可以收起来；以后的升级也可以「请他歇着」），不重复，最多 50 个 */
+  off: string[];
 }
 
 /** 上一次读存档时是什么情况（给调试画面看） */

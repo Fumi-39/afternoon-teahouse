@@ -1,5 +1,5 @@
 // 章末剧情：整幅插图铺满屏幕（慢慢地推近一点），下面一张纸写对话，一句一页，点一下翻页；
-// 换插图时新图淡入。最后弹出「第一章　老街小茶馆　完」的纸签，点「回到门口」回标题画面。
+// 换插图时新图淡入。最后弹出「第一章　老街小茶馆　完」的纸签，点「回到地图」回到老街的地图。
 // 右上角「跳过」：先问一句，免得误点（跳过也会看到最后的纸签）。
 // 转屏、工具栏伸缩时整页重排，停在同一句上（和标题画面一样的做法）。
 import Phaser from 'phaser';
@@ -21,7 +21,7 @@ const TYPE_MS = 50;
 const FALLBACK = 'front';
 /** 插图最多等多久：网卡住了也不一直停在「插图载入中」，先用门脸图开始，图到了再换上 */
 const LOAD_WAIT_MS = 8000;
-/** 最后的纸签弹出来以后，多久才能点「回到门口」：连点翻页时多出来的那一下不会直接回去（印章盖下来以后） */
+/** 最后的纸签弹出来以后，多久才能点「回到地图」：连点翻页时多出来的那一下不会直接回去（印章盖下来以后） */
 const HOME_GUARD_MS = 750;
 
 export class StoryScene extends Phaser.Scene {
@@ -43,7 +43,7 @@ export class StoryScene extends Phaser.Scene {
   private full = '';
   /** 正在换插图（淡入还没完）：这时点一下不翻页 */
   private fading = false;
-  /** 最后的纸签什么时候弹出来的（「回到门口」的保护按它算，重排以后也一样） */
+  /** 最后的纸签什么时候弹出来的（「回到地图」的保护按它算，重排以后也一样） */
   private endOpenedAt = 0;
   /** 已经开始了（插图载入完，或者等太久先开始了）：之前转屏只挪「载入中」那行字 */
   private started = false;
@@ -296,17 +296,16 @@ export class StoryScene extends Phaser.Scene {
     this.atEnd = true;
     this.endOpenedAt = this.time.now;
     this.typing?.remove();
-    // 存档里记一笔「看过结尾了」（看完、跳过都算）。现在没有地方用它：标题画面「选一天」里那一格
-    // 只看第 5 天拿没拿到过星星（看没看过都能看）；留着给以后的地图用
+    // 存档里记一笔「看过结尾了」（看完、跳过都算）。现在没有地方用它：地图上老茶亭的印章只看第 5 天拿没拿到过星星（看没看过都能看）
     rememberSeen(endingSeenId(this.ending));
     this.tweens.add({ targets: this.box!, alpha: 0, duration: 250, onComplete: () => this.box?.setVisible(false) });
-    // 「跳过」也一起收起来（纸签上只有「回到门口」一个按钮）
+    // 「跳过」也一起收起来（纸签上只有「回到地图」一个按钮）
     const skip = this.skip;
     if (skip) this.tweens.add({ targets: skip, alpha: 0, duration: 250, onComplete: () => skip.setVisible(false) });
     this.showEndCard(true);
   }
 
-  /** 最后的纸签：「第一章」「老街小茶馆」一个红色的「完」字印章，下面一行小字和「回到门口」 */
+  /** 最后的纸签：「第一章」「老街小茶馆」一个红色的「完」字印章，下面一行小字和「回到地图」 */
   private showEndCard(animate: boolean): void {
     const w = this.scale.width;
     const h = this.scale.height;
@@ -336,7 +335,7 @@ export class StoryScene extends Phaser.Scene {
     // 纸签刚弹出来时点到的不算（连点翻页时多出来的那一下正好落在按钮上，印章还没盖下来就回去了）。
     // 按弹出来的时刻算（finish 里记的），刚弹出就转屏重排也照样等
     const home = button(this, 0, ph / 2 - inset - bh / 2 - 4, {
-      kind: 'wood', label: '回到门口', w: bh * 3.3, h: bh, pt: 20,
+      kind: 'wood', label: '回到地图', w: bh * 3.3, h: bh, pt: 20,
       onTap: () => {
         if (this.time.now - this.endOpenedAt < HOME_GUARD_MS) return;
         this.goHome();
@@ -393,6 +392,6 @@ export class StoryScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(400, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title'));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map'));
   }
 }

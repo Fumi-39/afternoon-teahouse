@@ -9,6 +9,8 @@ import { ENDING_AFTER_DAY } from '../../data/ending';
 import { isDebug } from '../../env';
 import { itemTexture, warmStoryImages } from '../../game/images';
 import { latestOpenDay } from '../../game/progress';
+import { buyableCount, isActive, planWithShop } from '../../game/shop';
+import { phonoNote, placeSeedDishes, placeShopDecor, type ShopDecor } from './shopDecor';
 import { hasSeen, recordDay, rememberSeen, services } from '../../game/services';
 import { COLOR, button, text } from '../../ui/widgets';
 import { openSettings } from '../settingsPanel';
@@ -66,6 +68,11 @@ export class DayScene extends Phaser.Scene {
   /** 正在倒掉的是凉了的东西（飞去小木桶的那一个也画成凉的颜色） */
   private discardingCold = false;
   private dayData: { day?: number } = {};
+  /** 小铺的装修和留声机（docs/rules.md 第 10 节） */
+  private decor: ShopDecor = { phono: null };
+  /** 留声机下一个音符什么时候冒、冒到第几个 */
+  private nextNote = 0;
+  private noteN = 0;
   private onVisibility = () => {
     if (document.hidden) this.autoPause();
   };
@@ -76,7 +83,8 @@ export class DayScene extends Phaser.Scene {
 
   create(data: { day?: number }): void {
     // Phaser 会重复用同一个场景对象：每次进来都要把上一次的东西清掉
-    const base = DAYS[data.day ?? 1] ?? DAYS[1];
+    // 小铺买的东西（docs/rules.md 第 10 节）：开门前算进今天的设定（泡茶快、蒸得快、两层蒸笼、耐心多、小费多）
+    const base = planWithShop(DAYS[data.day ?? 1] ?? DAYS[1], services.save);
     // 教学已经学过了（第 1 天手把手教完、第 2 天以后打完过一次）：教学用的那位客人就是普通客人（会等、会掉耐心），
     // 不然再玩时她永远不急
     this.plan =
@@ -121,7 +129,17 @@ export class DayScene extends Phaser.Scene {
     for (const x of this.L.seatX) {
       this.add.image(x, this.L.tableBottom, 'table').setOrigin(0.5, 1).setScale(this.L.ss).setDepth(20);
     }
-    this.counter = new CounterView(this, this.L, this.plan.steamers ?? []);
+    // 小铺买的东西：装修、留声机、瓜子小碟摆在店堂里；铜壶、旺火、双层蒸笼画在柜台上
+    const has = (id: string) => isActive(services.save, id);
+    this.decor = placeShopDecor(this, this.L, has);
+    this.nextNote = 0;
+    this.noteN = 0;
+    if (has('dish')) placeSeedDishes(this, this.L);
+    this.counter = new CounterView(this, this.L, this.plan.steamers ?? [], {
+      layers: this.plan.steamLayers,
+      fire: has('fire') && (this.plan.steamers?.length ?? 0) > 0,
+      kettle: has('kettle') ? 'kettle_brass' : undefined,
+    });
     this.hud = new Hud(this, this.L, this.plan, () => this.openPause());
     // 提示条只在左上角纸牌和「还有 N 位客人」中间显示，不盖住它们
     const band = { left: this.L.hudX + this.L.hudW + 16, right: this.hud.remainingLeft() - 16 };
@@ -213,6 +231,15 @@ export class DayScene extends Phaser.Scene {
     }
     const st = this.sim.state;
     for (const c of st.customers) this.views.get(c.id)?.update(c, st.nowMs);
+    // 留声机：门口有人排队时放曲子，一个一个冒音符（暂停、弹窗时不冒；竖着拿、「请横过来」盖着时时间停住，也不冒）
+    const phono = this.decor.phono;
+    const running = this.stage === 'business' && !this.modal && !this.pendingPause && !this.isCovered();
+    if (phono && running && this.time.now >= this.nextNote) {
+      if (st.customers.some((c) => c.phase === 'queued' || c.phase === 'queueing')) {
+        phonoNote(this, phono, this.noteN++);
+        this.nextNote = this.time.now + 700;
+      }
+    }
     // 拿着的东西没了（被倒掉、端走了）：放下
     if (this.selected && this.itemAt(this.selected) === null) this.select(null);
     this.counter.sync(st, this.plan.brewMs, this.selected, this.potHeld);
@@ -246,7 +273,7 @@ export class DayScene extends Phaser.Scene {
         this.modal = null;
       },
       onRestart: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
-      onHome: () => this.leave(() => this.scene.start('Title')),
+      onHome: () => this.leave(() => this.scene.start('Map')),
       onRelaxed: (on) => this.handle(this.sim.setRelaxed(on)),
     });
   }
@@ -403,7 +430,7 @@ export class DayScene extends Phaser.Scene {
           this.toggle(here);
           break;
         }
-        // 空着：放上一笼开始蒸；在蒸：摇一摇（手上拿着的东西不放下）
+        // 空着：放上一笼开始蒸；在蒸：买了双层蒸笼还能多放一笼，不然摇一摇（手上拿着的东西都不放下）
         this.handle(this.sim.tapSteamer(hit.index).events);
         break;
       }
@@ -660,9 +687,30 @@ export class DayScene extends Phaser.Scene {
           // 有座位空出来了：门口的客人走过去坐
           this.views.get(e.id)?.goSit(e.seat, this.stools[e.seat]);
           break;
-        case 'steamStart':
+        case 'steamStart': {
           this.counter.steamStart(e.steamer);
           audio.playSfx('steam');
+          // 买了双层蒸笼以后第一次蒸：说一句「蒸着的时候再点一下，多放一笼」，小手从下往上指着这只蒸笼
+          // （轮到说的时候已经蒸好了、或者已经放了两笼，就这次不说，下次蒸的时候再说）
+          const layers = this.plan.steamLayers ?? 1;
+          if (layers >= 2) {
+            const i = e.steamer;
+            this.hint(
+              'hint-steamLayers',
+              HINTS.steamLayers,
+              () => ({ x: this.counter.steamerPos(i).x, y: L.baseY + 6 }),
+              true,
+              () => {
+                const s = this.sim.state.steam[i];
+                return s?.phase === 'steaming' && s.count < layers;
+              },
+            );
+          }
+          break;
+        }
+        case 'steamAddLayer':
+          this.counter.steamAddLayer(e.steamer);
+          audio.playSfx('steam', { volume: 0.8 });
           break;
         case 'steamBusy':
           this.counter.steamBusy(e.steamer);
@@ -685,10 +733,13 @@ export class DayScene extends Phaser.Scene {
           this.time.delayedCall(FLY_MS - 40, () => audio.playSfx('place'));
           this.counter.hideServe(e.to, FLY_MS);
           const held = this.selected?.at === 'steam' && this.selected.index === e.steamer;
+          // 拿着的是这一笼、蒸笼里也拿空了：落到出餐台后还拿在手上，按拿着的高度落。
+          // 双层蒸笼里还剩一笼时，手上拿着的是剩下的那一笼，飞过去的这一笼要放平落（不然落地往下一跳，复查时发现的）
+          const follows = held && this.sim.state.steam[e.steamer]?.phase === 'idle';
           const img = this.counter.fly(
             itemTexture(e.item),
             this.counter.steamerPos(e.steamer, held),
-            this.counter.spotPos({ at: 'serve', index: e.to }, e.item, held),
+            this.counter.spotPos({ at: 'serve', index: e.to }, e.item, follows),
             FLY_MS,
             this.counter.steamerItemScale(e.item),
             this.counter.serveItemScale(e.item),
@@ -697,8 +748,7 @@ export class DayScene extends Phaser.Scene {
           );
           // 凉了的（以后有「小伙计」时他照样端，docs/rules.md 3.8）：飞的这一路也是凉的颜色，落地不变色
           if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
-          // 拿着的是这一笼、蒸笼里也拿空了：落到出餐台后还拿在手上
-          if (held && this.sim.state.steam[e.steamer]?.phase === 'idle') this.selected = { at: 'serve', index: e.to };
+          if (follows) this.selected = { at: 'serve', index: e.to };
           // 第一次有原味桂花糕放到出餐台、正好有人等着要淋蜜的：落地以后小手从下往上指着蜜罐，说怎么淋
           // （轮到说的时候这块已经端走、淋过或凉了，就这次不说，下次再说）
           if (e.item === 'osmanthus' && this.counter.honey && this.wantsHoney()) {
@@ -1155,7 +1205,7 @@ export class DayScene extends Phaser.Scene {
     resultsPanel(this, {
       result: r,
       onAgain: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
-      onHome: () => this.leave(() => this.scene.start('Title')),
+      onHome: () => this.leave(() => this.scene.start('Map')),
       onNext: endingOpen
         ? () => this.leave(() => this.scene.start('Story', { afterDay: this.plan.day }))
         : next
@@ -1163,6 +1213,9 @@ export class DayScene extends Phaser.Scene {
           : undefined,
       nextTitle: endingOpen ? `接下来：${ending.chapter}的结尾` : next ? `下一天：第 ${next} 天「${DAY_TITLES[next] ?? ''}」` : undefined,
       nextLabel: endingOpen ? '看结尾 ▶' : undefined,
+      // 装修多给的小费：每位付了钱的客人 tipBonus 文
+      decorTips: (this.plan.tipBonus ?? 0) * r.servedCount,
+      shopNote: buyableCount(services.save) > 0 ? `小铺里有 ${buyableCount(services.save)} 样东西买得起了` : undefined,
     });
   }
 

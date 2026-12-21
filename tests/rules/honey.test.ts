@@ -23,8 +23,10 @@ function openShop(overrides: Partial<DayPlan> = {}, relaxed = false) {
   return new DaySim(cakePlan({ honey: true, ...overrides }), { relaxed });
 }
 
-function putCakeOnCounter(sim: DaySim) {
+/** double：买了双层蒸笼，蒸着时再点一下多放一笼（docs/rules.md 3.6） */
+function putCakeOnCounter(sim: DaySim, double = false) {
   sim.tapSteamer(1);
+  if (double) sim.tapSteamer(1);
   sim.tick(5000);
   assert.deepEqual(sim.tapSteamer(1), {
     ok: true, events: [{ type: 'steamToCounter', steamer: 1, to: 0, item: 'osmanthus' }],
@@ -78,7 +80,7 @@ test('满台时只淋指定的那一块，钱、已有连击和耐心都不变�
   sim.tapCanister('green');
   sim.tapCanister('red');
   sim.tapKettle();
-  putCakeOnCounter(sim);
+  putCakeOnCounter(sim, true);
   sim.tapSteamer(1);
   sim.moveToCounter(1);
   assert.equal(sim.serve(brew(0), 1).ok, true);
@@ -150,7 +152,7 @@ for (const relaxed of [false, true]) {
   const duration = relaxed ? 30000 : 15000;
   test(`${relaxed ? '轻松' : '普通'}模式下半热才淋蜜，和同批原味在 ${5000 + duration} 毫秒各报一次凉`, () => {
     const sim = openShop({ steamLayers: 2 }, relaxed);
-    putCakeOnCounter(sim);
+    putCakeOnCounter(sim, true);
     sim.tapSteamer(1);
     assert.deepEqual(sim.tick(duration / 2), []);
     const half = { warmth: 0.5, cold: false };
