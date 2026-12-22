@@ -32,6 +32,25 @@ jobs:
       # 正式版打包（v0.5.0 起）：网址后加 ?debug=1（跳关、加钱）、?slow 这些调试开关在线上都不起作用
       - run: npm run build:release
       - run: npm run check:size
+      # 第二章的试玩版（分支 ch2）：单独打包，放进 samples/ch2/。main 还是妈妈手机上的那一版，
+      # 上面打包出来的文件一个都不变；离线缓存也不管 samples/ 下面的东西，所以不会提示「有新版本」。
+      # 第二章做完、合进 main 以后，把下面这几步删掉。
+      # 更新试玩版：推送 ch2，再在 main 上手动跑一次这个流程（gh workflow run deploy.yml --ref main）
+      # 试玩版自己出了问题（测试没过、打包失败）时，正式版照样上线，只是这一次网站上没有试玩版：
+      # 这两步标着 continue-on-error，整个流程还是绿的，所以推送以后要打开试玩的网址看一眼
+      - uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          ref: ch2
+          path: trial
+      - name: 第二章的试玩版
+        continue-on-error: true
+        run: |
+          cd trial
+          npm ci
+          npm test
+          npm run build:trial
+          cp -r dist/samples/ch2 ../dist/samples/ch2
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
