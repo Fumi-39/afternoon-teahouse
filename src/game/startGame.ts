@@ -5,8 +5,9 @@ import { TitleScene } from '../scenes/TitleScene';
 import { DayScene } from '../scenes/day/DayScene';
 import { StoryScene } from '../scenes/StoryScene';
 import { MapScene } from '../scenes/map/MapScene';
+import { TrialScene } from '../scenes/trial/TrialScene';
 import { initServices } from './services';
-import { isDebug } from '../env';
+import { isDebug, isTrial } from '../env';
 
 export function startGame(): Phaser.Game {
   // 存档、声音先准备好（声音要等第一次点屏幕才响，见 audioSystem）
@@ -29,7 +30,8 @@ export function startGame(): Phaser.Game {
     // 声音不用 Phaser 的，用自己的 audioSystem（指定 48kHz、iPhone 解锁、营业曲 A/C 轮流接）
     audio: { noAudio: true },
     banner: false,
-    scene: [TitleScene, MapScene, DayScene, StoryScene],
+    // 第二章的试玩版只有试玩页和营业画面，没有标题、地图、剧情（docs/ch2_design.md 第 13 节）
+    scene: isTrial ? [TrialScene, DayScene] : [TitleScene, MapScene, DayScene, StoryScene],
   });
 
   const fit = () => {

@@ -30,6 +30,33 @@ export const LINES: Record<CustomerKind, Record<LineSituation, string[]>> = {
     bye: ['好吃！明天还来！', '小满姐姐再见啦！', '回家写作业去啦！', '下次带同学一起来！'],
     angry: ['要回家吃饭了，下次吧。', '妈妈在催了，我先走啦。', '呜，等不及了，明天来。'],
   },
+  // ---- 第二章（试玩版，2026-12-23）。每句断成两行以后一行不超过 8 个字（第一章最长的也是 8）：
+  // 门口的耐心条要躲开最长的那一行（CustomerView 的 MAX_SPEECH_CHARS），再长第一章的排法就变了 ----
+  // 挑担大叔：赶路的，话短、干脆
+  porter: {
+    enter: ['歇个脚，喝完就走。', '担子放外头，不碍事。', '小满，来碗热的！', '走了一早上，坐会儿。'],
+    impatient: ['快些啊，还要赶路呢。', '担子还等着我呢。', '前头还有十里路呢。'],
+    happy: ['痛快！浑身有劲了！', '够热乎，值！', '行，手脚真利索！', '好，这下走得动了！'],
+    bye: ['钱搁桌上，走了！', '谢了，回头见！', '下趟路过还来！', '挑上担子，走喽！'],
+    angry: ['等不了了，得赶路。', '赶集要紧，先走了。', '下回吧，走了！'],
+  },
+  // 画画姑娘：爱看景，慢悠悠的
+  painter: {
+    enter: ['这儿看河，真好看。', '借张桌子，画会儿画。', '乌桕都红了，真美呀。', '那座桥，我想画下来。'],
+    impatient: ['画都干了，还没好呀？', '我的茶点快好了吗？', '再等等，光就变了呢。'],
+    happy: ['真好看，先画再吃！', '配着河景，更香了。', '真好，画起来有劲了。'],
+    bye: ['画好了，下回给你看！', '谢谢你，我还会来的。', '明天换个角度再画！'],
+    angry: ['光线变了，我先走啦。', '颜料都干了，下次来。', '今天先不画了，再见。'],
+  },
+  // 船伯：爱喝姜放得多的，不着急（docs/rules.md 12.5：不会生气走掉，angry 只是备着）。
+  // 「就是这个味道」留给第二章结尾的剧情，这里不说
+  boatman: {
+    enter: ['闻着姜味就来啦。', '上岸来，讨碗姜茶。', '姜多放些，别省着！', '河上风大，暖暖手。'],
+    impatient: ['不急，船拴牢了。', '慢慢来，姜要煮透。', '姜味出来了没有？'],
+    happy: ['嗯，够辣，舒坦！', '姜放得足，好！', '一碗下肚，浑身热！'],
+    bye: ['走喽，船还等着呢。', '下回姜再多放点！', '喝好了，开船去喽！'],
+    angry: ['船上有人喊，先走喽。', '下趟来，再喝你的茶。'],
+  },
 };
 
 /** 某一天换一套说的话（没写的种类、情况还用上面 LINES 里的）。同样每句不超过 12 个字 */
@@ -48,11 +75,34 @@ export const DAY_LINES: Partial<Record<number, Partial<Record<CustomerKind, Part
   },
 };
 
+/** 第二章从第几天开始（docs/ch2_design.md；试玩的两天是 7 和 13） */
+export const PAVILION_FROM_DAY = 6;
+
+/**
+ * 老客人到了第二章的河边茶亭，进门、高兴时换一套话（没写的情况还用上面 LINES 里的）：四面敞开的亭子不说「店里」「门外」，
+ * 茶亭不卖桂花糕，小哥有时只点糕、奶奶有时吃凉的糖藕，所以也不说「茶汤」「热乎」。学生妹妹每次都点糖藕。
+ * 断成两行以后一行也不超过 8 个字（原因见 LINES 里第二章那一段）
+ */
+export const PAVILION_LINES: Partial<Record<CustomerKind, Partial<Record<LineSituation, string[]>>>> = {
+  grandma: {
+    enter: ['小满，奶奶来坐坐。', '这亭子敞亮，蛮好蛮好。', '过了桥，进来歇歇脚。', '坐这儿看看河，真舒坦。'],
+    happy: ['蛮好蛮好，真顺口。', '真香呀，奶奶喜欢！', '手艺真好，不输你外婆！', '谢谢囡囡，真舒坦。'],
+  },
+  worker: {
+    enter: ['小满，我过桥来啦！', '老远就闻到香味啦！', '坐这儿看船，真不错！', '河边清爽，坐一会儿！'],
+    happy: ['哇，一端上来就香得很！', '小满，你手艺真好！', '来得正好，谢谢老板啦！', '真好吃，上班都有劲！'],
+  },
+  student: {
+    enter: ['小满姐姐，我来啦！', '过桥就看见你啦！', '今天有什么甜点呀？', '我来吃糖藕啦！'],
+    happy: ['哇，看着就好甜！', '糖藕最好吃啦！', '谢谢小满姐姐！', '一口下去好幸福呀！'],
+  },
+};
+
 const lastPicked = new Map<string, number>();
 
-/** 随机挑一句，和这种情况上一次挑的不一样（day：这一天有自己的一套就用那一套） */
+/** 随机挑一句，和这种情况上一次挑的不一样（day：这一天有自己的一套就用那一套，第二章用茶亭那一套） */
 export function pickLine(kind: CustomerKind, situation: LineSituation, day = 0): string {
-  const own = DAY_LINES[day]?.[kind]?.[situation];
+  const own = DAY_LINES[day]?.[kind]?.[situation] ?? (day >= PAVILION_FROM_DAY ? PAVILION_LINES[kind]?.[situation] : undefined);
   const list = own ?? LINES[kind][situation];
   const key = `${own ? day : 0}:${kind}:${situation}`;
   const last = lastPicked.get(key) ?? -1;

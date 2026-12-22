@@ -17,8 +17,17 @@ const LATER_PREFIX = 'assets/later/';
 // 所以单独统计，不算进游戏的总量（小克 2026-12-07 加）
 const SAMPLES_PREFIX = 'samples/';
 const SAMPLES_WARN = 30 * MB;
-const { values } = parseArgs({ options: { root: { type: 'string' } } });
-const dist = resolve(values.root ?? join(import.meta.dirname, '..'), 'dist');
+// 第二章的试玩版也放在 samples/ 下面，由 tools/build-trial.mjs 另外打包（没有 sw.js），单独报：
+//   node tools/check-size.mjs --trial                                   看 dist/samples/ch2/
+//   node tools/check-size.mjs --trial --dir dist-trial-debug/samples/ch2  看别的文件夹（从项目根算起）
+const TRIAL_PREFIX = 'samples/ch2/';
+const { values } = parseArgs({
+  options: { root: { type: 'string' }, trial: { type: 'boolean' }, dir: { type: 'string' } },
+});
+const projectRoot = resolve(values.root ?? join(import.meta.dirname, '..'));
+const dist = values.trial
+  ? resolve(projectRoot, values.dir ?? join('dist', TRIAL_PREFIX))
+  : resolve(projectRoot, 'dist');
 
 function pageReferences(html, path) {
   // 与生成脚本一样，按完整路径匹配，允许站点目录前缀以及查询串。
@@ -100,6 +109,19 @@ async function checkPageResources(html, sizes) {
   }
 }
 
+/** 文件夹里的全部文件，大的在前 */
+function listFiles() {
+  return readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => {
+      const path = join(entry.parentPath, entry.name);
+      const name = relative(dist, path).split(sep).join('/');
+      return { name, bytes: statSync(path).size };
+    })
+    .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name, 'en'));
+}
+
+/** precache 传 null：没有离线缓存的试玩版，不查「列没列入预缓存」和首页直接引用了多少 JS。返回清单里的文件名 */
 async function checkFirstPlayManifest(files, precache) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8');
   if (html.includes('/*__FIRST_PLAY__*/null')) {
@@ -134,7 +156,7 @@ async function checkFirstPlayManifest(files, precache) {
     if (bytes !== actualBytes) {
       throw new Error(`首次加载清单字节数不符：${name}，清单 ${bytes} B，实际 ${actualBytes} B`);
     }
-    if (!precache.has(name)) throw new Error(`首次加载清单中的文件未列入预缓存：${name}`);
+    if (precache && !precache.has(name)) throw new Error(`首次加载清单中的文件未列入预缓存：${name}`);
   }
   const page = html.replaceAll(manifests[0][0], 'null');
   for (const name of sizes.keys()) {
@@ -143,7 +165,36 @@ async function checkFirstPlayManifest(files, precache) {
       throw new Error(`文件未列入首次加载清单，首页也未引用：${name}`);
     }
   }
-  await checkPageResources(page, sizes);
+  if (precache) await checkPageResources(page, sizes);
+  return firstPlay;
+}
+
+/** 试玩版：第一次能玩要下多少、一共多少。太大只提醒，不算失败；文件对不上（首页引用的、清单里的取不到）才算失败 */
+async function checkTrial() {
+  const files = listFiles();
+  const stray = files.filter(({ name }) => name !== 'index.html' && !name.startsWith('assets/')).map(({ name }) => name);
+  if (stray.length) throw new Error(`试玩版里只该有 index.html 和 assets/，多了：${stray.join('、')}`);
+  await checkFirstPlayManifest(files, null);
+  // 首页里写到的素材（入口脚本、加载画面的图）都要在，不然打开就是 404
+  const html = readFileSync(join(dist, 'index.html'), 'utf8');
+  const names = new Set(files.map(({ name }) => name));
+  for (const [path] of html.matchAll(/(?<![\w/-])\/afternoon-teahouse\/samples\/ch2\/[^\s"'`()<>?#]+/g)) {
+    const name = path.slice('/afternoon-teahouse/samples/ch2/'.length);
+    if (!names.has(name)) throw new Error(`首页引用的文件不存在：${name}`);
+  }
+  let first = 0;
+  let later = 0;
+  console.log('   大小 (KB)  第一次能玩  文件');
+  for (const { name, bytes } of files) {
+    const background = name.startsWith(LATER_PREFIX);
+    if (background) later += bytes;
+    else first += bytes;
+    console.log(`${(bytes / KB).toFixed(2).padStart(12)}      ${background ? '否' : '是'}      ${name}`);
+  }
+  console.log(`试玩版第一次能玩的下载量：${first} B（提醒线 ${FIRST_PLAY_LIMIT / MB} MB）`);
+  console.log(`试玩版后台再下的（音乐等）：${later} B`);
+  console.log(`试玩版总计：${first + later} B，${files.length} 个文件（不算进正式游戏的总数）`);
+  if (first > FIRST_PLAY_LIMIT) console.warn(`提醒：试玩版第一次要下的超过 ${FIRST_PLAY_LIMIT / MB} MB 了`);
 }
 
 async function checkSize() {
@@ -162,20 +213,14 @@ async function checkSize() {
     precache.set(name, digest);
   }
 
-  const files = readdirSync(dist, { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile())
-    .map(entry => {
-      const path = join(entry.parentPath, entry.name);
-      const name = relative(dist, path).split(sep).join('/');
-      return { name, bytes: statSync(path).size };
-    })
-    .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name, 'en'));
+  const files = listFiles();
 
   await checkFirstPlayManifest(files, precache);
 
   let totalBytes = 0;
   let firstPlayBytes = 0;
   let samplesBytes = 0;
+  let trialBytes = 0;
   console.log('   大小 (KB)  预缓存  第一次能玩  文件');
   for (const { name, bytes } of files) {
     const digest = precache.get(name);
@@ -192,7 +237,8 @@ async function checkSize() {
     const firstPlay = cached && !name.startsWith(LATER_PREFIX);
     if (name.startsWith(SAMPLES_PREFIX)) {
       if (cached) throw new Error(`样张页的文件不应该进预缓存清单：${name}`);
-      samplesBytes += bytes;
+      if (name.startsWith(TRIAL_PREFIX)) trialBytes += bytes;
+      else samplesBytes += bytes;
     } else {
       totalBytes += bytes;
     }
@@ -206,6 +252,7 @@ async function checkSize() {
 
   console.log(`游戏总计（不含样张页）：${totalBytes} B / ${TOTAL_LIMIT / MB} MB`);
   console.log(`样张页 samples/：${samplesBytes} B（不计入上面的总数）`);
+  if (trialBytes) console.log(`第二章试玩版 ${TRIAL_PREFIX}：${trialBytes} B（也不计入；细看用 --trial）`);
   // 样张页没有硬上限，但太大多半是误放了文件，提醒一声（不算失败）
   if (samplesBytes > SAMPLES_WARN) {
     console.warn(`提醒：样张页超过 ${SAMPLES_WARN / MB} MB 了，看看是不是放进了不该放的大文件`);
@@ -217,7 +264,7 @@ async function checkSize() {
 }
 
 try {
-  await checkSize();
+  await (values.trial ? checkTrial() : checkSize());
 } catch (error) {
   console.error(`体积检查失败：${error.message}`);
   process.exitCode = 1;

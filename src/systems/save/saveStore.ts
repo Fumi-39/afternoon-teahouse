@@ -1,4 +1,5 @@
-import { BACKUP_KEY, CORRUPT_KEY, SAVE_KEY, SAVE_VERSION } from './types.ts';
+import { RELEASE_NAMES, type SaveNames } from './names.ts';
+import { SAVE_VERSION } from './types.ts';
 import type {
   DayOutcome, DayRecord, LoadOutcome, Migrations, SaveData, SaveStore, StorageLike,
 } from './types.ts';
@@ -123,17 +124,19 @@ function browserStorage(): StorageLike | null {
   }
 }
 
-function keepCorrupt(storage: StorageLike, raw: string): void {
+function keepCorrupt(storage: StorageLike, name: string, raw: string): void {
   try {
-    storage.setItem(CORRUPT_KEY, raw);
+    storage.setItem(name, raw);
   } catch {
     // 即使没有空间保留坏档，也要继续尝试备份。
   }
 }
 
+/** names：存在浏览器里用的名字；不传就是正式的游戏那一套，试玩版要传自己的（src/systems/save/names.ts） */
 export function createSaveStore(
   storage: StorageLike | null = browserStorage(),
   migrations: Migrations = MIGRATIONS,
+  names: SaveNames = RELEASE_NAMES,
 ): SaveStore {
   let lastLoad: LoadOutcome = 'fresh';
   return {
@@ -145,24 +148,24 @@ export function createSaveStore(
         return defaultSave();
       }
       try {
-        const main = storage.getItem(SAVE_KEY);
+        const main = storage.getItem(names.save);
         if (main !== null) {
           const decoded = decode(main, migrations);
           if (decoded) {
             lastLoad = decoded.status;
             return decoded.data;
           }
-          keepCorrupt(storage, main);
+          keepCorrupt(storage, names.corrupt, main);
         }
 
-        const backup = storage.getItem(BACKUP_KEY);
+        const backup = storage.getItem(names.backup);
         if (backup !== null) {
           const decoded = decode(backup, migrations);
           if (decoded) {
             lastLoad = decoded.status === 'newer' ? 'newer' : 'recovered';
             return decoded.data;
           }
-          if (main === null) keepCorrupt(storage, backup);
+          if (main === null) keepCorrupt(storage, names.corrupt, backup);
         }
         lastLoad = main === null && backup === null ? 'fresh' : 'corrupt';
       } catch {
@@ -176,12 +179,12 @@ export function createSaveStore(
       if (!storage || lastLoad === 'unavailable' || lastLoad === 'newer') return false;
       try {
         const raw = JSON.stringify(sanitize(data));
-        const previous = storage.getItem(SAVE_KEY);
+        const previous = storage.getItem(names.save);
         if (isNewer(previous)) return false;
         if (previous !== null && decode(previous, migrations)) {
-          storage.setItem(BACKUP_KEY, previous);
+          storage.setItem(names.backup, previous);
         }
-        storage.setItem(SAVE_KEY, raw);
+        storage.setItem(names.save, raw);
         return true;
       } catch {
         return false;
@@ -189,7 +192,7 @@ export function createSaveStore(
     },
 
     reset() {
-      for (const key of [SAVE_KEY, BACKUP_KEY]) {
+      for (const key of [names.save, names.backup]) {
         try {
           storage?.removeItem(key);
         } catch {

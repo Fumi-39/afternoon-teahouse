@@ -28,7 +28,8 @@ export class Hud {
   private moneyMaxW = 100;
   private lit = 0;
 
-  constructor(scene: Phaser.Scene, L: DayLayout, plan: DayPlan, onPause: () => void) {
+  /** label：第几天（不写是「第 N 天」；试玩版写「练手」「热闹」） */
+  constructor(scene: Phaser.Scene, L: DayLayout, plan: DayPlan, onPause: () => void, label = `第 ${plan.day} 天`) {
     this.scene = scene;
     this.plan = plan;
     const D = 70;
@@ -37,7 +38,7 @@ export class Hud {
     paper(scene, w, h, HUD_CAP).setPosition(L.hudX + w / 2, L.hudY + h / 2).setDepth(D);
     const left = L.hudX + PAD + 8;
     const y1 = L.hudY + ROW1;
-    const day = text(scene, left, y1, `第 ${plan.day} 天`, 18, { bold: true }).setOrigin(0, 0.5).setDepth(D);
+    const day = text(scene, left, y1, label, 18, { bold: true }).setOrigin(0, 0.5).setDepth(D);
     this.coin = scene.add.image(day.x + day.width + 28, y1, 'coin').setDisplaySize(40, 40).setDepth(D);
     this.money = text(scene, this.coin.x + 26, y1, '0', 22, { bold: true, color: COLOR.red }).setOrigin(0, 0.5).setDepth(D);
     this.moneyMaxW = L.hudX + w - PAD - 4 - this.money.x;

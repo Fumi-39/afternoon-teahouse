@@ -7,8 +7,16 @@
 // 变凉（docs/rules.md 3.8）用一只自己的「变凉时钟」：普通模式 1 毫秒走 2，轻松模式走 1（凉得慢一半），教学时停住；
 // 每样做好的东西记下它开始变凉时变凉时钟走到哪里，走过 coolMs × 2 就凉了。茶从茶盘挪到出餐台，这个记号跟着走；
 // 蒸笼里的点心在炉子上一直是热的（v0.4.5 起，Fumi 2026-12-21 说的），放到出餐台的那一刻才开始变凉。
+//
+// 第二章（docs/rules.md 第 12 节）的陶壶、案板、挑船、续点都是「加」的：plan 里不写那些字段，
+// 走的路、发的事件、state 和 result() 的字段都和第一章一样。
+// 船的时间都是「还剩多少毫秒」的整数，只在 advance 里减；教学停住到店时钟时不减。
 
 import type {
+  BoatCard,
+  BoatRules,
+  BoatState,
+  BoatTrip,
   BrewSlot,
   Catalog,
   CustomerKind,
@@ -23,6 +31,11 @@ import type {
   DrizzleResult,
   Heat,
   ItemId,
+  ItemInfo,
+  KindInfo,
+  LoadFailReason,
+  LoadResult,
+  PotState,
   ServeFailReason,
   ServeResult,
   SnackId,
@@ -47,15 +60,27 @@ export const CUPS = 5;
 /** 连击奖励：每多连一位加多少，最多加到多少 */
 export const COMBO_STEP = 2;
 export const COMBO_CAP = 10;
+/** 续点的客人坐着喝多久（plan.drinkMs 不写时；docs/rules.md 12.5） */
+export const DRINK_MS = 6000;
 
 /** 耐心的内部单位：1 毫秒 = 8（门口排队最慢是坐着时的 1/4，轻松模式再减半，要算到 1/8） */
 const PU = 8;
-/** 轻松模式下耐心最少剩多少：1 毫秒 */
+/** 轻松模式下、不会走的客人（staysCalm），耐心最少剩多少：1 毫秒 */
 const RELAXED_FLOOR = PU;
 /** 进门走到门口站好、从门口走出去：走路基准的多少（docs/rules.md 4.6） */
 const QUEUE_WALK = 0.4;
 /** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走 1 格，凉得慢一半） */
 const COOL_UNIT = 2;
+
+/** 时长都用整数毫秒算（timeToNext 只认 1 毫秒以上的）：设定里写了小数、负数也不会卡住 */
+const wholeMs = (ms: number): number => Math.max(0, Math.round(ms));
+
+/** 没写进菜单或客人表的东西要当场报出来：悄悄当成 0 文，要到结算才看得出不对 */
+function lookUp<T>(table: Partial<Record<string, T>>, id: string, what: string): T {
+  const info = table[id];
+  if (!info) throw new Error(`catalog 里没有这种${what}：${id}（第二章的一天要传 CH2_CATALOG，见 src/data/ch2/catalog.ts）`);
+  return info;
+}
 
 /** 一样做好的东西：什么时候开始变凉的（变凉时钟走到哪里）、报没报过「凉了」 */
 interface Made {
@@ -83,6 +108,12 @@ interface Cust {
   cups: number;
   /** 已经报过「不耐烦」了（回到 3 杯以上才会再报） */
   impatientSent: boolean;
+  /** 还要续点的几样；没有要续的（或者已经续过了）是 null（docs/rules.md 12.5） */
+  then: ItemId[] | null;
+  /** 续点以前吃过、还没付钱的几样 */
+  unpaid: ItemId[];
+  /** 等多久都不会生气走（docs/rules.md 12.5） */
+  staysCalm: boolean;
 }
 
 interface Slot extends BrewSlot, Made {
@@ -95,6 +126,20 @@ interface Steam extends SteamSlot {
   cookMs: number;
   /** 这一批蒸好了却走不到出餐台，已经报过 steamCounterFull */
   fullNotified: boolean;
+}
+
+/** 陶壶（docs/rules.md 12.2） */
+interface Pot extends PotState {
+  cookMs: number;
+  /** 一壶煮好有几碗 */
+  perPot: number;
+}
+
+/** 现在这一趟船（docs/rules.md 12.4）；等不等（waits）是现算的，因为轻松模式随时会切换 */
+interface Boat extends Omit<BoatState, 'waits' | 'approachMs' | 'dockMs'> {
+  tripWaits: boolean;
+  /** 一直等着的船：客人都走光以后还等多久 */
+  graceLeftMs: number;
 }
 
 export class DaySim {
@@ -137,6 +182,21 @@ export class DaySim {
   private servedCount = 0;
   private angryCount = 0;
 
+  private readonly pot: Pot | null;
+  private readonly drinkMs: number;
+
+  private readonly boatRules: BoatRules | null;
+  private readonly trips: BoatTrip[];
+  private boat: Boat | null = null;
+  /** 下一趟是第几趟（也就是已经来过几趟） */
+  private nextTrip = 0;
+  /** 上一趟走了以后，还要隔多久才能挂下一趟 */
+  private boatGapLeft = 0;
+  /** 点过单的、没点单就生气走了的客人编号：看能不能挂船牌 */
+  private readonly settledGuests = new Set<number>();
+  private boatReward = 0;
+  private fullTrips = 0;
+
   constructor(plan: DayPlan, options: DaySimOptions) {
     this.plan = plan;
     this.catalog = options.catalog ?? CATALOG;
@@ -170,6 +230,49 @@ export class DaySim {
     this.patiencePct = Number.isFinite(pct) && pct > 0 ? pct : 100;
     const bonus = plan.tipBonus ?? 0;
     this.tipBonus = Number.isFinite(bonus) ? Math.max(0, Math.floor(bonus)) : 0;
+    this.pot = plan.pot
+      ? {
+          phase: 'idle',
+          item: plan.pot.item,
+          elapsedMs: 0,
+          readyAtMs: 0,
+          bowls: 0,
+          cookMs: wholeMs(plan.pot.cookMs),
+          perPot: Math.max(1, Math.floor(plan.pot.bowls)),
+        }
+      : null;
+    this.drinkMs = wholeMs(plan.drinkMs ?? DRINK_MS);
+    const br = plan.boats?.rules;
+    this.boatRules = br
+      ? { ...br, approachMs: wholeMs(br.approachMs), dockMs: wholeMs(br.dockMs), gapMs: wholeMs(br.gapMs), graceMs: wholeMs(br.graceMs) }
+      : null;
+    this.trips = plan.boats?.trips ?? [];
+    this.checkCatalog();
+  }
+
+  private itemInfo(item: ItemId): ItemInfo {
+    return lookUp(this.catalog.items, item, '东西');
+  }
+
+  private kindInfo(kind: CustomerKind): KindInfo {
+    return lookUp(this.catalog.kinds, kind, '客人');
+  }
+
+  /** 开门前就把这一天用到的都查一遍：catalog 传错了马上知道，不用等玩到那一位客人才出错 */
+  private checkCatalog(): void {
+    const { plan } = this;
+    for (const c of plan.customers) {
+      this.kindInfo(c.kind);
+      for (const item of [...c.order, ...(c.then ?? [])]) this.itemInfo(item);
+    }
+    for (const s of this.steamers) this.itemInfo(s.item);
+    if (plan.pot) this.itemInfo(plan.pot.item);
+    if (plan.board) this.itemInfo(plan.board.item);
+    for (const trip of this.trips) for (const card of trip.cards) for (const item of card) this.itemInfo(item);
+  }
+
+  private sumPrice(items: ItemId[]): number {
+    return items.reduce((sum, item) => sum + this.itemInfo(item).price, 0);
   }
 
   // ---------------- 时间 ----------------
@@ -206,15 +309,16 @@ export class DaySim {
       if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
         if (r === 0) continue;
-        const floor = this.relaxed ? RELAXED_FLOOR : 0;
+        const calm = this.neverAngry(c);
+        const floor = calm ? RELAXED_FLOOR : 0;
         if (c.p > floor) {
           // 茶杯数下一次变化
           const cups = this.cupsOf(c);
-          const lowest = this.relaxed ? 1 : 0;
+          const lowest = calm ? 1 : 0;
           if (cups > lowest) consider(Math.ceil((c.p * CUPS - (cups - 1) * c.pMax) / (CUPS * r)));
           // 普通模式：减到 0 生气
-          if (!this.relaxed) consider(Math.ceil(c.p / r));
-          // 轻松模式：减到底
+          if (!calm) consider(Math.ceil(c.p / r));
+          // 轻松模式、不会走的客人：减到底
           else consider(Math.ceil((c.p - floor) / r));
         }
       } else if (c.phaseLeft > 0) {
@@ -227,6 +331,12 @@ export class DaySim {
     }
     for (const s of this.steamers) {
       if (s.phase === 'steaming') consider(s.cookMs - s.elapsedMs);
+    }
+    if (this.pot?.phase === 'cooking') consider(this.pot.cookMs - this.pot.elapsedMs);
+    // 船：靠岸、到时间走、可以挂下一趟（教学停住时都不走）
+    if (!this.held) {
+      const clock = this.boatClock();
+      if (clock) consider(clock.left);
     }
     // 做好的东西哪一样先凉
     const cr = this.coolRate();
@@ -244,6 +354,11 @@ export class DaySim {
       if (wait !== Infinity) consider(wait);
     }
     return t;
+  }
+
+  /** 这位客人现在不会生气走（轻松模式，或者他本来就等得住） */
+  private neverAngry(c: Cust): boolean {
+    return this.relaxed || c.staysCalm;
   }
 
   /** 耐心每毫秒减多少（内部单位）：坐着等上菜、在门口排队时才减 */
@@ -269,7 +384,7 @@ export class DaySim {
       if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
         if (r > 0) {
-          const floor = this.relaxed ? RELAXED_FLOOR : 0;
+          const floor = this.neverAngry(c) ? RELAXED_FLOOR : 0;
           c.p = Math.max(floor, c.p - r * step);
           this.reportCups(c, events);
         }
@@ -283,6 +398,9 @@ export class DaySim {
     for (const s of this.steamers) {
       if (s.phase === 'steaming') s.elapsedMs = Math.min(s.cookMs, s.elapsedMs + step);
     }
+    const pot = this.pot;
+    if (pot?.phase === 'cooking') pot.elapsedMs = Math.min(pot.cookMs, pot.elapsedMs + step);
+    if (!this.held) this.boatClock()?.spend(step);
   }
 
   /** 把「现在」到点的事都处理掉；一轮处理完又有新的事，就再来一轮 */
@@ -295,8 +413,10 @@ export class DaySim {
       changed = this.processAngry(events) || changed;
       changed = this.processBrew(events) || changed;
       changed = this.processSteam(events) || changed;
+      changed = this.processPot(events) || changed;
       changed = this.processCool(events) || changed;
       if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
+      changed = this.processBoats(events) || changed;
       if (!changed && events.length === before) return;
     }
   }
@@ -335,7 +455,7 @@ export class DaySim {
       const q = this.custs.find((c) => c.phase === 'queued');
       const seat = q ? this.freeSeat() : null;
       if (!q || seat === null) break;
-      const kind = this.catalog.kinds[q.kind];
+      const kind = this.kindInfo(q.kind);
       const depth = this.plan.seatDepth[seat] ?? 1;
       const walkMs = Math.round(kind.walkBaseMs * (0.2 + 0.4 * depth));
       q.seat = seat;
@@ -348,8 +468,8 @@ export class DaySim {
 
     const next = this.plan.customers[this.nextPlanned];
     if (!next) return changed;
-    // 店里没人时不让玩家干等（docs/rules.md 4.3）
-    if (!this.held && this.custs.length === 0 && next.atMs - this.arrivalClock > EMPTY_SKIP_MS) {
+    // 店里没人时不让玩家干等（docs/rules.md 4.3）。正在给船装东西就不是干等，先不快进（12.4）
+    if (!this.held && !this.loadingBoat() && this.custs.length === 0 && next.atMs - this.arrivalClock > EMPTY_SKIP_MS) {
       this.arrivalClock = next.atMs - EMPTY_SKIP_MS;
       changed = true;
     }
@@ -359,7 +479,7 @@ export class DaySim {
     const seat = queued === 0 ? this.freeSeat() : null;
     if (seat === null && this.queueOccupied() >= this.queueSpots) return changed;
 
-    const kind = this.catalog.kinds[next.kind];
+    const kind = this.kindInfo(next.kind);
     // 满耐心 × patiencePct%（小铺的瓜子小碟；docs/rules.md 4.5）：先取整到毫秒，再乘内部单位，还是整数
     const pMax = Math.round((kind.patienceMs * this.patiencePct) / 100) * PU;
     let walkMs: number;
@@ -388,6 +508,9 @@ export class DaySim {
       tutorial: next.tutorial === true,
       cups: CUPS,
       impatientSent: false,
+      then: next.then && next.then.length > 0 ? [...next.then] : null,
+      unpaid: [],
+      staysCalm: next.staysCalm === true,
     };
     this.custs.push(c);
     this.nextPlanned++;
@@ -422,7 +545,18 @@ export class DaySim {
           break;
         case 'ordering':
           this.setPhase(c, 'waiting', 0);
+          this.settledGuests.add(c.id);
           events.push({ type: 'orderShown', id: c.id, order: [...c.order] });
+          changed = true;
+          break;
+        case 'drinking':
+          // 喝完了，换成续点的几样；前面那几样记着，最后一起付钱（docs/rules.md 12.5）
+          c.unpaid.push(...c.order);
+          c.order = c.then ?? [];
+          c.then = null;
+          c.served = [];
+          this.setPhase(c, 'waiting', 0);
+          events.push({ type: 'orderMore', id: c.id, order: [...c.order] });
           changed = true;
           break;
         case 'happy':
@@ -452,8 +586,9 @@ export class DaySim {
     if (this.relaxed) return false;
     let changed = false;
     for (const c of this.custs) {
-      if ((c.phase !== 'waiting' && c.phase !== 'queued') || c.tutorial || c.p > 0) continue;
+      if ((c.phase !== 'waiting' && c.phase !== 'queued') || c.tutorial || c.staysCalm || c.p > 0) continue;
       this.setPhase(c, 'angry', ANGRY_MS);
+      this.settledGuests.add(c.id);
       this.angryCount++;
       events.push({ type: 'angry', id: c.id });
       this.breakCombo(events);
@@ -515,19 +650,36 @@ export class DaySim {
     return changed;
   }
 
+  /** 煮到时间的陶壶变成煮好（docs/rules.md 12.2） */
+  private processPot(events: DayEvent[]): boolean {
+    const pot = this.pot;
+    if (!pot || pot.phase !== 'cooking' || pot.elapsedMs < pot.cookMs) return false;
+    pot.phase = 'ready';
+    pot.readyAtMs = this.now;
+    pot.bowls = pot.perPot;
+    events.push({ type: 'potReady', item: pot.item, bowls: pot.bowls });
+    return true;
+  }
+
   // ---------------- 变凉（docs/rules.md 3.8） ----------------
+
+  /** 这样东西在这一天会不会凉（本来就凉吃的糖藕不会；docs/rules.md 12.3） */
+  private canCool(item: ItemId): boolean {
+    return this.coolLimit !== Infinity && !this.itemInfo(item).neverCools;
+  }
 
   /**
    * 现在所有会变凉的东西：泡好的茶、出餐台上的，按这个顺序、编号从小到大。
-   * 蒸笼里蒸好的点心不在里面：在炉子上一直是热的（v0.4.5 起），放到出餐台才开始变凉
+   * 蒸笼里蒸好的点心不在里面：在炉子上一直是热的（v0.4.5 起），放到出餐台才开始变凉。陶壶里的也一样；
+   * 本来就凉吃的（neverCools）放在哪里都不算
    */
   private madeItems(): { at: Spot; item: ItemId; made: Made }[] {
     const out: { at: Spot; item: ItemId; made: Made }[] = [];
     this.brew.forEach((s, i) => {
-      if (s.phase === 'ready' && s.tea) out.push({ at: { at: 'brew', index: i }, item: s.tea, made: s });
+      if (s.phase === 'ready' && s.tea && this.canCool(s.tea)) out.push({ at: { at: 'brew', index: i }, item: s.tea, made: s });
     });
     this.serveSlots.forEach((item, i) => {
-      if (item) out.push({ at: { at: 'serve', index: i }, item, made: this.serveMade[i] });
+      if (item && this.canCool(item)) out.push({ at: { at: 'serve', index: i }, item, made: this.serveMade[i] });
     });
     return out;
   }
@@ -566,7 +718,7 @@ export class DaySim {
     this.serveMade[to] = { madeAt: from.madeAt, coldSent: from.coldSent };
   }
 
-  /** 蒸好的点心离开炉子、放到出餐台第 to 格：从这一刻开始变凉（热度是满的） */
+  /** 蒸好的点心、煮好的姜枣茶离开炉子、放到出餐台第 to 格：从这一刻开始变凉（热度是满的） */
   private startCooling(to: number): void {
     this.serveMade[to] = { madeAt: this.coolClock, coldSent: false };
   }
@@ -622,6 +774,15 @@ export class DaySim {
     return changed;
   }
 
+  /** 从煮好的陶壶里倒走一碗；倒完了回到空着，才能再煮 */
+  private takePot(pot: Pot): void {
+    pot.bowls = Math.max(0, pot.bowls - 1);
+    if (pot.bowls > 0) return;
+    pot.phase = 'idle';
+    pot.elapsedMs = 0;
+    pot.readyAtMs = 0;
+  }
+
   /** 从蒸好的蒸笼里拿走最上面一笼；拿完了回到空着 */
   private takeSteam(s: Steam): void {
     s.count = Math.max(0, s.count - 1);
@@ -640,6 +801,109 @@ export class DaySim {
     s.fullNotified = false;
     s.madeAt = 0;
     s.coldSent = false;
+  }
+
+  // ---------------- 船（docs/rules.md 12.4） ----------------
+
+  /** 到店表的客人全部走了（船可能还在） */
+  private get guestsGone(): boolean {
+    return this.nextPlanned >= this.plan.customers.length && this.custs.length === 0;
+  }
+
+  /** 接了船、还没装满 */
+  private loadingBoat(): boolean {
+    return this.boat !== null && this.boat.accepted !== null && !this.boat.full;
+  }
+
+  /** 这一趟一直等着、靠岸后不倒数（轻松模式，或者教学船） */
+  private boatWaits(boat: Boat): boolean {
+    return this.relaxed || boat.tripWaits;
+  }
+
+  /**
+   * 船现在走的是哪一只表、还剩多久；没有在走的是 null。
+   * 找下一件事（timeToNext）和往前走（advance）都问它，两边就不会对不上
+   */
+  private boatClock(): { left: number; spend: (step: number) => void } | null {
+    const boat = this.boat;
+    if (!boat) {
+      if (this.boatGapLeft <= 0) return null;
+      return { left: this.boatGapLeft, spend: (step) => (this.boatGapLeft = Math.max(0, this.boatGapLeft - step)) };
+    }
+    if (boat.phase === 'coming') {
+      return { left: boat.approachLeftMs, spend: (step) => (boat.approachLeftMs = Math.max(0, boat.approachLeftMs - step)) };
+    }
+    if (!this.boatWaits(boat)) {
+      return { left: boat.dockLeftMs, spend: (step) => (boat.dockLeftMs = Math.max(0, boat.dockLeftMs - step)) };
+    }
+    if (!this.guestsGone) return null;
+    return { left: boat.graceLeftMs, spend: (step) => (boat.graceLeftMs = Math.max(0, boat.graceLeftMs - step)) };
+  }
+
+  /** 靠岸 → 到时间走 → 挂下一趟 */
+  private processBoats(events: DayEvent[]): boolean {
+    if (!this.boatRules) return false;
+    let changed = false;
+    const boat = this.boat;
+    if (boat && boat.phase === 'coming' && boat.approachLeftMs <= 0) {
+      boat.phase = 'docked';
+      events.push({ type: 'boatDocked', trip: boat.trip });
+      changed = true;
+    }
+    if (boat && boat.phase === 'docked') {
+      const timeUp = this.boatWaits(boat) ? this.guestsGone && boat.graceLeftMs <= 0 : boat.dockLeftMs <= 0;
+      if (boat.full || timeUp) {
+        this.boatLeaves(boat, events);
+        changed = true;
+      }
+    }
+    const next = this.trips[this.nextTrip];
+    if (next && !this.boat && this.boatGapLeft <= 0 && !this.guestsGone && this.settledGuests.has(next.afterGuest)) {
+      this.boat = {
+        trip: this.nextTrip++,
+        phase: 'coming',
+        cards: next.cards.map((items) => ({ items: [...items], loaded: items.map(() => false) })),
+        accepted: null,
+        full: false,
+        approachLeftMs: this.boatRules.approachMs,
+        dockLeftMs: this.boatRules.dockMs,
+        graceLeftMs: this.boatRules.graceMs,
+        tripWaits: next.waits === true,
+      };
+      events.push({ type: 'boatsShown', trip: this.boat.trip, cards: next.cards.map((items) => [...items]) });
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** 这一趟走了。接了没装满的：装上的照价付，没有赏钱，不断连击也不加 */
+  private boatLeaves(boat: Boat, events: DayEvent[]): void {
+    let how: 'full' | 'partial' | 'skipped' = 'skipped';
+    let price = 0;
+    if (boat.full) {
+      how = 'full';
+    } else if (boat.accepted !== null) {
+      how = 'partial';
+      const card = boat.cards[boat.accepted];
+      price = this.sumPrice(card.items.filter((_, i) => card.loaded[i]));
+      this.income += price;
+    }
+    this.boat = null;
+    this.boatGapLeft = this.boatRules?.gapMs ?? 0;
+    events.push({ type: 'boatsLeft', trip: boat.trip, card: boat.accepted, how, price });
+  }
+
+  /** 装满了：付东西的钱和赏钱，连击加一位 */
+  private boatPays(boat: Boat, card: BoatCard, rules: BoatRules, events: DayEvent[]): void {
+    boat.full = true;
+    this.fullTrips++;
+    const early = boat.phase === 'coming';
+    const reward = early ? rules.earlyReward : rules.lateReward;
+    const price = this.sumPrice(card.items);
+    const comboBonus = this.addCombo();
+    this.income += price;
+    this.boatReward += reward;
+    events.push({ type: 'boatPaid', trip: boat.trip, card: boat.cards.indexOf(card), price, reward, early, comboBonus, combo: this.combo });
   }
 
   // ---------------- 玩家的操作 ----------------
@@ -743,15 +1007,75 @@ export class DaySim {
     return { ok, events };
   }
 
-  /** spot 里放的东西；茶台上只有 empty 算空，蒸笼上只有 idle 算空 */
+  /**
+   * 点陶壶（docs/rules.md 12.2）：空着 → 开始煮一壶；正在煮 → potBusy；
+   * 煮好了 → 倒一碗放到出餐台（出餐台满了：不动，发出 potCounterFull，画面让玩家拿在手上）。
+   */
+  tapPot(): { ok: boolean; events: DayEvent[] } {
+    const events: DayEvent[] = [];
+    const pot = this.pot;
+    if (!pot) return { ok: false, events };
+    let ok = false;
+    if (pot.phase === 'idle') {
+      pot.phase = 'cooking';
+      pot.elapsedMs = 0;
+      events.push({ type: 'potStart', item: pot.item });
+      ok = true;
+    } else if (pot.phase === 'cooking') {
+      events.push({ type: 'potBusy' });
+    } else {
+      const to = this.serveSlots.indexOf(null);
+      if (to < 0) {
+        events.push({ type: 'potCounterFull' });
+      } else {
+        this.serveSlots[to] = pot.item;
+        this.startCooling(to);
+        this.takePot(pot);
+        events.push({ type: 'potToCounter', to, item: pot.item, left: pot.bowls });
+        ok = true;
+      }
+    }
+    this.processDue(events);
+    return { ok, events };
+  }
+
+  /** 点案板（docs/rules.md 12.3）：切好的一碟糖藕马上放到出餐台；满了就不动，画面让玩家拿在手上 */
+  tapBoard(): { ok: boolean; events: DayEvent[] } {
+    const events: DayEvent[] = [];
+    const board = this.plan.board;
+    if (!board) return { ok: false, events };
+    const to = this.serveSlots.indexOf(null);
+    if (to < 0) {
+      events.push({ type: 'boardCounterFull' });
+    } else {
+      this.serveSlots[to] = board.item;
+      this.startCooling(to);
+      events.push({ type: 'boardToCounter', to, item: board.item });
+    }
+    this.processDue(events);
+    return { ok: to >= 0, events };
+  }
+
+  /** spot 里放的东西；茶台上只有 empty 算空，蒸笼、陶壶只有 idle 算空，案板上永远有 */
   private itemAt(spot: Spot): ItemId | null {
     if (spot.at === 'serve') return this.serveSlots[spot.index] ?? null;
     if (spot.at === 'steam') {
       const st = this.steamers[spot.index];
       return st && st.phase !== 'idle' ? st.item : null;
     }
+    // 陶壶、案板都只有一只
+    if (spot.at === 'pot') return spot.index === 0 && this.pot && this.pot.phase !== 'idle' ? this.pot.item : null;
+    if (spot.at === 'board') return spot.index === 0 && this.plan.board ? this.plan.board.item : null;
     const s = this.brew[spot.index];
     return s && s.phase !== 'empty' ? s.tea : null;
+  }
+
+  /** 里面有东西的 spot，做好了没有（出餐台上的、案板上现切的都算做好了） */
+  private isReady(spot: Spot): boolean {
+    if (spot.at === 'brew') return this.brew[spot.index].phase === 'ready';
+    if (spot.at === 'steam') return this.steamers[spot.index].phase === 'ready';
+    if (spot.at === 'pot') return this.pot?.phase === 'ready';
+    return true;
   }
 
   private takeFrom(spot: Spot): void {
@@ -759,7 +1083,9 @@ export class DaySim {
       this.serveSlots[spot.index] = null;
       this.serveMade[spot.index] = { madeAt: 0, coldSent: false };
     } else if (spot.at === 'steam') this.takeSteam(this.steamers[spot.index]);
-    else this.clearSlot(this.brew[spot.index]);
+    else if (spot.at === 'brew') this.clearSlot(this.brew[spot.index]);
+    else if (spot.at === 'pot' && this.pot) this.takePot(this.pot);
+    // 案板上的不限量，拿走一碟还有
   }
 
   /** 上菜（docs/rules.md 3.4） */
@@ -768,8 +1094,7 @@ export class DaySim {
     const fail = (reason: ServeFailReason): ServeResult => ({ ok: false, reason, events });
     const item = this.itemAt(spot);
     if (item === null) return fail('empty');
-    if (spot.at === 'brew' && this.brew[spot.index].phase !== 'ready') return fail('notReady');
-    if (spot.at === 'steam' && this.steamers[spot.index].phase !== 'ready') return fail('notReady');
+    if (!this.isReady(spot)) return fail('notReady');
     const c = this.custs.find((x) => x.id === customerId);
     if (!c || c.phase !== 'waiting') return fail('notWaiting');
     // 凉了：客人不要（docs/rules.md 3.8）
@@ -783,7 +1108,9 @@ export class DaySim {
 
     this.takeFrom(spot);
     c.served.push(item);
-    const complete = c.served.length === c.order.length;
+    const allServed = c.served.length === c.order.length;
+    // 还要续点的，头几样上齐了也不算上齐：等续的也上了再一起付钱（docs/rules.md 12.5）
+    const complete = allServed && c.then === null;
     events.push({ type: 'served', id: c.id, item, from: { ...spot }, complete });
     if (complete) {
       this.pay(c, events);
@@ -791,6 +1118,49 @@ export class DaySim {
       // 上了一样、还没上齐：耐心加一个茶杯的量
       c.p = Math.min(c.pMax, c.p + Math.ceil(c.pMax / CUPS));
       this.reportCups(c, events);
+      if (allServed) {
+        this.setPhase(c, 'drinking', this.drinkMs);
+        events.push({ type: 'drinking', id: c.id, ms: this.drinkMs });
+      }
+    }
+    this.processDue(events);
+    return { ok: true, events };
+  }
+
+  /**
+   * 装船（docs/rules.md 12.4）：把 spot 里的东西装进第 card 块牌，第一样装进去就算接了这块牌。
+   * 不成的原因按这个顺序报第一条：empty、notReady、noBoat、otherBoat、cold、notWanted
+   */
+  load(spot: Spot, card: number): LoadResult {
+    const events: DayEvent[] = [];
+    const fail = (reason: LoadFailReason): LoadResult => ({ ok: false, reason, events });
+    const item = this.itemAt(spot);
+    if (item === null) return fail('empty');
+    if (!this.isReady(spot)) return fail('notReady');
+    const rules = this.boatRules;
+    const boat = this.boat;
+    const target = boat?.cards[card];
+    if (!rules || !boat || !target || boat.full) return fail('noBoat');
+    if (boat.accepted !== null && boat.accepted !== card) return fail('otherBoat');
+    if (this.coldAt(spot)) return fail('cold');
+    const slot = target.items.findIndex((want, i) => want === item && !target.loaded[i]);
+    if (slot < 0) {
+      events.push({ type: 'boatNotWanted', trip: boat.trip, card, item });
+      return fail('notWanted');
+    }
+
+    this.takeFrom(spot);
+    if (boat.accepted === null) {
+      boat.accepted = card;
+      events.push({ type: 'boatAccepted', trip: boat.trip, card });
+    }
+    target.loaded[slot] = true;
+    const full = target.loaded.every(Boolean);
+    events.push({ type: 'boatLoaded', trip: boat.trip, card, slot, item, from: { ...spot }, full });
+    if (full) {
+      this.boatPays(boat, target, rules, events);
+      // 已经靠岸的马上走；还在划的，靠岸那一刻再走（processBoats）
+      if (boat.phase === 'docked') this.boatLeaves(boat, events);
     }
     this.processDue(events);
     return { ok: true, events };
@@ -801,28 +1171,32 @@ export class DaySim {
     this.combo = 0;
   }
 
+  /** 连击加一位，返回这一次的连击奖励（已经记进合计）；客人和船一样算（docs/rules.md 第 6 节） */
+  private addCombo(): number {
+    this.combo++;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    const bonus = this.combo >= 2 ? Math.min(COMBO_STEP * (this.combo - 1), COMBO_CAP) : 0;
+    this.comboBonus += bonus;
+    return bonus;
+  }
+
   private pay(c: Cust, events: DayEvent[]): void {
     const cups = this.cupsOf(c);
-    const price = c.order.reduce((sum, item) => sum + this.catalog.items[item].price, 0);
+    const price = this.sumPrice([...c.unpaid, ...c.order]);
     // 小铺的装修：每位付钱的客人另外多给 tipBonus 文（docs/rules.md 第 5 节），算在小费里
-    const tip = cups * this.catalog.kinds[c.kind].tipPerCup + this.tipBonus;
-    if (cups === CUPS) {
-      this.combo++;
-      this.bestCombo = Math.max(this.bestCombo, this.combo);
-    } else {
-      this.breakCombo(events);
-    }
-    const bonus = this.combo >= 2 ? Math.min(COMBO_STEP * (this.combo - 1), COMBO_CAP) : 0;
+    const tip = cups * this.kindInfo(c.kind).tipPerCup + this.tipBonus;
+    let bonus = 0;
+    if (cups === CUPS) bonus = this.addCombo();
+    else this.breakCombo(events);
     this.income += price;
     this.tips += tip;
-    this.comboBonus += bonus;
     this.servedCount++;
     events.push({ type: 'paid', id: c.id, price, tip, comboBonus: bonus, combo: this.combo, cups });
     this.setPhase(c, 'happy', HAPPY_MS);
   }
 
   /**
-   * 淋蜜（docs/rules.md 3.7）：出餐台上的一块原味桂花糕淋上桂花蜜，变成淋蜜的，还在原来那一格。
+   * 淋蜜（docs/rules.md 3.7、12.3）：出餐台上的一块原味桂花糕（或一碟糖藕）淋上桂花蜜，变成淋蜜的，还在原来那一格。
    * 热度接着原味那一块算（不重新算）。不成的原因按这个顺序报第一条：noHoney、empty、notOnCounter、notPlain、cold
    */
   drizzle(spot: Spot): DrizzleResult {
@@ -832,10 +1206,16 @@ export class DaySim {
     const item = this.itemAt(spot);
     if (item === null) return fail('empty');
     if (spot.at !== 'serve') return fail('notOnCounter');
-    if (item !== 'osmanthus') return fail('notPlain');
+    if (item !== 'osmanthus' && item !== 'lotus') return fail('notPlain');
     if (this.coldAt(spot)) return fail('cold');
-    this.serveSlots[spot.index] = 'osmanthusHoney';
-    events.push({ type: 'drizzled', slot: spot.index });
+    if (item === 'lotus') {
+      this.serveSlots[spot.index] = 'lotusHoney';
+      events.push({ type: 'drizzled', slot: spot.index, item: 'lotusHoney' });
+    } else {
+      // 桂花糕的事件照第一章的样子，不带 item
+      this.serveSlots[spot.index] = 'osmanthusHoney';
+      events.push({ type: 'drizzled', slot: spot.index });
+    }
     this.processDue(events);
     return { ok: true, events };
   }
@@ -845,22 +1225,23 @@ export class DaySim {
     const events: DayEvent[] = [];
     const item = this.itemAt(spot);
     if (item === null) return { ok: false, events };
-    // 正在蒸的倒不了（一只蒸笼只蒸一种，不会蒸错；docs/rules.md 3.5）
-    if (spot.at === 'steam' && this.steamers[spot.index].phase !== 'ready') return { ok: false, events };
+    // 正在蒸的倒不了（一只蒸笼只蒸一种，不会蒸错；docs/rules.md 3.5），正在煮的也一样；案板上的倒掉没有意义
+    if ((spot.at === 'steam' || spot.at === 'pot') && !this.isReady(spot)) return { ok: false, events };
+    if (spot.at === 'board') return { ok: false, events };
     this.takeFrom(spot);
     events.push({ type: 'discarded', from: { ...spot }, item });
     this.processDue(events);
     return { ok: true, events };
   }
 
-  /** 切换轻松模式（随时可以）；切回普通模式时，等着的客人耐心至少补到一个茶杯 */
+  /** 切换轻松模式（随时可以）；切回普通模式时，等着的（和喝着等会儿续点的）客人耐心至少补到一个茶杯 */
   setRelaxed(relaxed: boolean): DayEvent[] {
     const events: DayEvent[] = [];
     if (relaxed === this.relaxed) return events;
     this.relaxed = relaxed;
     if (!relaxed) {
       for (const c of this.custs) {
-        if (c.phase !== 'waiting' && c.phase !== 'queued') continue;
+        if (c.phase !== 'waiting' && c.phase !== 'queued' && c.phase !== 'drinking') continue;
         c.p = Math.max(c.p, Math.ceil(c.pMax / CUPS));
         this.reportCups(c, events);
       }
@@ -868,7 +1249,7 @@ export class DaySim {
     return events;
   }
 
-  /** 让到店时钟停住（教学时用）；做好的东西变凉也一起停住（docs/rules.md 3.8） */
+  /** 让到店时钟停住（教学时用）；做好的东西变凉（docs/rules.md 3.8）、船（12.4）也一起停住 */
   holdArrivals(hold: boolean): void {
     this.held = hold;
   }
@@ -879,9 +1260,30 @@ export class DaySim {
     return this.relaxed;
   }
 
-  /** 到店表的客人全部走了 */
+  /** 到店表的客人全部走了，也没有船在 */
   get finished(): boolean {
-    return this.nextPlanned >= this.plan.customers.length && this.custs.length === 0;
+    return this.guestsGone && this.boat === null;
+  }
+
+  private get total(): number {
+    return this.income + this.tips + this.comboBonus + this.boatReward;
+  }
+
+  private boatState(): BoatState | null {
+    const boat = this.boat;
+    if (!boat || !this.boatRules) return null;
+    return {
+      trip: boat.trip,
+      phase: boat.phase,
+      cards: boat.cards.map((c) => ({ items: [...c.items], loaded: [...c.loaded] })),
+      accepted: boat.accepted,
+      full: boat.full,
+      approachLeftMs: boat.approachLeftMs,
+      approachMs: this.boatRules.approachMs,
+      dockLeftMs: boat.dockLeftMs,
+      dockMs: this.boatRules.dockMs,
+      waits: this.boatWaits(boat),
+    };
   }
 
   get state(): DayState {
@@ -906,10 +1308,10 @@ export class DaySim {
       steam: this.steamers.map((s) => ({ phase: s.phase, item: s.item, elapsedMs: s.elapsedMs, readyAtMs: s.readyAtMs, count: s.count })),
       serve: [...this.serveSlots],
       heat: {
-        brew: this.brew.map((s) => this.heatOf(s.phase === 'ready' ? s : null)),
+        brew: this.brew.map((s) => this.heatOf(s.phase === 'ready' && s.tea && this.canCool(s.tea) ? s : null)),
         // 蒸笼里的一直是热的（v0.4.5 起）
         steam: this.steamers.map(() => this.heatOf(null)),
-        serve: this.serveSlots.map((item, i) => this.heatOf(item ? this.serveMade[i] : null)),
+        serve: this.serveSlots.map((item, i) => this.heatOf(item && this.canCool(item) ? this.serveMade[i] : null)),
       },
       customers,
       waitingToArrive: this.plan.customers.length - this.nextPlanned,
@@ -918,8 +1320,22 @@ export class DaySim {
         income: this.income,
         tips: this.tips,
         comboBonus: this.comboBonus,
-        total: this.income + this.tips + this.comboBonus,
+        total: this.total,
+        // 没有船的一天不带这一项（下面的 pot、boat 也一样）：第一章的 state 一个字都不变
+        ...(this.boatRules ? { boatReward: this.boatReward } : {}),
       },
+      ...(this.pot
+        ? {
+            pot: {
+              phase: this.pot.phase,
+              item: this.pot.item,
+              elapsedMs: this.pot.elapsedMs,
+              readyAtMs: this.pot.readyAtMs,
+              bowls: this.pot.bowls,
+            },
+          }
+        : {}),
+      ...(this.boatRules ? { boat: this.boatState() } : {}),
       combo: this.combo,
       bestCombo: this.bestCombo,
       servedCount: this.servedCount,
@@ -929,7 +1345,7 @@ export class DaySim {
 
   /** 结算（docs/rules.md 第 7 节） */
   result(): DayResult {
-    const total = this.income + this.tips + this.comboBonus;
+    const total = this.total;
     const [one, two, three] = this.plan.targets;
     let stars: 0 | 1 | 2 | 3 = total >= three ? 3 : total >= two ? 2 : total >= one ? 1 : 0;
     if (this.relaxed && stars === 0) stars = 1;
@@ -944,6 +1360,7 @@ export class DaySim {
       angryCount: this.angryCount,
       bestCombo: this.bestCombo,
       relaxed: this.relaxed,
+      ...(this.boatRules ? { boats: { reward: this.boatReward, full: this.fullTrips, trips: this.nextTrip } } : {}),
     };
   }
 }

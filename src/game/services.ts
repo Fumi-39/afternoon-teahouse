@@ -1,5 +1,7 @@
 // 全游戏共用的两样东西：存档、声音。游戏开始时 initServices() 建一次，各个画面直接用。
+import { isTrial } from '../env';
 import { applyDayOutcome, createSaveStore, defaultSave, markSeen } from '../systems/save/saveStore';
+import { storageNames } from '../systems/save/names';
 import { createAudioSystem } from '../systems/audio/audioSystem';
 import type { AudioSystem } from '../systems/audio/types';
 import type { DayOutcome, SaveData, SaveStore } from '../systems/save/types';
@@ -35,7 +37,8 @@ export const services: Services = {
 };
 
 export function initServices(): void {
-  services.store = createSaveStore();
+  // 第二章的试玩版和正式的游戏在同一个网站下面，存档只靠名字分开：试玩版用自己的一套，绝不碰妈妈的存档
+  services.store = createSaveStore(undefined, undefined, storageNames(isTrial));
   services.save = services.store.load();
   const audio = createAudioSystem(SOUND_MANIFEST);
   services.audio = audio;
@@ -99,5 +102,15 @@ export function shopSetOn(id: string, on: boolean): void {
 /** 调试用：小铺买过的全退掉（不退钱） */
 export function shopReset(): void {
   services.save = { ...services.save, owned: [], off: [] };
+  persist();
+}
+
+/**
+ * 第二章的试玩版：带着小铺的这几样去营业（不花钱、不管上没上架；给空的就是都不带），马上存进试玩版自己的存档。
+ * 正式的游戏里什么都不做
+ */
+export function setTrialOwned(ids: readonly string[]): void {
+  if (!isTrial) return;
+  services.save = { ...services.save, owned: [...ids], off: [] };
   persist();
 }

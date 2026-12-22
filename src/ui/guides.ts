@@ -1,12 +1,13 @@
 // 引导页：
 // - 微信里：提示「用 Safari 打开」（点右上角「···」）
 // - 其他 App 或非 Safari 浏览器里（iPhone / iPad）：也提示「用 Safari 打开」，但换一套通用的说法
-// - Safari 里、还没放到桌面：提示「放到手机桌面」（iPad 的分享按钮位置不一样）
+// - Safari 里、还没放到桌面：提示「放到手机桌面」（iPad 的分享按钮位置不一样）；第二章的试玩版不弹这个
 // 「请把手机横过来」只用 CSS 控制（index.html），这里只负责引导页打开时把它让开
 
-import { isDebug, isIOS, isIOSSafari, isIPad, isStandalone, isWeChat, params } from '../env';
+import { isDebug, isIOS, isIOSSafari, isIPad, isStandalone, isTrial, isWeChat, params } from '../env';
+import { storageNames } from '../systems/save/names';
 
-const HOME_DISMISSED_KEY = 'teahouse-home-guide-dismissed';
+const HOME_DISMISSED_KEY = storageNames(isTrial).homeGuide;
 
 function el(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -62,16 +63,23 @@ function useIPadShareHint(): void {
 }
 
 export function setupGuides(): void {
+  // 试玩版在 Safari 里也不放桌面、不能没网玩：不拿这两样当理由
+  const trialWhy = () => {
+    if (isTrial) el('wxWhy').textContent = '试玩版用 Safari 打开，玩起来更顺';
+  };
   // 调试用：?debug=1&guide=wx / other / home / ipad，在电脑上也能看到各种引导页
   const forced = isDebug ? params.get('guide') : null;
 
   const needSafari = isIOS && !isStandalone && !isWeChat && !isIOSSafari;
-  const needHome = isIOSSafari && !isStandalone && !homeDismissedThisVisit();
+  // 试玩版不提「放到手机桌面」：桌面上的图标要留给正式的游戏，试玩版也没有离线缓存
+  const needHome = isIOSSafari && !isStandalone && !isTrial && !homeDismissedThisVisit();
 
   if (forced === 'wx' || (!forced && isWeChat)) {
+    trialWhy();
     open('ovWx');
   } else if (forced === 'other' || (!forced && needSafari)) {
     useGenericOpenInSafari();
+    trialWhy();
     open('ovWx');
   } else if (forced === 'home' || forced === 'ipad' || (!forced && needHome)) {
     if (forced === 'ipad' || isIPad) useIPadShareHint();

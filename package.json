@@ -13,10 +13,13 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build && node tools/generate-sw.mjs",
     "build:release": "tsc --noEmit && vite build --mode release && node tools/generate-sw.mjs",
+    "build:trial": "tsc --noEmit && node tools/build-trial.mjs && node tools/check-size.mjs --trial",
+    "build:trial-debug": "tsc --noEmit && node tools/build-trial.mjs --mode trial-debug && node tools/check-size.mjs --trial --dir dist-trial-debug/samples/ch2",
     "check:size": "node tools/check-size.mjs",
     "verify:live": "node tools/verify-live.mjs",
     "preview": "vite preview",
     "e2e": "node tools/e2e.mjs",
+    "e2e:trial": "node tools/e2e.mjs --trial",
     "e2e:install": "node tools/pw.mjs install webkit"
   },
   "dependencies": {

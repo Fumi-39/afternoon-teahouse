@@ -5,16 +5,20 @@
 // 再挂一个「凉」字小圆牌（不只靠颜色）。茶盘上的小圆牌就挂在打勾的小圆圈那里（点它也算点这样东西）。
 // 蒸笼里的点心在炉子上一直是热的（v0.4.5 起，规则里 heat.steam 总是满的），所以蒸笼不会变灰、不挂牌；
 // 下面蒸笼那段还是照热度画，规则以后再变也对得上。
+// 第二章（docs/rules.md 12.2、12.3）：茶罐换成红茶、熏豆，多一只泥炉陶壶（一壶几碗，和蒸笼一样的进度圈，旁边写着还剩几碗）、
+// 一块切糖藕的案板。摆哪几样由 CounterOpts 定，不写就是第一章的样子。
 import Phaser from 'phaser';
-import type { DayState, Heat, ItemId, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
-import { itemTexture, steamerTexture, teaTexture } from '../../game/images';
-import { CATALOG } from '../../data/catalog';
+import type { DayState, Heat, ItemId, PotPlan, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
+import { isHoneyed, itemTexture, steamerTexture, teaTexture } from '../../game/images';
+// 名字从第二章的菜单里拿：第一章的东西也都在里面，是同一份
+import { CH2_CATALOG } from '../../data/ch2/catalog';
 import { COLOR, text } from '../../ui/widgets';
 import { COUNTER_TOP, SERVE_GAP, type DayLayout } from './dayLayout';
 
+/** 第一章的三个茶罐 */
 export const TEAS: TeaId[] = ['green', 'red', 'chrysanthemum'];
-const TEA_LABEL: Record<TeaId, string> = { green: '绿茶', red: '红茶', chrysanthemum: '菊花' };
-const CANISTER_TEX: Record<TeaId, string> = { green: 'canister_green', red: 'canister_red', chrysanthemum: 'canister_chrys' };
+const TEA_LABEL: Record<TeaId, string> = { green: '绿茶', red: '红茶', chrysanthemum: '菊花', smokedBean: '熏豆' };
+const CANISTER_TEX: Record<TeaId, string> = { green: 'canister_green', red: 'canister_red', chrysanthemum: 'canister_chrys', smokedBean: 'canister_bean' };
 
 /** 拿起来的东西抬高多少 */
 const LIFT = 16;
@@ -37,6 +41,19 @@ const BASKET_SEAT = 0.58;
 export const STEAMER_STACK_PX = 31;
 /** 泥炉的炉门（烧火的口）在泥炉图上的位置：从底边往上泥炉高度的这么多（小铺的「旺火」在这里画一团火光） */
 const FIRE_DOOR = 0.3;
+/**
+ * 泥炉陶壶是一张图（clay_pot，168×158），这几个点在图上的位置（x 从左边、up 从底边算，占宽、高的几成；2026-12-23 照临时图量的）：
+ * 炉口（火画在这里：洞在 x 68～100、y 111～138）、壶嘴（热气从这里冒）、提梁顶（进度圈的圆心：圈在提梁里，
+ * 整个在柜台上，不会抢走桌子的点击）、「×3」写在壶嘴下面。换成正式的图时要重新量
+ */
+const POT_AT = {
+  fire: { x: 0.5, up: 0.165 },
+  spout: { x: 0.92, up: 0.8 },
+  ring: { x: 0.5, up: 0.92 },
+  count: { x: 0.82, up: 0.43 },
+};
+/** 陶壶煮到几成才开始冒热气（刚坐上去的水是凉的） */
+const POT_BOIL = 0.25;
 
 /** 小铺买的东西在柜台上的样子（docs/rules.md 第 10 节） */
 export interface CounterOpts {
@@ -46,6 +63,12 @@ export interface CounterOpts {
   fire?: boolean;
   /** 水壶的图（长嘴铜壶：kettle_brass；图还没有就用原来的） */
   kettle?: string;
+  /** 茶罐从左到右放哪几种茶（不写是第一章的三种；第二章是红茶、熏豆），个数要和 L.canisterX 一样 */
+  teas?: TeaId[];
+  /** 泥炉上的陶壶（第二章，L.potX 有数时才画） */
+  pot?: PotPlan;
+  /** 切糖藕的案板（第二章，L.boardX 有数时才画） */
+  board?: boolean;
 }
 /** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
 export const COLD_TINT = 0xa2b2c4;
@@ -62,11 +85,15 @@ export type CounterHit =
   | { type: 'serve'; index: number }
   | { type: 'steamer'; index: number }
   | { type: 'honey' }
-  | { type: 'bucket' };
+  | { type: 'bucket' }
+  | { type: 'pot' }
+  | { type: 'board' };
 
 export class CounterView {
   private readonly scene: Phaser.Scene;
   private readonly L: DayLayout;
+  /** 茶罐里是哪几种茶，和 canisters 一一对应 */
+  readonly teas: readonly TeaId[];
   readonly canisters: Phaser.GameObjects.Image[] = [];
   readonly kettle: Phaser.GameObjects.Image;
   readonly bucket: Phaser.GameObjects.Image;
@@ -117,6 +144,22 @@ export class CounterView {
   private readonly serveShowAs: ({ item: ItemId; after: ItemId; until: number } | null)[] = [];
   /** 出餐台每一格上的「蜜」字小圆牌（淋了蜜的桂花糕才显示） */
   private readonly serveHoney: Phaser.GameObjects.Container[] = [];
+  /** 泥炉上的陶壶（炉子和壶是一张图）、切糖藕的案板（第二章；没有就是 null） */
+  readonly clayPot: Phaser.GameObjects.Image | null = null;
+  readonly board: Phaser.GameObjects.Image | null = null;
+  private readonly potCookMs: number = 1;
+  /** 炉口的火：一团光和里面的火苗 */
+  private readonly potFire: { glow: Phaser.GameObjects.Image; flame: Phaser.GameObjects.Graphics } | null = null;
+  private readonly potRing: Phaser.GameObjects.Graphics | null = null;
+  private potRingPos: { x: number; y: number; r: number } | null = null;
+  /** 壶里还剩几碗（×3） */
+  private readonly potCount: Phaser.GameObjects.Text | null = null;
+  private nextPotSteam = 0;
+  /**
+   * 从陶壶、案板直接拿在手上的那一碗、那一碟（出餐台满了的时候）：壶和案板本身不动，
+   * 另外画一样在它前面、抬高一点，看得出手上拿着什么
+   */
+  private readonly inHand: Phaser.GameObjects.Image | null = null;
 
   constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = [], opts: CounterOpts = {}) {
     this.scene = scene;
@@ -125,7 +168,8 @@ export class CounterView {
     const D = 40;
     this.layers = Math.max(1, Math.floor(opts.layers ?? 1));
 
-    TEAS.forEach((tea, i) => {
+    this.teas = (opts.teas ?? TEAS).slice(0, L.canisterX.length);
+    this.teas.forEach((tea, i) => {
       const img = scene.add.image(L.canisterX[i], L.baseY, CANISTER_TEX[tea]).setOrigin(0.5, 1).setScale(s).setDepth(D);
       this.canisters.push(img);
       // 茶罐下面写名字（不只靠颜色认）
@@ -146,6 +190,31 @@ export class CounterView {
       text(scene, L.honeyX, L.baseY + 2, '桂花蜜', 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
         .setOrigin(0.5, 0)
         .setDepth(D);
+    }
+
+    if (opts.board && L.boardX !== null) {
+      this.board = scene.add.image(L.boardX, L.baseY, 'lotus_board').setOrigin(0.5, 1).setScale(s).setDepth(D);
+      this.nameTag(L.boardX, '糖藕', D);
+    }
+    if (opts.pot && L.potX !== null) {
+      const pot = scene.add.image(L.potX, L.baseY, 'clay_pot').setOrigin(0.5, 1).setScale(s).setDepth(D);
+      this.clayPot = pot;
+      this.potCookMs = opts.pot.cookMs;
+      this.nameTag(L.potX, CH2_CATALOG.items[opts.pot.item].name, D);
+      const fire = this.potPoint('fire');
+      this.potFire = {
+        glow: scene.add.image(fire.x, fire.y, 'glow').setDepth(D + 0.6).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9a3c).setVisible(false),
+        flame: scene.add.graphics().setPosition(fire.x, fire.y).setDepth(D + 0.5).setVisible(false),
+      };
+      this.potRing = scene.add.graphics().setDepth(D + 7);
+      const c = this.potPoint('count');
+      this.potCount = text(scene, c.x, c.y, '', 20, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 7 })
+        .setOrigin(0.5)
+        .setDepth(D + 8)
+        .setVisible(false);
+    }
+    if (this.clayPot || this.board) {
+      this.inHand = scene.add.image(0, 0, 'tea_red').setOrigin(0.5, 1).setDepth(D + 5).setVisible(false);
     }
 
     // 选中时东西后面的一团暖光
@@ -178,7 +247,7 @@ export class CounterView {
       this.stackUp.push(0);
       if (opts.fire) this.makeFire(stove, D + 5.7);
       // 泥炉下面写蒸的是什么（和茶罐一样，不只靠图认）
-      text(scene, x, L.baseY + 2, CATALOG.items[p.item].name, 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
+      text(scene, x, L.baseY + 2, CH2_CATALOG.items[p.item].name, 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
         .setOrigin(0.5, 0)
         .setDepth(D);
       this.steamRings.push(scene.add.graphics().setDepth(D + 7));
@@ -205,8 +274,23 @@ export class CounterView {
     }
   }
 
+  /** 柜台上一样东西下面写的名字（不只靠图认） */
+  private nameTag(x: number, name: string, depth: number): void {
+    text(this.scene, x, this.L.baseY + 2, name, 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
+      .setOrigin(0.5, 0)
+      .setDepth(depth);
+  }
+
+  /** 陶壶图上的一个点（POT_AT）在画面里的位置 */
+  private potPoint(which: keyof typeof POT_AT): { x: number; y: number } {
+    const pot = this.clayPot;
+    const at = POT_AT[which];
+    const x = this.L.potX ?? 0;
+    return pot ? { x: x + (at.x - 0.5) * pot.displayWidth, y: this.L.baseY - at.up * pot.displayHeight } : { x, y: this.L.baseY };
+  }
+
   /**
-   * 一个「蜜」字小圆牌：蜜色的圆、深茶色的边和字（比「凉」小一点）。出餐台上淋了蜜的桂花糕左上角挂一个，
+   * 一个「蜜」字小圆牌：蜜色的圆、深茶色的边和字（比「凉」小一点）。出餐台上淋了蜜的桂花糕（和第二章的糖藕）左上角挂一个，
    * 和客人点单气泡里的一样：原味、淋蜜不只靠颜色分（CLAUDE.md 第 2 节）
    */
   private makeHoneyTag(depth: number): Phaser.GameObjects.Container {
@@ -381,19 +465,23 @@ export class CounterView {
       } else {
         img.clearTint();
         // 淋了蜜的（蜜滴落到以后）：左上角挂「蜜」字小圆牌（凉了就只挂「凉」：反正只能倒掉）
-        if (shown === 'osmanthusHoney') {
+        if (isHoneyed(shown)) {
           const r = this.tagR() * 0.8;
           honeyTag.setPosition(L.serveX[i] - img.displayWidth / 2 + r * 0.6, y - img.displayHeight + r * 0.1).setVisible(true);
         }
       }
-      // 出餐台上热的东西也冒一小缕热气（快凉了又淡又少）
-      const st = this.steamStyle(heat);
+      // 出餐台上热的东西也冒一小缕热气（快凉了又淡又少）；糖藕本来就是凉吃的，不冒
+      const st = CH2_CATALOG.items[item].neverCools ? null : this.steamStyle(heat);
       if (st && now >= this.nextServeSteam[i]) {
         this.nextServeSteam[i] = now + 800 * st.every;
         this.steam(L.serveX[i], y - img.displayHeight * 0.8, 0.7 * st.big, st.alpha);
       }
       if (isSel) glowAt = { x: L.serveX[i], y: y - img.displayHeight / 2, w: img.displayWidth, h: img.displayHeight };
     });
+
+    this.syncPot(state, now);
+    const hand = this.syncInHand(state, selected);
+    if (hand) glowAt = hand;
 
     const g = glowAt as { x: number; y: number; w: number; h: number } | null;
     if (g) {
@@ -405,6 +493,76 @@ export class CounterView {
     } else {
       this.glow.setVisible(false);
     }
+  }
+
+  /** 每帧：陶壶（docs/rules.md 12.2）。空着：没有火、不冒气；在煮：火旺、进度圈、水开了冒气；煮好了：小火温着、打勾、写着还剩几碗 */
+  private syncPot(state: DayState, now: number): void {
+    const { potFire: fire, potRing: ring, potCount: count } = this;
+    const pot = state.pot;
+    this.potRingPos = null;
+    if (!pot || !fire || !ring || !count) return;
+    const s = this.L.s;
+    ring.clear();
+    const on = pot.phase !== 'idle';
+    fire.glow.setVisible(on);
+    fire.flame.setVisible(on).clear();
+    count.setVisible(pot.phase === 'ready');
+    if (!on) return;
+
+    // 火苗跟着时间一跳一跳（两个快慢不一样的摆动叠起来，不像钟摆）
+    const cooking = pot.phase === 'cooking';
+    const big = cooking ? 1 : 0.68;
+    const flick = 0.9 + 0.07 * Math.sin(now / 83) + 0.05 * Math.sin(now / 47);
+    // 光只照亮炉口那一圈，再大整只炉子都会发橙
+    const w = (cooking ? 88 : 66) * s * flick;
+    fire.glow.setDisplaySize(w, w * 0.85).setAlpha((cooking ? 0.75 : 0.5) * flick);
+    this.drawFlame(fire.flame, 12 * s * big, 20 * s * big * flick, 0xf07a24, 2 * s * Math.sin(now / 131));
+    this.drawFlame(fire.flame, 7 * s * big, 12 * s * big * flick, 0xffd76a, 1.2 * s * Math.sin(now / 97));
+
+    const frac = cooking ? Math.min(1, pot.elapsedMs / Math.max(1, this.potCookMs)) : 1;
+    if (frac >= POT_BOIL && now >= this.nextPotSteam) {
+      this.nextPotSteam = now + (cooking ? 330 : 700);
+      const spout = this.potPoint('spout');
+      this.steam(spout.x, spout.y, cooking ? 0.7 + 0.4 * frac : 0.7);
+    }
+    // 进度圈的圆心正好在提梁顶上（drawRing 是按「东西的顶」往上摆的，所以倒着算回去）
+    const at = this.potPoint('ring');
+    this.potRingPos = this.drawRing(ring, at.x, at.y + (at.y - this.ringY(at.y)), frac, !cooking, now);
+    count.setText(`×${pot.bowls}`);
+  }
+
+  /** 一朵火苗：下面圆、上面尖，尖头往旁边歪 lean；底在 (0, 0) 附近 */
+  private drawFlame(g: Phaser.GameObjects.Graphics, r: number, h: number, color: number, lean: number): void {
+    const n = 14;
+    const pts: Phaser.Types.Math.Vector2Like[] = [];
+    // 从底边中间往右绕一圈：越往上越窄，尖头收在 (lean, −h)
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * Math.PI;
+      const up = (1 - Math.cos(t)) / 2;
+      pts.push({ x: Math.sin(t) * r * (1 - 0.45 * up) + lean * up * up, y: r * 0.5 - (h + r * 0.5) * up });
+    }
+    for (let i = n - 1; i > 0; i--) {
+      const t = (i / n) * Math.PI;
+      const up = (1 - Math.cos(t)) / 2;
+      pts.push({ x: -Math.sin(t) * r * (1 - 0.45 * up) + lean * up * up, y: r * 0.5 - (h + r * 0.5) * up });
+    }
+    g.fillStyle(color, 1).fillPoints(pts, true);
+  }
+
+  /** 每帧：从陶壶、案板直接拿在手上的那一样（拿着才画）；返回它的范围，后面垫一团暖光 */
+  private syncInHand(state: DayState, selected: Spot | null): { x: number; y: number; w: number; h: number } | null {
+    const img = this.inHand;
+    if (!img) return null;
+    const item: ItemId | null =
+      selected?.at === 'pot' && state.pot?.phase === 'ready' ? state.pot.item : selected?.at === 'board' && this.board ? 'lotus' : null;
+    if (!item || !selected) {
+      img.setVisible(false);
+      return null;
+    }
+    const p = this.spotPos(selected, item, true);
+    img.setTexture(itemTexture(item)).setScale(this.serveItemScale(item)).setVisible(true);
+    img.setPosition(p.x, p.y + img.displayHeight / 2);
+    return { x: p.x, y: p.y, w: img.displayWidth, h: img.displayHeight };
   }
 
   /**
@@ -454,6 +612,8 @@ export class CounterView {
 
   /** 刚凉的那一刻：小圆牌「噗」地弹出来（sync 只管位置和显不显示，不碰大小） */
   coldPop(spot: Spot): void {
+    // 陶壶里的一直是热的、案板上的糖藕不会凉，都没有「凉」字小圆牌
+    if (spot.at === 'pot' || spot.at === 'board') return;
     const tag = spot.at === 'brew' ? this.brewTag[spot.index] : spot.at === 'steam' ? this.steamTag[spot.index] : this.serveTag[spot.index];
     if (!tag) return;
     this.scene.tweens.killTweensOf(tag);
@@ -475,6 +635,7 @@ export class CounterView {
     for (let i = 0; i < this.steamRingPos.length; i++) {
       if (on(this.steamRingPos[i])) return { type: 'steamer', index: i };
     }
+    if (on(this.potRingPos)) return { type: 'pot' };
     for (let i = 0; i < this.serveTagPos.length; i++) {
       if (on(this.serveTagPos[i])) return { type: 'serve', index: i };
     }
@@ -541,16 +702,28 @@ export class CounterView {
   }
 
   /**
-   * 一样东西（茶盘或托盘上）的中心位置：item 给了，就按这杯茶的图有多高算；
+   * 从 spot 飞出去的那一样，起飞时画多大：蒸笼上的那一笼大一点，茶盘上是原大，
+   * 出餐台上、从陶壶倒的、从案板切的都和摆在出餐台上一样大（落到出餐台时大小不跳）
+   */
+  itemScaleAt(spot: Spot, item: ItemId): number {
+    if (spot.at === 'steam') return this.steamerItemScale(item);
+    return spot.at === 'brew' ? this.L.s : this.serveItemScale(item);
+  }
+
+  /**
+   * 一样东西（茶盘或托盘上，还有从陶壶、案板直接拿的）的中心位置：item 给了，就按这杯茶的图有多高算；
    * lifted：拿在手上的那一样画得高一点（LIFT），从它起飞、落到它那里时也要抬高（飞起来、落下去时不跳）
    */
   spotPos(spot: Spot, item?: ItemId, lifted = false): { x: number; y: number } {
     const L = this.L;
-    const scale = spot.at === 'serve' ? (item ? this.serveItemScale(item) : L.s * L.serveScale) : L.s;
+    const scale = spot.at === 'brew' ? L.s : item ? this.serveItemScale(item) : L.s * L.serveScale;
     if (spot.at === 'steam') return this.steamerPos(spot.index, lifted);
     const h = item ? (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * scale : 100 * L.s;
     const up = lifted ? LIFT : 0;
     if (spot.at === 'brew') return { x: L.brewX[spot.index], y: L.brewY - h / 2 - up };
+    // 倒出来的一碗放在炉子跟前；切好的一碟放在案板上面
+    if (spot.at === 'pot') return { x: L.potX ?? 0, y: L.baseY - h / 2 - up };
+    if (spot.at === 'board') return { x: L.boardX ?? 0, y: L.baseY - (this.board?.displayHeight ?? 0) * 0.35 - h / 2 - up };
     return { x: L.serveX[spot.index], y: L.serveY - h / 2 - up };
   }
 
@@ -568,15 +741,17 @@ export class CounterView {
     const L = this.L;
     if (y < COUNTER_TOP - 70) return null;
     const half = L.hit.canisterHalf;
-    for (let i = 0; i < TEAS.length; i++) {
-      if (Math.abs(x - L.canisterX[i]) <= half) return { type: 'canister', tea: TEAS[i] };
+    for (let i = 0; i < this.teas.length; i++) {
+      if (Math.abs(x - L.canisterX[i]) <= half) return { type: 'canister', tea: this.teas[i] };
     }
     const inR = (r: [number, number]) => x >= r[0] && x <= r[1];
     if (inR(L.hit.kettle)) return { type: 'kettle' };
     for (let i = 0; i < L.hit.brew.length; i++) if (inR(L.hit.brew[i])) return { type: 'brew', index: i };
+    if (this.board && L.hit.board && inR(L.hit.board)) return { type: 'board' };
     if (L.hit.honey && inR(L.hit.honey)) return { type: 'honey' };
     for (let i = 0; i < L.hit.serve.length; i++) if (inR(L.hit.serve[i])) return { type: 'serve', index: i };
     for (let i = 0; i < L.hit.steamer.length; i++) if (inR(L.hit.steamer[i])) return { type: 'steamer', index: i };
+    if (this.clayPot && L.hit.pot && inR(L.hit.pot)) return { type: 'pot' };
     if (inR(L.hit.bucket)) return { type: 'bucket' };
     return null;
   }
@@ -585,8 +760,8 @@ export class CounterView {
 
   /** 点茶罐：罐子跳一下，一小撮茶叶飞到茶盘上 */
   canisterHop(tea: TeaId, toSlot: number | null): void {
-    const i = TEAS.indexOf(tea);
-    const can = this.canisters[i];
+    const can = this.canisters[this.teas.indexOf(tea)];
+    if (!can) return;
     this.scene.tweens.killTweensOf(can);
     can.setY(this.L.baseY);
     this.scene.tweens.add({ targets: can, y: this.L.baseY - 14, duration: 110, yoyo: true, ease: 'Quad.out' });
@@ -623,9 +798,9 @@ export class CounterView {
   }
 
   /**
-   * 淋蜜（docs/rules.md 3.7）：蜜罐轻轻一提、一歪，一串金色的蜜滴从罐口抛到出餐台那一格的桂花糕上，再闪一下。
+   * 淋蜜（docs/rules.md 3.7、12.3）：蜜罐轻轻一提、一歪，一串金色的蜜滴从罐口抛到出餐台那一格的桂花糕（第二章是糖藕）上，再闪一下。
    * 出餐台上的图（原味 → 淋蜜）由 sync 照规则的状态换；蜜滴落到以前先照旧画原味的（serveShowAs）。
-   * before：淋蜜以前是什么（原味桂花糕）；after：淋好了是什么
+   * before：淋蜜以前是什么（osmanthus、lotus）；after：淋好了是什么（osmanthusHoney、lotusHoney）
    */
   drizzleFx(slot: number, before: ItemId, after: ItemId): void {
     const pot = this.honey;
@@ -784,6 +959,67 @@ export class CounterView {
     this.sparkle(p.x - 40, p.y - 30, 0.9);
     this.scene.time.delayedCall(120, () => this.sparkle(p.x + 38, p.y - 44, 0.75));
     this.scene.time.delayedCall(240, () => this.sparkle(p.x, p.y + 4, 0.65));
+  }
+
+  // ---- 第二章：陶壶、案板（docs/rules.md 12.2、12.3）----
+
+  /** 开始煮一壶：炉子和壶轻轻一沉一弹，炉口蹦出几颗火星（火苗在 sync 里画） */
+  potStart(): void {
+    this.squash(this.clayPot, 0.95);
+    if (!this.clayPot) return;
+    const p = this.potPoint('fire');
+    const s = this.L.s;
+    for (let n = 0; n < 4; n++) {
+      this.scene.time.delayedCall(60 + n * 70, () => {
+        const spark = this.scene.add.image(p.x + (n - 1.5) * 9 * s, p.y - 4 * s, 'sparkle').setDepth(46).setScale(0.3 * s).setTint(0xffc066).setBlendMode(Phaser.BlendModes.ADD);
+        this.scene.tweens.add({ targets: spark, y: spark.y - 34 * s, alpha: { from: 1, to: 0 }, duration: 480, ease: 'Quad.out', onComplete: () => spark.destroy() });
+      });
+    }
+  }
+
+  /** 还在煮时又点了：左右晃一晃（炉子和壶是一张图，不能像蒸笼那样歪） */
+  potBusy(): void {
+    const pot = this.clayPot;
+    if (!pot || this.L.potX === null) return;
+    const x = this.L.potX;
+    this.scene.tweens.killTweensOf(pot);
+    pot.setScale(this.L.s);
+    this.scene.tweens.add({
+      targets: pot, x: { from: x - 4 * this.L.s, to: x + 4 * this.L.s }, duration: 60, yoyo: true, repeat: 2, onComplete: () => pot.setX(x),
+    });
+  }
+
+  /** 煮好了：壶上闪几下，冒一大团热气 */
+  potReadyFlash(): void {
+    if (!this.clayPot) return;
+    const p = this.potPoint('ring');
+    const y = p.y + 34 * this.L.s;
+    this.sparkle(p.x - 36, y, 0.9);
+    this.scene.time.delayedCall(120, () => this.sparkle(p.x + 34, y - 12, 0.75));
+    this.scene.time.delayedCall(240, () => this.sparkle(p.x, y + 16, 0.65));
+    const spout = this.potPoint('spout');
+    for (let n = 0; n < 3; n++) this.scene.time.delayedCall(n * 90, () => this.steam(spout.x - n * 8 * this.L.s, spout.y, 1.1));
+  }
+
+  /** 倒了一碗：壶轻轻一沉，碗口的热气跟着冒一下（碗飞去出餐台由场景用 fly 画，起点是 spotPos） */
+  potPour(): void {
+    this.squash(this.clayPot, 0.96);
+    if (this.clayPot) this.steam(this.L.potX ?? 0, this.L.baseY - 60 * this.L.s, 0.8);
+  }
+
+  /** 切好一碟糖藕：案板「笃笃」震两下 */
+  boardChop(): void {
+    this.squash(this.board, 0.9, 1);
+  }
+
+  /** 一样东西（底边不动）往下一沉再弹回来；again：再来几下 */
+  private squash(img: Phaser.GameObjects.Image | null, to: number, again = 0): void {
+    if (!img) return;
+    this.scene.tweens.killTweensOf(img);
+    const s = this.L.s;
+    // 左右晃到一半被打断的，先回到原位
+    img.setScale(s).setX((img === this.clayPot ? this.L.potX : this.L.boardX) ?? img.x);
+    this.scene.tweens.add({ targets: img, scaleY: s * to, scaleX: s * (2 - to) ** 0.5, duration: 80, yoyo: true, repeat: again, ease: 'Quad.out', onComplete: () => img.setScale(s) });
   }
 
   /** 泡好了：闪一下 */

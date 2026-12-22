@@ -53,7 +53,7 @@
 | @resvg/resvg-js | 2.6.2 | 把小克用代码画的 A 版图（SVG）转成图片；只在电脑上用，不打包进游戏 | MPL-2.0 |
 | @playwright/test | 1.66.1 | 2026-12-22 起（v0.5.0，Fumi 同意装的）：浏览器自动测试，用 WebKit（Safari 的内核）模拟 iPhone 15 Plus 横屏，从标题一路点到结尾、截图检查；只在电脑上用，不打包进游戏 | Apache-2.0（微软官方） |
 
-**Playwright 的浏览器（WebKit 27.2）**：`npm run e2e:install` 从微软官方的下载地址装（下载约 66MB，装好约 186MB），装在项目里的 `.pw-browsers/` 文件夹（不进仓库、不占 C 盘）。卸载：删掉 `.pw-browsers/` 文件夹；再 `npm uninstall @playwright/test` 就把测试工具也去掉了。浏览器测试只在电脑上跑（`npm run e2e`），自动上线时不跑。
+**Playwright 的浏览器（WebKit 27.2）**：`npm run e2e:install` 从微软官方的下载地址装（下载约 66MB，装好约 186MB），装在项目里的 `.pw-browsers/` 文件夹（不进仓库、不占 C 盘）。卸载：删掉 `.pw-browsers/` 文件夹；再 `npm uninstall @playwright/test` 就把测试工具也去掉了。浏览器测试只在电脑上跑（`npm run e2e`），自动上线时不跑。第二章的试玩版另有一套：`npm run e2e:trial`（2026-12-23 起，没有装新东西）。
 
 自动测试（`npm test`）用的是 Node.js 自带的测试功能，没有另外装东西。`tools/serve-dist.mjs` 是小克自己写的测试用小服务器（数一数每个文件被下载了几次），也没有装东西。`tools/verify-live.mjs`（`npm run verify:live`）也是小克自己写的：每次上线以后，把线上的每个文件和离线缓存的清单对一遍，同样没有装东西。
 

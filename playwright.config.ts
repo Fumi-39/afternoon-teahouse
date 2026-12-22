@@ -31,9 +31,12 @@ export default defineConfig({
   },
   projects: [
     // 第一轮：普通打包（调试开关能用）
-    { name: 'game', testIgnore: /release\.spec\.ts$/ },
+    { name: 'game', testIgnore: /(release|ch2trial)\.spec\.ts$/ },
     // 第二轮：正式版打包（和线上一样）
     { name: 'release', testMatch: /release\.spec\.ts$/ },
+    // 第二章「挑船」的试玩版：平常不跑，单独用 npm run e2e:trial（先打包到 dist-trial-debug/）。
+    // 不录 trace：一局几百次读画面，录起来又慢又大；每一下点了什么在截图文件夹的 log.txt 里
+    { name: 'trial', testMatch: /ch2trial\.spec\.ts$/, use: { baseURL: `http://localhost:${PORT}/afternoon-teahouse/samples/ch2/`, trace: 'off' } },
   ],
   webServer: {
     command: `node tools/serve-dist.mjs ${PORT} "--dir=${DIST}"`,

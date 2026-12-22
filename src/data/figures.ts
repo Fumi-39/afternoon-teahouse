@@ -13,5 +13,8 @@ export const SIT_H = 306;
  * 所以她坐下时，空凳子换成她图里的凳子，凳脚每边往里收约 6～7 个单位（小哥约 3 个），大半被桌子挡着。
  * 改这里要同时改 tools/day1_art.py 的 "child" 框和学生妹妹坐姿的高度，再重跑那个工具；
  * tests/rules/figures.test.ts 量图的大小核对两边一样。
+ *
+ * 第二章的三位（临时的图，tools/ch2_placeholder.py 拿第一章的人改的，在 src/assets/later/ch2/）：大叔、船伯是小哥改的，人缩小了 5%，
+ * 斗笠尖正好顶到小哥头顶的高度，所以也是 1；画画姑娘是学生妹妹改的，拉长到 300（站）、303（坐）高，是 0.97。换正式的图时重新量。
  */
-export const KIND_SIZE: Record<CustomerKind, number> = { grandma: 1, worker: 1, student: 0.9 };
+export const KIND_SIZE: Record<CustomerKind, number> = { grandma: 1, worker: 1, student: 0.9, porter: 1, painter: 0.97, boatman: 1 };

@@ -36,5 +36,11 @@ export const isStandalone = (() => {
  * 调试开关：网址后加 ?debug=1 打开。
  * 正式发布时用 `npm run build:release` 构建（mode 为 release），调试开关就彻底失效。
  */
-export const debugAllowed = import.meta.env.MODE !== 'release';
+export const debugAllowed = import.meta.env.MODE !== 'release' && import.meta.env.MODE !== 'trial';
 export const isDebug = debugAllowed && params.get('debug') === '1';
+
+/**
+ * 第二章的试玩版（docs/ch2_design.md 第 13 节）：单独打包、放在单独的网址，存档和正式的游戏分开，不登记离线缓存。
+ * mode 是 trial（给 Fumi 的，没有调试开关）或 trial-debug（自动测试用）
+ */
+export const isTrial = import.meta.env.MODE.startsWith('trial');

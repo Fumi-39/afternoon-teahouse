@@ -1,7 +1,8 @@
 // 游戏里的图：src/assets/day/ 下的全部 webp（tools/day1_art.py 处理好放进来的），文件名就是贴图的名字
 import Phaser from 'phaser';
+import { isTrial } from '../env';
 
-export { teaTexture, itemTexture, steamerTexture } from './textureNames';
+export { teaTexture, itemTexture, steamerTexture, isHoneyed } from './textureNames';
 
 const files = import.meta.glob('../assets/day/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
@@ -12,6 +13,23 @@ export const IMAGES: Record<string, string> = Object.fromEntries(
 /** 在场景的 preload 里调用：还没载入的图都排上队 */
 export function queueImages(scene: Phaser.Scene): void {
   for (const [key, url] of Object.entries(IMAGES)) {
+    if (!scene.textures.exists(key)) scene.load.image(key, url);
+  }
+}
+
+// 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp，文件名就是贴图名。现在是试玩版的临时图，
+// 所以只有试玩版里才有内容，正式的游戏里是空的，不会去载入。以后第二章进正式版时把 isTrial 去掉。
+// 注意：Vite 只要看到下面这个 glob 就会把图放进 dist（不管用没用到），所以正式版打包时 vite.config.ts 的 dropUnusedCh2
+// 会把没用到的拿掉，不然离线缓存会把临时图也下到妈妈手机上
+const ch2Files = import.meta.glob('../assets/later/ch2/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+export const CH2_IMAGES: Record<string, string> = isTrial
+  ? Object.fromEntries(Object.entries(ch2Files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]))
+  : {};
+
+/** 第二章的图也排上队（和 queueImages 一起在 preload 里调用；已经载入过的不重复下） */
+export function queueCh2Images(scene: Phaser.Scene): void {
+  for (const [key, url] of Object.entries(CH2_IMAGES)) {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
   }
 }

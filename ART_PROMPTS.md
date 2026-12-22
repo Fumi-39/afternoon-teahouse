@@ -1104,3 +1104,82 @@ A square app icon for a cozy teahouse game, painted as one complete picture that
 ```
 A square app icon for a cozy teahouse game, painted as one complete picture that fills the whole square edge to edge, with no transparent areas and no border. In the center: the front of the small old Jiangnan teahouse from the attached reference image, simplified for an icon and seen straight on: a dark grey tiled roof with gently upturned eave corners, warm wooden pillars, the two wooden doors open with warm light inside, a blank dark wooden signboard above the doors (with nothing written on it), and two round red paper lanterns hanging from the eaves on either side, glowing softly. Behind and around it: a warm apricot-and-gold watercolor sky of late afternoon and a hint of green willow leaves at one upper corner. Keep the building inside the central 70% of the square; the corners hold only sky and soft background. Bold, simple shapes with clear contrast, few small details, so it is still easy to recognize when shown only 60 points wide on a phone home screen.
 ```
+
+---
+
+## 20. E1：第二章的两样样张（2026-12-23，第二章第 ① 步）
+
+Fumi 同意第二章「河边茶亭」的设计以后，先画两样给 Fumi 看方向：**从茶亭里往外看的河边远景**，和**学生妹妹的深秋新衣服**（Fumi 说老客人都要继续来，可以给她设计一套新衣服）。试玩版里用的是代码画的临时图，这两样先不进游戏。
+
+河边远景的位置是照示意图定的：画面下面三分之一会被柜台盖住，上面一成会被茶亭的屋檐盖住，客人坐在中间；茶亭的柱子、屋檐、竹帘、桌子、来买茶点的船以后都单独画，盖在上面。Fumi 会看：路宽不宽、水和岸怎么接、船钻不钻得过桥洞、东西是不是站在该站的地方。
+
+### E1-1　河边远景（站在茶亭里往外看）
+参考图（按顺序，2 张）：`art_inbox/b5-1_bg_front_paper_v1.png`（对岸那间就是它；白墙、河、柳树的画法）、`art_inbox/d9-4e_ending_pavilion_v3.png`（同一条河，从对岸看过来的样子：栏杆、石板街、石头河岸、石拱桥都照它；时间换成白天，人和茶亭不要画）。比例 2:1（横），不透明，不用 OBJECT RULES。
+```
+A wide background painting for a game: the view across a canal in an old Jiangnan water town, seen straight on from a slightly raised eye level by someone standing inside a riverside tea pavilion and looking out. The pavilion itself is NOT in the picture: no pillars, no roof, no eaves, no blinds, no tables, no counter. It is a clear, mild morning in late autumn, early November.
+From top to bottom the picture is built in clean horizontal layers. The top 22% is a pale, soft sky with a few thin clouds. Between about 22% and 38% of the height lies the opposite bank: a row of low old houses with white plaster walls and dark grey tile roofs behind a wide, level stone-paved street; the street is edged by a low stone balustrade, unbroken along the whole water's edge, standing on a stone embankment wall that drops straight into the water. Between about 38% and 54% is the canal: calm jade-green water with gentle ripples and soft reflections. In front of it runs the near bank's own low stone balustrade, square stone posts joined by a smooth stone rail, its top at about 46% and its foot at about 55% of the height, with the water visible above and between its posts. Everything below 55% is the near bank's wide, flat stone-paved street, simple and calm, with large plain paving slabs and soft morning light, because the lower part will be covered by the game's counter.
+Right of the center, on the far side of the opposite street, stands the same small teahouse as in the first reference image, seen small and straight on: its dark grey tiled roof with upturned corners, a blank wooden signboard with nothing written on it, open wooden doors, paper windows and two round red lanterns. It is clearly recognizable but only about one seventh of the picture width.
+At the right side of the picture the canal bends away from us into the distance, and there an arched stone bridge crosses it, seen from a three-quarter angle, about one quarter of the picture width: one high, round, wide-open arch with water flowing through it, clearly tall and wide enough for a canopied boat to pass under, a gently rising stepped deck with stone railings, one end resting on the opposite street and the near end coming down in broad stone steps onto our own street at the far right edge, so people can walk across.
+At the far left the near balustrade has one opening between two stone posts, and there a short, sturdy stone landing stage reaches a little way out into the canal, level with the street; at its outer end only the top one or two stone steps leading down to the water can be seen. This is the only gap in the near balustrade.
+In the middle of the canal, just left of the bridge, one small wooden river boat glides from right to left toward the landing stage: a slender dark-brown wooden hull sitting properly in the water with small ripples around it, a rounded woven-bamboo canopy amidships, a small red triangular pennant at the bow, and one small boatman in a cone-shaped bamboo hat and dark-blue jacket standing at the stern, working a long sculling oar. The boat is about one eighth of the picture width.
+Late-autumn plants: behind the houses left of the center, one old Chinese tallow tree with bright red and orange leaves; two or three weeping willows with sparse yellow-green leaves on the opposite street; a clump of tall reeds with soft white plumes at the foot of the bank near the bridge; a few fallen leaves on the paving. No ginkgo, no lotus, no flowers in bloom.
+Nobody is in the picture except the boatman. There are no paths or ledges between any building and the water, nothing hangs over the water except the bridge and the landing stage, and all buildings stand on dry ground behind their street.
+```
+
+### E1-2　学生妹妹的深秋新衣服（三套，各画一张）
+Fumi 2026-12-23：「学生妹妹可以继续来……也可以为她设计一套新衣服，我觉得玩家已经认识的老角色不来了有点可惜。」所以人、发型、头绳、书包、挂件、动作都不变，**只换衣服**，一眼认得出是她。奶奶穿的是深蓝碎花、小哥是浅衬衫加棕色背包，颜色和她们错开。
+参考图（按顺序，3 张）：`art_ref/student_wait.png`（她本人）、`art_ref/grandma_wait.png`、`art_inbox/c6b-1_worker_wait_v3.png`（只当画风）。透明背景，OBJECT，比例 2:3（竖）。
+三条共用的 REFERENCE 段（放在每条内容的前面）：
+```
+REFERENCE: The first attached image is the girl herself. Draw exactly the same girl again, so that a player who already knows her recognizes her at first glance: the same round face, the same big brown eyes, rosy cheeks and happy open-mouthed smile, the same head tilt and gaze, the same dark hair with a straight fringe and two short bouncy low pigtails tied with apricot-orange ribbons, the same body proportions and height, the same three-quarter view facing the right side of the picture, the same pose with both hands holding her backpack straps and up on her toes a little, and the same small apricot-colored canvas backpack with the tiny golden osmanthus-flower charm. ONLY her clothes and shoes change. The other attached images show other characters from the same game; use them only to match the art style, line weight and light, and do not copy them.
+```
+
+#### E1-2a　砖红牛角扣大衣
+```
+Her late-autumn outfit: a cozy short duffel coat in warm brick red, reaching to mid-thigh, with a hood lying flat at the back under the backpack, three wooden toggle buttons with cord loops down the front and two patch pockets; the rolled collar of a cream knitted sweater shows at the neck, and cream knitted cuffs peek out of the sleeves. Below it the hem of her navy-blue pleated skirt just shows, with thick dark-brown knitted tights and round-toed brown leather ankle boots.
+```
+
+#### E1-2b　米白粗针织毛衣加杏色围巾
+```
+Her late-autumn outfit: a chunky cable-knit sweater in cream white with slightly long sleeves, and a soft thick apricot-orange knitted scarf wrapped once around her neck with one short fringed end hanging in front; her navy-blue pleated skirt to just above the knee, thick dark-brown knitted tights, and red-brown canvas high-top shoes with cream laces.
+```
+
+#### E1-2c　青绿盘扣小棉袄
+```
+Her late-autumn outfit: a short, softly padded traditional Chinese cotton jacket in muted jade green with a small stand-up collar, cloth frog-knot buttons down the front in darker green, and a narrow edge of cream fleece at the collar, cuffs and hem; plain, with no pattern on the fabric. Below it navy-blue corduroy trousers, slightly loose and turned up once at the ankle, with thick cream socks and red-brown cloth shoes.
+```
+
+### E1-1b　河边远景第二轮（以 E1-1 v1 为底，改三处）
+小克审第一轮（2026-12-23）：两张的方向都对，对岸那间一眼认得出是自家茶馆，桥洞够高、船也好好浮在水上。要改的：
+1. **埠头的石阶画成了往上走**（像个小台子，两张都是），船没法靠。改成和街一样平的石头平台，边上两根拴船的木桩；往下的台阶藏在平台外沿下面，从茶亭里看不见。
+2. **近处的石板街太窄**，栏杆的脚在画面八成高的地方。客人和桌子要站在这条街上，下面还要放柜台。栏杆要往上挪，街占下面四成。
+3. **对岸的街太窄**，房子几乎贴着栏杆（Fumi 上一章就提过，路要宽）。
+参考图（按顺序，2 张）：`art_inbox/e1-1_river_v1.png`（上一轮的 1 号，照它改）、`art_inbox/b5-1_bg_front_paper_v1.png`（对岸那间茶馆）。比例 2:1（横），不透明，不用 OBJECT RULES。画 3 张。
+```
+Repaint the first reference image as an improved version of the same picture: the same view across the canal, the same late-autumn morning light and colors, the same row of old houses, the same small teahouse with two red lanterns right of the center, the same red-leaved tree and willows, the same arched stone bridge on the right with broad stone steps coming down onto our street, the same reeds, and the same little boat with a woven-bamboo canopy, a red triangular pennant and one boatman, gliding toward the left. Keep the same painting style. Change only these three things:
+1. THE FRAMING: we stand a little farther back and look slightly lower, so there is much more of our own street in the foreground and less sky. The wide, flat stone-paved street on our side fills the whole lower 40% of the picture, calm and empty, with large plain slabs and only a few fallen leaves. The foot of our own stone balustrade is at about 60% of the picture height and its top at about 51%, never lower. Above it come the canal, the opposite bank, the houses, and at the top only a narrow band of sky, about 12% of the height, above the roofs.
+2. THE LANDING STAGE at the far left: remove the raised stone steps completely. In the single opening of our balustrade the paving simply continues straight out over the water as a short, flat, sturdy stone jetty, exactly level with the street, like a low stone tongue with a clean straight outer edge and water on three sides. Nothing on it is higher than the street: no steps, no blocks, no platform on top. Two short, thick wooden mooring posts stand at its outer corners, one with a loop of rope around it, so a boat can tie up alongside. The gap in the balustrade is exactly as wide as the jetty, with a stone post on each side of it.
+3. THE OPPOSITE STREET is clearly wider: between the opposite balustrade and the house fronts lies a broad, level band of stone paving, at least as deep as a doorway is tall, so people could walk there several abreast; the houses, trees and benches stand well back from the balustrade.
+Everything else stays as it is. Nobody is in the picture except the boatman. No text on the signboard or anywhere else.
+```
+
+### E1-3　河边远景，去掉船（以 E1-1b v3 为底）
+小克审第二轮（2026-12-23）：三张的埠头都平了、对岸的街都宽了，3 号最好（对岸街最宽；原图大小几乎正好能放进游戏，船的吃水线也和示意图对得上）。游戏里船要自己动，所以要一张没有船的底图。等 Fumi 看过 E1-1b 以后才算定下来。
+参考图（1 张）：`art_inbox/e1-1b_river_v3.png`。比例和它一样（3:1，横），不透明，不用 OBJECT RULES。画 2 张。
+```
+Repaint the reference image exactly as it is, with one single change: remove the boat and its boatman completely, together with their reflection, ripples and wake, and fill that place with the same calm jade-green water, gentle ripples and soft golden reflections as the rest of the canal. Everything else must stay exactly the same and in exactly the same place: the framing and proportions, the sky, the row of old houses, the teahouse with two red lanterns, the trees, the wide opposite street, both stone balustrades, the flat stone jetty with its two wooden mooring posts at the left, the arched bridge with its steps at the right, the reeds, the paving slabs, the light and the colors. There is nobody and no boat anywhere in the picture. No text anywhere.
+```
+
+### E1-4　两条篷船（单独的图，船头朝左）
+两条船要一眼分得开：旗子的形状、颜色和船上的货都不一样（船牌的角上也画同样的旗）。
+参考图（1 张）：`art_inbox/e1-1b_river_v3.png`（河上那条船：角度、大小、画法都照它）。透明背景，OBJECT，比例 2:1（横）。每条画 2 张。
+
+#### E1-4a　红色三角旗、装茶叶包的船
+```
+The same small wooden river boat as in the reference image, as a single separate object: seen from the side and very slightly from above, exactly the same viewing angle, with its bow pointing to the LEFT. A slender dark-brown wooden hull with a gently raised bow, a rounded woven-bamboo canopy amidships, and at the bow a thin pole with a bright vermilion-red TRIANGULAR pennant streaming to the right, big enough to recognize at a small size. Two paper-wrapped tea bundles tied with straw rope and a small wicker basket sit on the open foredeck. At the stern stands one friendly chibi boatman, about 2.5 heads tall, in a cone-shaped bamboo hat, a dark-blue cotton jacket and grey trousers, smiling, holding a long sculling oar that slants down behind the boat. The hull is drawn complete down to a clean, gently curved waterline at the bottom edge; draw NO water, no ripples, no splash and no reflection. No text on the flag or anywhere else.
+```
+
+#### E1-4b　蓝色方旗、装瓜菜的船
+```
+The same kind of small wooden river boat as in the reference image, as a single separate object: seen from the side and very slightly from above, exactly the same viewing angle, with its bow pointing to the LEFT, but clearly a different boat. A slender honey-brown wooden hull with a gently raised bow, a lower rounded canopy of darker woven bamboo amidships, and at the bow a thin pole with a clear indigo-blue SQUARE flag, big enough to recognize at a small size. The open foredeck is heaped with round green cabbages, orange pumpkins and white radishes. At the stern stands one friendly chibi boatwoman, about 2.5 heads tall, in a cone-shaped bamboo hat over a plain light-blue headscarf, a grey-green cotton jacket and dark trousers, smiling, holding a long sculling oar that slants down behind the boat. The hull is drawn complete down to a clean, gently curved waterline at the bottom edge; draw NO water, no ripples, no splash and no reflection. No text on the flag or anywhere else.
+```

@@ -112,6 +112,8 @@ export class CustomerView {
   private readonly size: number;
   /** 下一样端上来的摆在桌上第几个位置：端出去那一刻就订好（以前落地才算，连着端两样会飞到同一个地方再跳开） */
   private tableNext = 0;
+  /** 续点以前桌上已经摆了几样（画画姑娘，docs/rules.md 12.5）：续点的接着往后摆；不续点的客人一直是 0 */
+  private tableBase = 0;
   private pulseTweens: Phaser.Tweens.Tween[] = [];
   /** 玩家现在拿着的东西（气泡重画以后还要接着跳） */
   private pulseItem: ItemId | null = null;
@@ -234,7 +236,7 @@ export class CustomerView {
     let pose: Pose;
     if (c.phase === 'entering' || c.phase === 'queueing') pose = 'walk';
     else if (c.phase === 'leaving') pose = this.leftAngry ? 'angry' : 'walk';
-    else if (c.phase === 'happy') pose = 'happy';
+    else if (c.phase === 'happy' || c.phase === 'drinking') pose = 'happy';
     else if (c.phase === 'angry') pose = 'angry';
     else if ((c.phase === 'waiting' || c.phase === 'queued') && c.cups <= 2 && !c.tutorial) pose = 'impatient';
     else pose = 'wait';
@@ -432,6 +434,32 @@ export class CustomerView {
   }
 
   /**
+   * 头几样上齐了，坐着吃，等会儿续点（docs/rules.md 12.5）：点单收起来，换成一个「吃着呢」的小气泡
+   * （不收光：看得出她不是付钱要走了）。已经续点了就不换。
+   * 写「吃」：画画姑娘头两样都是点心，续的才是茶；以后有人头一样就点茶，要按桌上的东西换字
+   */
+  drinking(): void {
+    if (this.phase !== 'drinking') return;
+    this.mode = 'think';
+    this.speechInOrder = false;
+    this.buildBubble(BUB_H_SPEECH * 0.8);
+    this.bubble.add(text(this.scene, this.innerX(), this.innerY(BUB_H_SPEECH * 0.8), '吃着呢……', 20, { bold: true }).setOrigin(0.5));
+    this.popBubble();
+  }
+
+  /** 喝完了，续点这几样：冒出新的点单；桌上原来的留着，加起来三样以上就往两边挪一挪，给新的让出位置 */
+  orderMore(order: ItemId[]): void {
+    this.order = [...order];
+    this.servedFlags = order.map(() => false);
+    this.phase = 'waiting';
+    this.tableBase = this.tableNext;
+    this.onTable.forEach((img, i) => {
+      this.scene.tweens.add({ targets: img, x: this.tableX(i), scale: this.tableScale(), duration: 260, ease: 'Sine.inOut' });
+    });
+    this.showOrder();
+  }
+
+  /**
    * 画出点单（上过的打勾）。
    * speechLine：等久了说的那句话，放在点单那一行的位置（茶杯照样看得到）；气泡跟着字的大小变高变宽，字不缩小。
    */
@@ -474,8 +502,8 @@ export class CustomerView {
       if (done) img.setAlpha(0.35);
       this.checks.push(check);
       this.bubble.add([img, check]);
-      // 淋蜜的桂花糕：左上角挂一个「蜜」字小圆牌（原味、淋蜜不只靠颜色分，CLAUDE.md 第 2 节）
-      if (item === 'osmanthusHoney') {
+      // 淋蜜的桂花糕、糖藕：左上角挂一个「蜜」字小圆牌（原味、淋蜜不只靠颜色分，CLAUDE.md 第 2 节）
+      if (item === 'osmanthusHoney' || item === 'lotusHoney') {
         const bx = x - box / 2 + 6;
         const by = iconY - 24;
         const g = this.scene.add.graphics();
@@ -545,12 +573,12 @@ export class CustomerView {
 
   /** 桌上的东西在屏幕上画多大（点三样的客人小一点，三样才摆得下）：摆好的、飞过去的终点都用这个，落下来不跳 */
   tableScale(): number {
-    return (this.order.length >= 3 ? ON_TABLE_SCALE_3 : ON_TABLE_SCALE) * this.L.ss;
+    return (this.tableBase + this.order.length >= 3 ? ON_TABLE_SCALE_3 : ON_TABLE_SCALE) * this.L.ss;
   }
 
   /** 桌上第 slot 个位置的横坐标 */
   private tableX(slot: number): number {
-    const xs = this.order.length >= 3 ? TABLE_X_3 : TABLE_X;
+    const xs = this.tableBase + this.order.length >= 3 ? TABLE_X_3 : TABLE_X;
     return this.seatX() + xs[Math.min(slot, xs.length - 1)] * this.L.ss;
   }
 
@@ -605,6 +633,7 @@ export class CustomerView {
     }
     this.onTable.length = 0;
     this.tableNext = 0;
+    this.tableBase = 0;
   }
 
   /** 点错了：摇摇头 */

@@ -2,32 +2,63 @@
 // 规则全在 DaySim 里（docs/rules.md），这里只管：把玩家点的东西告诉规则，再按规则返回的事件播动画和声音。
 import Phaser from 'phaser';
 import { DaySim } from '../../game/rules/daySim';
-import type { CustomerState, DayEvent, DayPlan, DayResult, ItemId, Spot } from '../../game/rules/types';
+import type { CustomerState, DayEvent, DayPlan, DayResult, ItemId, Spot, TeaId } from '../../game/rules/types';
 import { DAYS, DAY_TITLES, LAST_DAY } from '../../data/days';
+import { CH2_CATALOG } from '../../data/ch2/catalog';
+import { CH2_HINTS, LEARNED_BY, PAVILION_WORDS } from '../../data/ch2/hints';
 import { HINTS, STORY, TUTORIAL } from '../../data/lines';
 import { ENDING_AFTER_DAY } from '../../data/ending';
-import { isDebug } from '../../env';
-import { itemTexture, warmStoryImages } from '../../game/images';
+import { isDebug, isTrial } from '../../env';
+import { dayInfo, isPavilion } from '../../game/dayPlans';
+import { isHoneyed as isHoneyedItem, itemTexture, warmStoryImages } from '../../game/images';
 import { latestOpenDay } from '../../game/progress';
 import { buyableCount, isActive, planWithShop } from '../../game/shop';
 import { phonoNote, placeSeedDishes, placeShopDecor, type ShopDecor } from './shopDecor';
 import { hasSeen, recordDay, rememberSeen, services } from '../../game/services';
 import { COLOR, button, text } from '../../ui/widgets';
 import { openSettings } from '../settingsPanel';
-import { computeLayout, COUNTER_TOP, DOOR_COVER, ROOM_W, type DayLayout } from './dayLayout';
+import { BoatCards } from './BoatCards';
+import { BoatView } from './BoatView';
+import { placePavilion } from './pavilion';
+import { computeLayout, computePavilionLayout, COUNTER_TOP, DOOR_COVER, ROOM_W, type DayLayout } from './dayLayout';
 import { COLD_TINT, CounterView, TEAS, type CounterHit } from './CounterView';
 import { CustomerView } from './CustomerView';
+import { HintQueue, type HintJob } from './hintQueue';
 import { HUD_H, Hud } from './Hud';
 import { Pointer, Toast, noteDialog, openPanel, petals, resultsPanel, storyDialog } from './panels';
 
 
 type Stage = 'intro' | 'business' | 'closing' | 'results';
 type TutStep = 'arrive' | 'canister' | 'kettle' | 'brewing' | 'place' | 'pick' | 'give' | 'paid' | 'talk';
+type Pt = { x: number; y: number };
+
+/** 茶亭里的一条第一次提示：说什么、小手指哪里（轮到它说的时候再定） */
+interface PavilionHint extends HintJob {
+  msg: string | (() => string);
+  pointAt?: Pt | (() => Pt);
+  fromBelow: boolean;
+}
+
+/** 第一次的提示说多久 */
+const HINT_MS = 3800;
+/** 茶亭里解释「刚才点错了」的几句：这么久还没轮到就不说了，免得像在说后来做对的那一下 */
+const WRONG_TTL_MS = 2000;
+/** 茶亭里说刚走的那条船：过了这么久还没轮到就不说了 */
+const LEFT_TTL_MS = 4000;
 
 /** 一样东西飞过去要多久 */
 const FLY_MS = 320;
 /** 茶落到客人桌上（FLY_MS - 40 响「放下」）以后，再隔一小会儿客人才高兴、付钱：两个声音分开听得清 */
 const PAID_DELAY_MS = FLY_MS + 100;
+/** 装上船牌要多久落下：比端给客人快一点，连着装三样时手感利落 */
+const LOAD_MS = 240;
+/** 最后一样落到牌上以后，隔一小会儿再盖「满」字印、付钱 */
+const LOAD_PAID_MS = LOAD_MS + 160;
+/** 茶亭里的茶罐，从左到右（第一章是 CounterView 的 TEAS） */
+const PAVILION_TEAS: TeaId[] = ['red', 'smokedBean'];
+/** 能淋蜜的（原味）和淋好了的：第一章桂花糕，第二章糖藕 */
+const isPlain = (item: ItemId | null): boolean => item === 'osmanthus' || item === 'lotus';
+const isHoneyed = (item: ItemId | null): boolean => item !== null && isHoneyedItem(item);
 
 export class DayScene extends Phaser.Scene {
   private plan!: DayPlan;
@@ -75,6 +106,25 @@ export class DayScene extends Phaser.Scene {
   /** 留声机下一个音符什么时候冒、冒到第几个 */
   private nextNote = 0;
   private noteN = 0;
+  /** 第二章的茶亭（有陶壶或船，dayPlans.ts 的 isPavilion）。下面这几样第一章都是空的 */
+  private pavilion = false;
+  private boatView: BoatView | null = null;
+  private cards: BoatCards | null = null;
+  /** 先点船牌、再点出餐台上的东西那种装法：拿起来的是第几块牌（还没算接下） */
+  private cardHeld: number | null = null;
+  /** 茶亭里的第一次提示在这里排队（hintQueue.ts）；第一章不用 */
+  private hints!: HintQueue<PavilionHint>;
+  /** 提前收起正说着的那一条（putHint 给的） */
+  private closeHint: (() => void) | null = null;
+  /** 客人走光、船还等着：这一天已经说过「船再等一小会儿」了 */
+  private lastCallSaid = false;
+  /** 提示的话：茶亭里有几句不一样（data/ch2/hints.ts） */
+  private words: typeof HINTS = HINTS;
+  /** 这一天有哪几罐茶，从左到右 */
+  private teas: TeaId[] = TEAS;
+  /** 左上角、目标单上写的（「第 3 天」；试玩版写「练手」），和这一天的名字 */
+  private dayLabel = '';
+  private dayTitle = '';
   private onVisibility = () => {
     if (document.hidden) this.autoPause();
   };
@@ -86,18 +136,40 @@ export class DayScene extends Phaser.Scene {
   create(data: { day?: number }): void {
     // Phaser 会重复用同一个场景对象：每次进来都要把上一次的东西清掉
     // 小铺买的东西（docs/rules.md 第 10 节）：开门前算进今天的设定（泡茶快、蒸得快、两层蒸笼、耐心多、小费多）
-    const base = planWithShop(DAYS[data.day ?? 1] ?? DAYS[1], services.save);
+    const info = dayInfo(data.day, isTrial);
+    const base = planWithShop(info.plan, services.save);
+    this.dayLabel = info.label;
+    this.dayTitle = info.title;
+    this.pavilion = isPavilion(base);
+    this.words = this.pavilion ? PAVILION_WORDS : HINTS;
+    this.teas = this.pavilion ? PAVILION_TEAS : TEAS;
     // 教学已经学过了（第 1 天手把手教完、第 2 天以后打完过一次）：教学用的那位客人就是普通客人（会等、会掉耐心），
     // 不然再玩时她永远不急
     this.plan =
       hasSeen(`tut-${base.day}`)
         ? { ...base, customers: base.customers.map((c) => ({ ...c, tutorial: false })) }
         : base;
-    this.sim = new DaySim(this.plan, { relaxed: services.save.settings.relaxed });
+    this.sim = new DaySim(this.plan, { relaxed: services.save.settings.relaxed, catalog: this.pavilion ? CH2_CATALOG : undefined });
     this.views.clear();
     this.selected = null;
     this.potHeld = false;
     this.potHint = null;
+    this.boatView = null;
+    this.cards = null;
+    this.cardHeld = null;
+    this.closeHint = null;
+    this.lastCallSaid = false;
+    this.hints = new HintQueue<PavilionHint>({
+      seen: hasSeen,
+      remember: rememberSeen,
+      show: (h) => {
+        // 上一条的小手先收干净：画面冻住过（锁屏、来电话）的话，钟已经走过去了，它自己的计时器还没到
+        this.closeHint?.();
+        this.closeHint = this.putHint(h.msg, h.pointAt, h.fromBelow);
+        return HINT_MS;
+      },
+      hide: () => this.closeHint?.(),
+    });
     this.stage = 'intro';
     this.modal = null;
     this.speed = 1;
@@ -115,13 +187,20 @@ export class DayScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
     this.layoutW = W;
-    this.L = computeLayout(W, H, this.game.canvas, this.plan.steamers?.length ?? 0, this.plan.honey === true);
+    this.L = this.pavilion
+      ? computePavilionLayout(W, H, this.game.canvas)
+      : computeLayout(W, H, this.game.canvas, this.plan.steamers?.length ?? 0, this.plan.honey === true);
     this.makeGlow();
 
-    // 背景：店堂铺满（靠右放，门整个露出来），柜台盖在下面（柜台上沿在 68%，见 STYLE.md 第 6 节）
-    this.add.image(this.L.roomLeft, 0, 'room').setOrigin(0, 0).setDepth(0);
-    // 右门板和它右边的墙再画一遍，盖在客人上面：客人走出门就被门板挡住（不是走到屏幕边上才消失）
-    this.add.image(this.L.roomLeft, 0, 'room').setOrigin(0, 0).setCrop(DOOR_COVER, 0, ROOM_W - DOOR_COVER, H).setDepth(15);
+    if (this.pavilion) {
+      // 茶亭：河景、柱子、屋檐（pavilion.ts）；没有门，客人从屏幕右边走进来
+      placePavilion(this, this.L);
+    } else {
+      // 背景：店堂铺满（靠右放，门整个露出来），柜台盖在下面（柜台上沿在 68%，见 STYLE.md 第 6 节）
+      this.add.image(this.L.roomLeft, 0, 'room').setOrigin(0, 0).setDepth(0);
+      // 右门板和它右边的墙再画一遍，盖在客人上面：客人走出门就被门板挡住（不是走到屏幕边上才消失）
+      this.add.image(this.L.roomLeft, 0, 'room').setOrigin(0, 0).setCrop(DOOR_COVER, 0, ROOM_W - DOOR_COVER, H).setDepth(15);
+    }
     this.add.image(W / 2, COUNTER_TOP, 'counter').setOrigin(0.5, 0).setDepth(30);
     // 每个座位：茶桌，和桌子后面的小圆凳（有人坐着时藏起来，坐姿图自己带着凳子）
     // （坐姿图里的凳子比单画的凳子宽一点、矮一点、凳脚高一点：横着放大 1.1 倍、竖着 0.96 倍、抬高 7，
@@ -134,7 +213,8 @@ export class DayScene extends Phaser.Scene {
     }
     // 小铺买的东西：装修、留声机、瓜子小碟摆在店堂里；铜壶、旺火、双层蒸笼画在柜台上
     const has = (id: string) => isActive(services.save, id);
-    this.decor = placeShopDecor(this, this.L, has);
+    // 店堂里的装修、留声机留在老店，不搬到茶亭（docs/ch2_design.md 第 9 节）
+    this.decor = this.pavilion ? { phono: null } : placeShopDecor(this, this.L, has);
     this.nextNote = 0;
     this.noteN = 0;
     if (has('dish')) placeSeedDishes(this, this.L);
@@ -142,8 +222,13 @@ export class DayScene extends Phaser.Scene {
       layers: this.plan.steamLayers,
       fire: has('fire') && (this.plan.steamers?.length ?? 0) > 0,
       kettle: has('kettle') ? 'kettle_brass' : undefined,
+      ...(this.pavilion ? { teas: this.teas, pot: this.plan.pot, board: this.plan.board !== undefined } : {}),
     });
-    this.hud = new Hud(this, this.L, this.plan, () => this.openPause());
+    if (this.plan.boats) {
+      this.boatView = new BoatView(this, this.L);
+      this.cards = new BoatCards(this, this.L);
+    }
+    this.hud = new Hud(this, this.L, this.plan, () => this.openPause(), this.dayLabel);
     // 提示条只在左上角纸牌和「还有 N 位客人」中间显示，不盖住它们
     const band = { left: this.L.hudX + this.L.hudW + 16, right: this.hud.remainingLeft() - 16 };
     this.toast = new Toast(this, () => band);
@@ -157,6 +242,8 @@ export class DayScene extends Phaser.Scene {
       this.scale.off('resize', this.onResize, this);
       document.removeEventListener('visibilitychange', this.onVisibility);
       this.input.off('pointerdown', this.onPointer, this);
+      this.boatView = null;
+      this.cards = null;
       for (const v of this.views.values()) v.destroy();
       this.views.clear();
     });
@@ -181,10 +268,10 @@ export class DayScene extends Phaser.Scene {
 
   private showOpen(): void {
     this.modal = 'open';
-    openPanel(this, this.plan, DAY_TITLES[this.plan.day] ?? '', () => {
+    openPanel(this, this.plan, this.dayTitle, () => {
       this.modal = null;
       this.startBusiness();
-    });
+    }, this.dayLabel);
   }
 
   private startBusiness(): void {
@@ -212,6 +299,8 @@ export class DayScene extends Phaser.Scene {
       this.time.delayedCall(450, () => this.scene.restart(this.dayData));
       return;
     }
+    /** 这一帧营业时间走了多少（暂停、盖住、打烊以后是 0）：河上的船跟着停 */
+    let ran = 0;
     if (this.stage === 'business' && !this.modal) {
       if (this.isCovered()) {
         // 竖着拿、引导页盖着：时间先停住（「请横过来」盖在上面），横回来再弹「休息一下」
@@ -228,12 +317,22 @@ export class DayScene extends Phaser.Scene {
       } else {
         // 切回来时一帧可能很长：最多算 0.1 秒，免得一下子跳过一大段
         const dt = Math.min(delta, 100) * this.speed;
+        ran = dt;
         this.handle(this.sim.tick(dt));
         if (this.sim.finished) this.closeShop();
+        else if (this.pavilion) {
+          this.hints.pump(this.time.now, Math.min(delta, 100));
+          this.lastCall();
+        }
       }
+    } else if (this.stage === 'closing' || this.stage === 'results') {
+      // 打烊了，最后那条船接着划远（不会停在河中间）
+      ran = Math.min(delta, 100);
     }
     const st = this.sim.state;
     for (const c of st.customers) this.views.get(c.id)?.update(c, st.nowMs);
+    this.boatView?.sync(st.boat ?? null, ran);
+    this.cards?.sync(st.boat ?? null);
     // 留声机：门口有人排队时放曲子，一个一个冒音符（暂停、弹窗时不冒；竖着拿、「请横过来」盖着时时间停住，也不冒）
     const phono = this.decor.phono;
     const running = this.stage === 'business' && !this.modal && !this.pendingPause && !this.isCovered();
@@ -248,7 +347,7 @@ export class DayScene extends Phaser.Scene {
     this.counter.sync(st, this.plan.brewMs, this.selected, this.potHeld);
     const remaining =
       st.waitingToArrive +
-      st.customers.filter((c) => c.phase === 'entering' || c.phase === 'ordering' || c.phase === 'waiting' || c.phase === 'queueing' || c.phase === 'queued').length;
+      st.customers.filter((c) => c.phase === 'entering' || c.phase === 'ordering' || c.phase === 'waiting' || c.phase === 'drinking' || c.phase === 'queueing' || c.phase === 'queued').length;
     if (remaining !== this.remainingShown) {
       this.remainingShown = remaining;
       this.hud.setRemaining(remaining);
@@ -270,15 +369,27 @@ export class DayScene extends Phaser.Scene {
   private openPause(): void {
     if (this.stage !== 'business' || this.modal) return;
     this.modal = 'pause';
-    openSettings(this, {
+    // homeLabel：试玩版没有地图，按钮上写「回到试玩页」
+    const opts = {
       inDay: true,
+      homeLabel: this.homeLabel(),
       onClose: () => {
         this.modal = null;
       },
       onRestart: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
-      onHome: () => this.leave(() => this.scene.start('Map')),
-      onRelaxed: (on) => this.handle(this.sim.setRelaxed(on)),
-    });
+      onHome: () => this.leave(() => this.goHome()),
+      onRelaxed: (on: boolean) => this.handle(this.sim.setRelaxed(on)),
+    };
+    openSettings(this, opts);
+  }
+
+  /** 不玩这一天了，回哪里：正式的是地图，试玩版是试玩页 */
+  private goHome(): void {
+    this.scene.start(isTrial ? 'Trial' : 'Map');
+  }
+
+  private homeLabel(): string | undefined {
+    return isTrial ? '回到试玩页' : undefined;
   }
 
   private leave(go: () => void): void {
@@ -307,6 +418,14 @@ export class DayScene extends Phaser.Scene {
     if (over.length > 0 || this.stage !== 'business' || this.modal) return;
     const x = p.worldX;
     const y = p.worldY;
+    // 船牌最先看：它盖住了柜台后沿一截，挨着第一张桌子，整块都要点得准
+    const card = this.cards?.cardAt(x, y) ?? null;
+    if (card !== null) {
+      this.tapCard(card);
+      return;
+    }
+    // 正在收走的牌还看得见（装满的要停一会儿）：点在它上面不算，不然点到的是牌底下的茶罐、水壶
+    if (this.cards?.leavingAt(x, y)) return;
     // 泡茶位、蒸笼上方的进度圈伸到了柜台上沿以上（和茶桌腿叠在一起）：点在圈上算点这杯茶（这笼点心），不算点客人
     const ring = this.counter.ringAt(x, y, this.selected !== null || this.potHeld);
     if (ring !== null) {
@@ -363,7 +482,7 @@ export class DayScene extends Phaser.Scene {
   /** 点了门口排队的客人：轻轻响一声（提示可能正好不说：别的提示还没看完、刚说过），再说为什么还不能端给他 */
   private tapQueued(): void {
     services.audio.playSfx('tap');
-    this.tip(HINTS.queueWait);
+    this.tip(this.words.queueWait);
   }
 
   /** 点在哪位站着的客人身上（见 CustomerView.standingHit）：门口排队的优先 */
@@ -443,6 +562,38 @@ export class DayScene extends Phaser.Scene {
         this.handle(this.sim.tapSteamer(hit.index).events);
         break;
       }
+      case 'pot': {
+        // 陶壶（docs/rules.md 12.2），和蒸笼一样：空着点一下开始煮；煮好了点一下倒一碗到出餐台，出餐台满了就拿在手上，
+        // 拿着的再点一下放下；还在煮：摇一摇
+        const pot = st.pot;
+        if (!pot) return;
+        const holding = this.selected?.at === 'pot';
+        if (pot.phase === 'ready') {
+          if (!holding || st.serve.includes(null)) {
+            const r = this.sim.tapPot();
+            this.handle(r.events);
+            if (!r.ok) this.toggle({ at: 'pot', index: 0 });
+            break;
+          }
+          this.toggle({ at: 'pot', index: 0 });
+          break;
+        }
+        this.handle(this.sim.tapPot().events);
+        break;
+      }
+      case 'board': {
+        // 案板（12.3）：不用等，点一下就是一碟，放到出餐台；出餐台满了拿在手上，拿着的再点一下放下
+        if (!this.plan.board) return;
+        const holding = this.selected?.at === 'board';
+        if (!holding || st.serve.includes(null)) {
+          const r = this.sim.tapBoard();
+          this.handle(r.events);
+          if (!r.ok) this.toggle({ at: 'board', index: 0 });
+          break;
+        }
+        this.toggle({ at: 'board', index: 0 });
+        break;
+      }
       case 'serve':
         if (!st.serve[hit.index]) {
           this.select(null);
@@ -451,6 +602,11 @@ export class DayScene extends Phaser.Scene {
         if (!this.tutAllows(`serve:${hit.index}`)) return;
         if (this.potHeld) {
           this.drizzleWithPot(hit.index);
+          break;
+        }
+        // 拿着船牌：这一样装上那条船
+        if (this.cardHeld !== null) {
+          this.loadBoat({ at: 'serve', index: hit.index }, this.cardHeld);
           break;
         }
         this.toggle({ at: 'serve', index: hit.index });
@@ -469,8 +625,8 @@ export class DayScene extends Phaser.Scene {
         const before = held ? this.itemAt(held) : null;
         // 空着手，或者拿着的不是原味桂花糕（茶、小笼包、热的淋蜜桂花糕）：拿起蜜罐（手上的那样放回原处）。
         // 热的淋蜜桂花糕也算：先点蜜罐的人淋完一块（那块拿在手上），再点蜜罐是要淋下一块（v0.3.5 复查时发现以前会响错音）
-        const warmHoney = before === 'osmanthusHoney' && held !== null && !this.isCold(held);
-        if (!held || (before !== 'osmanthus' && before !== 'osmanthusHoney') || warmHoney) {
+        const warmHoney = isHoneyed(before) && held !== null && !this.isCold(held);
+        if (!held || (!isPlain(before) && !isHoneyed(before)) || warmHoney) {
           this.holdPot();
           return;
         }
@@ -485,10 +641,10 @@ export class DayScene extends Phaser.Scene {
         services.audio.playSfx('wrong', { volume: 0.7 });
         if (r.reason === 'empty') this.select(null);
         // 还在蒸笼里的原味桂花糕：说先放到出餐台上（蒸笼里的不会凉，v0.4.5 起；看 isCold 的那一支留着，以防规则再变）
-        else if (r.reason === 'notOnCounter') this.tip(before !== 'osmanthus' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.honeyCold : HINTS.honeyOnCounter);
+        else if (r.reason === 'notOnCounter') this.tip(!isPlain(before) ? this.words.honeyCakeOnly : this.isCold(held) ? this.words.honeyCold : this.words.honeyOnCounter);
         // 已经淋过蜜的：还热就说「可以端过去」，凉了就说倒掉（规则先看是不是原味、再看凉没凉，所以这里自己看一眼）
-        else if (r.reason === 'notPlain') this.tip(before !== 'osmanthusHoney' ? HINTS.honeyCakeOnly : this.isCold(held) ? HINTS.cooledHeld : HINTS.honeyAgain);
-        else if (r.reason === 'cold') this.tip(HINTS.honeyCold);
+        else if (r.reason === 'notPlain') this.tip(!isHoneyed(before) ? this.words.honeyCakeOnly : this.isCold(held) ? this.words.cooledHeld : this.words.honeyAgain);
+        else if (r.reason === 'cold') this.tip(this.words.honeyCold);
         break;
       }
       case 'bucket': {
@@ -501,7 +657,13 @@ export class DayScene extends Phaser.Scene {
         }
         if (!this.selected) {
           this.counter.bucketHop();
-          this.tip(HINTS.bucketFirst);
+          this.tip(this.words.bucketFirst);
+          return;
+        }
+        // 案板上现切的一碟：倒掉没有意义（12.3），放下就好
+        if (this.selected.at === 'board') {
+          services.audio.playSfx('tap');
+          this.select(null);
           return;
         }
         this.discardingCold = this.isCold(this.selected);
@@ -515,12 +677,23 @@ export class DayScene extends Phaser.Scene {
   }
 
   private tapSeat(seat: number): void {
+    // 拿着船牌点客人那边：船牌放下（手上还有东西的话，照样端给他）
+    const hadCard = this.cardHeld !== null;
+    if (hadCard) {
+      if (!this.selected) services.audio.playSfx('tap');
+      this.holdCard(null);
+    }
     const c = this.sim.state.customers.find((x) => x.seat === seat);
     if (!c) return;
     if (!this.selected) {
       // 拿着蜜罐点客人：蜜罐还拿着，说一句怎么淋
-      if (this.potHeld) this.tip(HINTS.honeyPot);
-      else if (c.phase === 'waiting' && !this.tut) this.tip(HINTS.pickFirst);
+      if (this.potHeld) this.tip(this.words.honeyPot);
+      else if (c.phase === 'waiting' && !this.tut && !hadCard) this.tip(this.words.pickFirst);
+      return;
+    }
+    if (c.phase === 'drinking') {
+      // 正喝着、还没续点（12.5）：东西还拿在手上
+      this.tip(CH2_HINTS.drinking);
       return;
     }
     if (!this.tutAllows(`customer:${c.id}`)) return;
@@ -538,19 +711,84 @@ export class DayScene extends Phaser.Scene {
       if (mixup) {
         this.views.get(c.id)?.shake();
         services.audio.playSfx('wrong');
-        if (!hasSeen(mixup.id)) this.hint(mixup.id, mixup.msg);
+        if (!hasSeen(mixup.id)) this.hint(mixup.id, mixup.msg, undefined, false, this.pavilion ? this.stillHolding(this.selected) : undefined, undefined, { ttl: WRONG_TTL_MS });
         else this.tip(mixup.msg);
       } else {
         this.handle(r.events);
       }
-    } else if (r.reason === 'notReady') this.tip(HINTS.notReady);
+    } else if (r.reason === 'notReady') this.tip(this.words.notReady);
     else if (r.reason === 'empty') this.select(null);
     else if (r.reason === 'cold') {
       // 凉了：客人摇摇头（东西还拿在手上，可以去倒掉）
       this.views.get(c.id)?.shake();
       services.audio.playSfx('wrong');
-      this.tip(HINTS.coldServe);
+      this.tip(this.words.coldServe);
     }
+  }
+
+  // ---------------- 船牌（docs/rules.md 12.4） ----------------
+
+  /**
+   * 点了一块船牌。两种装法都行：手上拿着东西 → 直接装上；空着手 → 拿起船牌（边框亮起来，还没算接下），
+   * 再点出餐台上的东西装上。拿着的牌再点一下放下，点另一块就换过去。拿着蜜罐时点它：蜜罐放回去，换成拿牌
+   */
+  private tapCard(card: number): void {
+    if (this.selected) {
+      this.loadBoat(this.selected, card);
+      return;
+    }
+    services.audio.playSfx('tap');
+    if (this.sim.state.boat?.full) {
+      // 装满了、还在往埠头划
+      this.cards?.shake(card);
+      this.tip(CH2_HINTS.boatFull);
+      return;
+    }
+    if (this.potHeld) this.select(null);
+    const take = this.cardHeld !== card;
+    this.holdCard(take ? card : null);
+    if (take) this.hint('ch2-cardHeld', CH2_HINTS.cardHeld, undefined, false, () => this.cardHeld !== null, undefined, { rank: 0 });
+  }
+
+  private holdCard(card: number | null): void {
+    this.cardHeld = card;
+    this.cards?.setHeld(card);
+  }
+
+  /**
+   * 把 spot 里的东西装上第 card 块牌。成了：手和牌都放下。
+   * 不成（牌上没有、凉了）：牌摇摇头，东西拿在手上、船牌放下——和拿着蜜罐点了淋不了的东西一样，
+   * 接着可以端给客人、倒掉，或者再点另一块牌，不会卡在「拿着船牌」里
+   */
+  private loadBoat(spot: Spot, card: number): void {
+    const r = this.sim.load(spot, card);
+    if (r.ok) {
+      if (this.cardHeld !== null) this.hints.learned('ch2-cardHeld', this.time.now);
+      this.holdCard(null);
+      // 飞出去的起点要看这一样是不是拿在手上（抬高画的），所以先处理事件、再放下
+      this.handle(r.events);
+      if (this.isSelected(spot) || this.selected === null) this.select(null);
+      return;
+    }
+    if (r.reason === 'empty') {
+      this.select(null);
+      return;
+    }
+    this.holdCard(null);
+    if (!this.isSelected(spot)) this.select(spot);
+    if (r.reason === 'notWanted') {
+      this.handle(r.events);
+      return;
+    }
+    this.cards?.shake(card);
+    services.audio.playSfx('wrong');
+    if (r.reason === 'cold') this.tip(CH2_HINTS.boatCold);
+    else if (r.reason === 'notReady') this.tip(spot.at === 'brew' ? this.words.notReady : CH2_HINTS.notReady);
+    else if (r.reason === 'noBoat') this.tip(CH2_HINTS.boatFull);
+  }
+
+  private isSelected(spot: Spot): boolean {
+    return this.selected !== null && this.selected.at === spot.at && this.selected.index === spot.index;
   }
 
   /**
@@ -565,19 +803,30 @@ export class DayScene extends Phaser.Scene {
       const k = left.indexOf(it);
       if (k >= 0) left.splice(k, 1);
     }
-    if (item === 'osmanthus' && left.includes('osmanthusHoney') && !left.includes('osmanthus')) {
-      return held.at === 'serve' ? { id: 'hint-needHoney', msg: HINTS.needHoney } : { id: 'hint-honeyOnCounter', msg: HINTS.honeyOnCounter };
+    // 糖藕（第二章）和桂花糕一样，只是说的话、记的编号另外一份
+    const [plain, honeyed]: ItemId[] = item === 'lotus' || item === 'lotusHoney' ? ['lotus', 'lotusHoney'] : ['osmanthus', 'osmanthusHoney'];
+    if (item === plain && left.includes(honeyed) && !left.includes(plain)) {
+      return held.at === 'serve'
+        ? { id: this.hintId('needHoney'), msg: this.words.needHoney }
+        : { id: this.hintId('honeyOnCounter'), msg: this.words.honeyOnCounter };
     }
-    if (item === 'osmanthusHoney' && left.includes('osmanthus') && !left.includes('osmanthusHoney')) {
-      return { id: 'hint-needPlain', msg: HINTS.needPlain };
+    if (item === honeyed && left.includes(plain) && !left.includes(honeyed)) {
+      return { id: this.hintId('needPlain'), msg: this.words.needPlain };
     }
     return null;
+  }
+
+  /** 说糖藕的那几条提示另外编号（ch2-）：第一章看过桂花糕那一句的，到了茶亭还会再说一次 */
+  private hintId(name: string): string {
+    return `${this.pavilion ? 'ch2' : 'hint'}-${name}`;
   }
 
   /** 拿起蜜罐（手上拿着的那样放回原处）；第一次拿起时说一句怎么淋 */
   private holdPot(): void {
     services.audio.playSfx('tap');
     this.select(null);
+    // 正拿着船牌：放下（反过来，拿着蜜罐点船牌时蜜罐也放回去），不然像同时拿着两样
+    this.holdCard(null);
     this.potHeld = true;
     this.counter.setPotHeld(true);
     // 「要淋蜜的」那条第一次提示正指着蜜罐：蜜罐拿起来了，这条就算说完了，马上收掉，换成下一步，
@@ -586,16 +835,19 @@ export class DayScene extends Phaser.Scene {
     const ph = this.potHint;
     this.potHint = null;
     let at: { x: number; y: number } | undefined;
-    if (ph && this.time.now < ph.until) {
-      this.hintHide?.remove();
-      this.hintHide = undefined;
-      this.pointer.hide();
-      this.hintUntil = 0;
-      if (this.sim.state.serve[ph.slot] === 'osmanthus' && !this.isCold({ at: 'serve', index: ph.slot })) {
+    if (ph && (this.pavilion ? this.hints.showing(this.hintId('honey')) : this.time.now < ph.until)) {
+      if (this.pavilion) this.hints.learned(this.hintId('honey'), this.time.now);
+      else {
+        this.hintHide?.remove();
+        this.hintHide = undefined;
+        this.pointer.hide();
+        this.hintUntil = 0;
+      }
+      if (isPlain(this.sim.state.serve[ph.slot]) && !this.isCold({ at: 'serve', index: ph.slot })) {
         at = { x: this.L.serveX[ph.slot], y: this.L.serveY + 6 };
       }
     }
-    this.hint('hint-potHeld', HINTS.honeyPot, at, at !== undefined, () => this.potHeld);
+    this.hint(this.hintId('potHeld'), this.words.honeyPot, at, at !== undefined, () => this.potHeld, undefined, { rank: 0 });
   }
 
   /**
@@ -618,10 +870,10 @@ export class DayScene extends Phaser.Scene {
     services.audio.playSfx(r.reason === 'cold' ? 'wrong' : 'tap', r.reason === 'cold' ? { volume: 0.7 } : {});
     this.select(spot);
     // 规则先看是不是原味、再看凉没凉：凉了的淋蜜桂花糕、凉了的茶都是 notPlain，这里自己看一眼
-    if (r.reason === 'cold') this.tip(HINTS.honeyCold);
-    else if (cold) this.tip(HINTS.cooledHeld);
-    else if (item === 'osmanthusHoney') this.tip(HINTS.honeyAgain);
-    else this.tip(HINTS.honeyCakeOnly);
+    if (r.reason === 'cold') this.tip(this.words.honeyCold);
+    else if (cold) this.tip(this.words.cooledHeld);
+    else if (isHoneyed(item)) this.tip(this.words.honeyAgain);
+    else this.tip(this.words.honeyCakeOnly);
   }
 
   private toggle(spot: Spot): void {
@@ -639,6 +891,7 @@ export class DayScene extends Phaser.Scene {
     this.selected = spot;
     const item = this.heldForPulse();
     for (const v of this.views.values()) v.pulse(item);
+    this.cards?.pulse(item);
     // 教学：拿起来了就指客人；放下了就回去指茶
     if (this.tut === 'pick' && spot?.at === 'serve') this.tutStep('give');
     else if (this.tut === 'give' && !spot) this.tutStep('pick');
@@ -652,6 +905,8 @@ export class DayScene extends Phaser.Scene {
 
   /** 这一格里做好的东西凉了没有（docs/rules.md 3.8） */
   private isCold(spot: Spot): boolean {
+    // 陶壶里的在炉子上一直是热的，案板上的不会凉（docs/rules.md 12.2、12.3）：heat 里没有它们
+    if (spot.at === 'pot' || spot.at === 'board') return false;
     const h = this.sim.state.heat;
     const list = spot.at === 'brew' ? h.brew : spot.at === 'steam' ? h.steam : h.serve;
     return list[spot.index]?.cold === true;
@@ -660,6 +915,8 @@ export class DayScene extends Phaser.Scene {
   private itemAt(spot: Spot): ItemId | null {
     const st = this.sim.state;
     if (spot.at === 'serve') return st.serve[spot.index] ?? null;
+    if (spot.at === 'pot') return st.pot && st.pot.phase !== 'idle' ? st.pot.item : null;
+    if (spot.at === 'board') return this.plan.board?.item ?? null;
     if (spot.at === 'steam') {
       const m = st.steam[spot.index];
       return m && m.phase !== 'idle' ? m.item : null;
@@ -674,6 +931,8 @@ export class DayScene extends Phaser.Scene {
     const audio = services.audio;
     const L = this.L;
     for (const e of events) {
+      this.boatView?.handle(e);
+      if (this.pavilion) this.learnFrom(e);
       switch (e.type) {
         case 'customerArrive': {
           const v = new CustomerView(this, L, e, this.stools[e.seat], this.widestOrder(), this.plan.day);
@@ -686,7 +945,9 @@ export class DayScene extends Phaser.Scene {
           this.views.set(e.id, v);
           // 第一次有人在门口等：只说一句，不用小手指（小手指的都是要点的东西，门口的客人还不能点）。
           // 别的第一次提示还没看完就等下一位再说（排在后面说，人可能已经坐下了）
-          if (this.time.now >= this.hintUntil) this.hint('hint-queue', HINTS.queue);
+          // （茶亭里排队也行：轮到时没有人在等了就不说）
+          if (this.pavilion) this.hint('hint-queue', this.words.queue, undefined, false, () => this.sim.state.customers.some((c) => c.phase === 'queueing' || c.phase === 'queued'));
+          else if (this.time.now >= this.hintUntil) this.hint('hint-queue', this.words.queue);
           break;
         }
         case 'customerQueued':
@@ -731,9 +992,11 @@ export class DayScene extends Phaser.Scene {
           audio.playSfx('ready');
           // 第一次蒸好：小手从下往上指着蒸笼。别的第一次提示还没看完就等下一笼再说（和泡好的茶一样：
           // 排在后面说，那一笼可能已经拿走了，小手会指着空蒸笼）
-          if (!this.plan.autoToCounter && this.time.now >= this.hintUntil) {
+          // （茶亭里排队也行：轮到时蒸笼已经拿空了就不说）
+          if (!this.plan.autoToCounter && (this.pavilion || this.time.now >= this.hintUntil)) {
             const p = this.counter.steamerPos(e.steamer);
-            this.hint('hint-steamReady', HINTS.steamReady, { x: p.x, y: L.baseY + 6 }, true);
+            const ready = this.pavilion ? () => this.sim.state.steam[e.steamer]?.phase === 'ready' : undefined;
+            this.hint('hint-steamReady', HINTS.steamReady, { x: p.x, y: L.baseY + 6 }, true, ready);
           }
           this.coolIntro(true);
           break;
@@ -759,34 +1022,62 @@ export class DayScene extends Phaser.Scene {
           // 只有 coolMs 为 0 时才会走到这里（docs/rules.md 3.8）；留着以防规则再变
           if (this.isCold({ at: 'serve', index: e.to })) img.setTint(COLD_TINT);
           if (follows) this.selected = { at: 'serve', index: e.to };
-          // 第一次有原味桂花糕放到出餐台、正好有人等着要淋蜜的：落地以后小手从下往上指着蜜罐，说怎么淋
-          // （轮到说的时候这块已经端走、淋过或凉了，就这次不说，下次再说）
-          if (e.item === 'osmanthus' && this.counter.honey && this.wantsHoney()) {
-            const pot = this.counter.honey;
-            const at = e.to;
-            this.time.delayedCall(FLY_MS, () => {
-              if (this.stage !== 'business') return;
-              // 这块已经拿在手上了（落地时还拿着，或者排队等提示时拿起来了）：只说点蜜罐；
-              // 蜜罐已经拿在手上了（先点蜜罐的淋法）：只说点桂花糕，小手指着这块桂花糕
-              const held = () => this.selected?.at === 'serve' && this.selected.index === at;
-              this.hint(
-                'hint-honey',
-                () => {
-                  // 说「点一下蜜罐」、小手指着蜜罐的时候记一下：这时候拿起蜜罐，小手就跟着改指这块桂花糕（holdPot）
-                  if (!this.potHeld && !held()) this.potHint = { until: this.time.now + 3800, slot: at };
-                  return this.potHeld ? HINTS.honeyPot : held() ? HINTS.honeyHeld : HINTS.honey;
-                },
-                // 小手指哪里也到说的时候再定（排在别的提示后面时，这中间可能拿起、放下了蜜罐）
-                () => (this.potHeld ? { x: L.serveX[at], y: L.serveY + 6 } : { x: pot.x, y: L.baseY + 6 }),
-                true,
-                () => this.sim.state.serve[at] === 'osmanthus' && !this.isCold({ at: 'serve', index: at }) && this.wantsHoney(),
-              );
-            });
-          }
+          this.honeyIntro(e.item, e.to);
           break;
         }
         case 'steamCounterFull':
-          this.hint('hint-counterFull', HINTS.counterFull);
+        case 'potCounterFull':
+        case 'boardCounterFull':
+          this.counterFull();
+          break;
+        case 'potStart':
+          this.counter.potStart();
+          audio.playSfx('steam');
+          break;
+        case 'potBusy':
+          this.counter.potBusy();
+          audio.playSfx('wrong', { volume: 0.7 });
+          this.tip(CH2_HINTS.potBusy);
+          break;
+        case 'potReady': {
+          this.counter.potReadyFlash();
+          audio.playSfx('ready');
+          // 一壶三碗、在炉上不凉：排在别的提示后面说也还用得上（轮到时已经倒完了就下一壶再说）
+          this.hint('ch2-potReady', CH2_HINTS.potReady, { x: L.potX ?? 0, y: L.baseY + 6 }, true, () => this.sim.state.pot?.phase === 'ready');
+          break;
+        }
+        case 'potToCounter':
+          this.counter.potPour();
+          this.toServe({ at: 'pot', index: 0 }, e.to, e.item, e.left > 0);
+          break;
+        case 'boardToCounter':
+          this.counter.boardChop();
+          this.toServe({ at: 'board', index: 0 }, e.to, e.item, false);
+          break;
+        case 'drinking': {
+          // 最后一样落到桌上以后再收起点单（和付钱那一下的节奏一样）
+          const id = e.id;
+          this.time.delayedCall(PAID_DELAY_MS, () => {
+            this.views.get(id)?.drinking();
+            const drinking = () => this.sim.state.customers.find((x) => x.id === id)?.phase === 'drinking';
+            this.hint('ch2-more', CH2_HINTS.more, undefined, false, drinking);
+          });
+          break;
+        }
+        case 'orderMore':
+          this.views.get(e.id)?.orderMore(e.order);
+          this.views.get(e.id)?.pulse(this.heldForPulse());
+          this.onOrderShown(e.id, e.order);
+          break;
+        case 'boatsShown':
+        case 'boatAccepted':
+        case 'boatLoaded':
+        case 'boatNotWanted':
+        case 'boatPaid':
+        case 'boatsLeft':
+          this.onBoat(e);
+          break;
+        case 'boatDocked':
           break;
         case 'customerSeated':
           this.views.get(e.id)?.seated();
@@ -824,12 +1115,12 @@ export class DayScene extends Phaser.Scene {
           if (!warm && cold) {
             // 手上拿着的就是凉茶：再点它就放下了，只说点小木桶
             const held = this.selected?.at === 'brew' && this.isCold(this.selected);
-            this.tip(held ? HINTS.brewFullColdHeld : HINTS.brewFullCold);
+            this.tip(held ? this.words.brewFullColdHeld : this.words.brewFullCold);
             break;
           }
           const phases = st.brew.map((b) => b.phase);
-          const msg = warm ? HINTS.brewFull : phases.includes('leaves') ? HINTS.brewFullLeaves : HINTS.brewFullWait;
-          this.hint('hint-brewFull', msg);
+          const msg = warm ? this.words.brewFull : phases.includes('leaves') ? this.words.brewFullLeaves : this.words.brewFullWait;
+          this.hint('hint-brewFull', msg, undefined, false, this.pavilion ? () => !this.sim.state.brew.some((b) => b.phase === 'empty') : undefined, undefined, { ttl: WRONG_TTL_MS });
           break;
         }
         case 'kettlePour':
@@ -840,15 +1131,18 @@ export class DayScene extends Phaser.Scene {
         case 'kettleIdle':
           this.counter.nudge(this.counter.kettle);
           audio.playSfx('wrong', { volume: 0.7 });
-          this.hint('hint-kettleIdle', HINTS.kettleIdle);
+          this.hint('hint-kettleIdle', HINTS.kettleIdle, undefined, false, this.pavilion ? () => !this.sim.state.brew.some((b) => b.phase === 'leaves') : undefined, undefined, { ttl: WRONG_TTL_MS });
           break;
         case 'teaReady':
           this.counter.readyFlash(e.slot);
           audio.playSfx('ready');
           // 学过旧教学（泡好的茶自己走）的存档：第一次泡好时说一下现在要点一下（只说一次）
           // 有别的第一次提示正在说，就这次先不说（不排队：排到的时候这杯可能已经放走了，小手会指着空位），下次泡好再说
-          if (!this.tut && !this.plan.autoToCounter && this.time.now >= this.hintUntil) {
-            this.hint('hint-place', TUTORIAL.place, { x: L.brewX[e.slot], y: L.brewY + 6 }, true);
+          // （茶亭里排队也行：轮到时这杯已经放走了、凉了就不说）
+          if (!this.tut && !this.plan.autoToCounter && (this.pavilion || this.time.now >= this.hintUntil)) {
+            const cup: Spot = { at: 'brew', index: e.slot };
+            const ready = this.pavilion ? () => this.sim.state.brew[e.slot]?.phase === 'ready' && !this.isCold(cup) : undefined;
+            this.hint('hint-place', TUTORIAL.place, { x: L.brewX[e.slot], y: L.brewY + 6 }, true, ready);
           }
           // 教学：泡好了，指着这杯茶，教「点一下放到出餐台」
           if (this.tut === 'brewing' && !this.plan.autoToCounter) {
@@ -874,7 +1168,7 @@ export class DayScene extends Phaser.Scene {
           break;
         }
         case 'counterFull':
-          this.hint('hint-counterFull', HINTS.counterFull);
+          this.counterFull();
           break;
         case 'served': {
           const v = this.views.get(e.id);
@@ -888,13 +1182,13 @@ export class DayScene extends Phaser.Scene {
           this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, true), to, FLY_MS, this.spotScale(e.from, e.item), v.tableScale(), () => v.served(e.item, slot), 110);
           // 点两样的客人先上了一样（docs/rules.md 4.5：补一个茶杯）：第一次时说一句还差一样。
           // 等这一样落到桌上再说；那时（或者排在别的提示后面、轮到时）已经上齐、付了钱，就不说，也不记成说过
-          if (!e.complete) this.time.delayedCall(FLY_MS, () => this.hint('hint-partServed', HINTS.partServed, undefined, false, this.stillMissing(e.id)));
+          if (!e.complete) this.time.delayedCall(FLY_MS, () => this.hint('hint-partServed', this.words.partServed, undefined, false, this.stillMissing(e.id)));
           break;
         }
         case 'notWanted':
           this.views.get(e.id)?.shake();
           audio.playSfx('wrong');
-          this.hint('hint-notWanted', HINTS.notWanted);
+          this.hint('hint-notWanted', HINTS.notWanted, undefined, false, this.pavilion && this.selected ? this.stillHolding(this.selected) : undefined, undefined, { ttl: WRONG_TTL_MS });
           break;
         case 'paid':
           // 等茶落到桌上、「嗒」响过再高兴
@@ -921,7 +1215,8 @@ export class DayScene extends Phaser.Scene {
         case 'drizzled':
           // 淋上了蜜（docs/rules.md 3.7）：蜜滴从蜜罐抛到桂花糕上，落到糕上（0.30～0.48 秒）时轻轻「叮」一声，和泡好、蒸好一样是「好了」。
           // 只有这一声：现实里淋蜜本来就没什么声音。v0.3.4 借冲茶的水声，Fumi 说像倒茶；v0.3.5 专门做的 5 个，Fumi 听过都觉得怪（2026-12-20）
-          this.counter.drizzleFx(e.slot, 'osmanthus', 'osmanthusHoney');
+          if (e.item === 'lotusHoney') this.counter.drizzleFx(e.slot, 'lotus', 'lotusHoney');
+          else this.counter.drizzleFx(e.slot, 'osmanthus', 'osmanthusHoney');
           this.time.delayedCall(400, () => audio.playSfx('ready', { volume: 0.5 }));
           break;
         case 'cooled': {
@@ -929,6 +1224,7 @@ export class DayScene extends Phaser.Scene {
           this.counter.coldPop(e.at);
           if (this.selected && this.selected.at === e.at.at && this.selected.index === e.at.index) {
             for (const v of this.views.values()) v.pulse(null);
+            this.cards?.pulse(null);
           }
           // 第一次凉：说一句，小手从下往上指着它（不挡住上面的「凉」字小圆牌）。
           // 别的第一次提示还没看完就排在后面；轮到时这一格已经倒掉了（或放上了热的）就这次不说，下次凉了再说
@@ -937,29 +1233,187 @@ export class DayScene extends Phaser.Scene {
           const y = at.at === 'brew' ? L.brewY : at.at === 'steam' ? L.baseY : L.serveY;
           // 说的时候已经拿在手上了：再点它就放下了，只说点小木桶
           const held = () => this.selected?.at === at.at && this.selected.index === at.index;
-          this.hint('hint-cooled', () => (held() ? HINTS.cooledHeld : HINTS.cooled), { x, y: y + 6 }, true, () => this.isCold(at));
+          this.hint('hint-cooled', () => (held() ? this.words.cooledHeld : this.words.cooled), { x, y: y + 6 }, true, () => this.isCold(at));
           break;
         }
       }
     }
   }
 
-  /** 有没有正在等、还没上淋蜜桂花糕的客人 */
-  private wantsHoney(): boolean {
-    return this.sim.state.customers.some(
-      (c) => c.phase === 'waiting' && c.order.filter((it) => it === 'osmanthusHoney').length > c.served.filter((it) => it === 'osmanthusHoney').length,
+  /** 陶壶倒的一碗、案板上切的一碟飞到出餐台第 to 格（和蒸笼那一段一样）。more：原来的地方还有，手上拿着的还是那里的 */
+  private toServe(from: Spot, to: number, item: ItemId, more: boolean): void {
+    this.time.delayedCall(FLY_MS - 40, () => services.audio.playSfx('place'));
+    this.counter.hideServe(to, FLY_MS);
+    const held = this.isSelected(from);
+    const follows = held && !more;
+    this.counter.fly(
+      itemTexture(item),
+      this.counter.spotPos(from, item, held),
+      this.counter.spotPos({ at: 'serve', index: to }, item, follows),
+      FLY_MS,
+      this.spotScale(from, item),
+      this.counter.serveItemScale(item),
+      undefined,
+      70,
     );
+    if (follows) this.selected = { at: 'serve', index: to };
+    this.honeyIntro(item, to);
+  }
+
+  /**
+   * 第一次有原味桂花糕（第二章是糖藕）放到出餐台第 at 格、正好有人等着要淋蜜的：落地以后小手从下往上指着蜜罐，说怎么淋
+   * （轮到说的时候这块已经端走、淋过或凉了，就这次不说，下次再说）
+   */
+  private honeyIntro(item: ItemId, at: number): void {
+    const pot = this.counter.honey;
+    if (!isPlain(item) || !pot || !this.wantsHoney()) return;
+    const L = this.L;
+    this.time.delayedCall(FLY_MS, () => {
+      if (this.stage !== 'business') return;
+      // 这块已经拿在手上了（落地时还拿着，或者排队等提示时拿起来了）：只说点蜜罐；
+      // 蜜罐已经拿在手上了（先点蜜罐的淋法）：只说点桂花糕，小手指着这块桂花糕
+      const held = () => this.selected?.at === 'serve' && this.selected.index === at;
+      this.hint(
+        this.hintId('honey'),
+        () => {
+          // 说「点一下蜜罐」、小手指着蜜罐的时候记一下：这时候拿起蜜罐，小手就跟着改指这块桂花糕（holdPot）
+          if (!this.potHeld && !held()) this.potHint = { until: this.time.now + 3800, slot: at };
+          return this.potHeld ? this.words.honeyPot : held() ? this.words.honeyHeld : this.words.honey;
+        },
+        // 小手指哪里也到说的时候再定（排在别的提示后面时，这中间可能拿起、放下了蜜罐）
+        () => (this.potHeld ? { x: L.serveX[at], y: L.serveY + 6 } : { x: pot.x, y: L.baseY + 6 }),
+        true,
+        () => this.sim.state.serve[at] === item && !this.isCold({ at: 'serve', index: at }) && this.wantsHoney(),
+      );
+    });
+  }
+
+  /** 有没有正在等、还没上淋蜜桂花糕（第二章是淋蜜糖藕）的客人 */
+  private wantsHoney(): boolean {
+    const n = (items: ItemId[]) => items.filter(isHoneyed).length;
+    return this.sim.state.customers.some((c) => c.phase === 'waiting' && n(c.order) > n(c.served));
+  }
+
+  // ---------------- 船（docs/rules.md 12.4） ----------------
+
+  private onBoat(e: Extract<DayEvent, { type: 'boatsShown' | 'boatAccepted' | 'boatLoaded' | 'boatNotWanted' | 'boatPaid' | 'boatsLeft' }>): void {
+    const audio = services.audio;
+    const cards = this.cards;
+    if (!cards) return;
+    /** 这一趟还在吗（提示排队等到时再看一眼） */
+    const boat = (trip: number) => {
+      const b = this.sim.state.boat;
+      return b && b.trip === trip ? b : null;
+    };
+    switch (e.type) {
+      case 'boatsShown': {
+        this.holdCard(null);
+        cards.show(e.cards);
+        cards.pulse(this.heldForPulse());
+        audio.playSfx('open', { volume: 0.7 });
+        // 小手从上往下指着最上面那块牌：手在牌的上方，不挡牌上的图
+        const open = () => boat(e.trip)?.accepted === null;
+        const two = e.cards.length > 1;
+        const p = cards.topOf(0);
+        const id = two ? 'ch2-boatTwo' : 'ch2-boatFirst';
+        // 船有时间、又是新东西：别的「第一次」（点两样、熏豆茶、糖藕……）常常和它挤在一起，让它先说，不然牌挂了十几秒还没人讲
+        this.hint(id, two ? CH2_HINTS.boatTwo : CH2_HINTS.boatFirst, p ? { x: p.x, y: p.y - 14 } : undefined, false, open, undefined, { rank: 0 });
+        break;
+      }
+      case 'boatAccepted': {
+        const two = (this.plan.boats?.trips[e.trip]?.cards.length ?? 1) > 1;
+        cards.accept(e.card);
+        // 早装满多给赏钱：挑船最要紧的取舍，第一条船就要学到，所以排在最前面，趁还没靠岸说
+        this.hint('ch2-boatEarly', CH2_HINTS.boatEarly, undefined, false, () => {
+          const b = boat(e.trip);
+          return b?.phase === 'coming' && !b.full;
+        }, undefined, { rank: 0 });
+        if (two) this.hint('ch2-boatAccepted', CH2_HINTS.boatAccepted, undefined, false, () => boat(e.trip)?.full === false, undefined, { rank: 0 });
+        break;
+      }
+      case 'boatLoaded': {
+        const to = cards.slotAt(e.card, e.slot);
+        cards.load(e.card, e.slot, LOAD_MS);
+        if (!to) break;
+        this.time.delayedCall(LOAD_MS - 40, () => audio.playSfx('serve'));
+        this.counter.fly(itemTexture(e.item), this.counter.spotPos(e.from, e.item, this.isSelected(e.from)), to, LOAD_MS, this.spotScale(e.from, e.item), to.scale, () => {
+          this.counter.sparkle(to.x - 24, to.y - 16, 0.6);
+          this.counter.sparkle(to.x + 26, to.y + 4, 0.5);
+        }, 90);
+        break;
+      }
+      case 'boatNotWanted':
+        cards.shake(e.card);
+        audio.playSfx('wrong');
+        if (!hasSeen('ch2-boatNotWanted')) this.hint('ch2-boatNotWanted', CH2_HINTS.boatNotWanted, undefined, false, this.selected ? this.stillHolding(this.selected) : undefined, undefined, { ttl: WRONG_TTL_MS });
+        else this.tip(CH2_HINTS.boatNotWanted);
+        break;
+      case 'boatPaid': {
+        cards.full(e.card, LOAD_PAID_MS);
+        // 靠岸以后才装满的，同一刻牌就收了：字写在哪里现在就记下
+        const at = this.boatLabelPos(e.card);
+        this.time.delayedCall(LOAD_PAID_MS, () => {
+          this.onBoatPaid(e, at);
+          // 靠岸以后才装满、又还没说过「早装满多给」：正看着只赏了 10 文，这时候补一句
+          if (!e.early) this.hint('ch2-boatEarly', CH2_HINTS.boatEarly, undefined, false, undefined, undefined, { rank: 0, ttl: LEFT_TTL_MS });
+        });
+        break;
+      }
+      case 'boatsLeft': {
+        this.holdCard(null);
+        const from = this.boatPayPos(e.card ?? 0);
+        const at = this.boatLabelPos(e.card ?? 0);
+        /** 下一趟还没来（来了再说「船走了」就对不上了） */
+        const none = () => !this.sim.state.boat;
+        cards.clear();
+        if (e.how === 'partial') {
+          if (e.price > 0) {
+            // 只有一行：写低一点，往上飘时不碰左上角纸牌上的星星
+            this.moneyLabel(at.x, at.y + 60, `+${e.price} 文`);
+            this.coinsTo(from, e.price);
+          }
+          this.hint('ch2-boatPartial', CH2_HINTS.boatPartial, undefined, false, none, undefined, { ttl: LEFT_TTL_MS });
+        } else if (e.how === 'skipped' && (this.plan.boats?.trips[e.trip]?.cards.length ?? 1) > 1) {
+          this.hint('ch2-boatSkipped', CH2_HINTS.boatSkipped, undefined, false, none, undefined, { ttl: LEFT_TTL_MS });
+        }
+        break;
+      }
+    }
+  }
+
+  /** 船家付的钱从哪里飞出来：船那边；船还在桥洞里、快出画面时收进屏幕里 */
+  private boatPayPos(card: number): { x: number; y: number } {
+    const p = this.boatView?.posOf(card) ?? { x: this.layoutW / 2, y: 340 };
+    const { left, right } = this.L.safe;
+    return { x: Math.max(left + 130, Math.min(this.layoutW - right - 130, p.x)), y: p.y - 40 };
+  }
+
+  /**
+   * 船家付了多少写在哪里：船牌的正上方（刚点的就是牌，眼睛正看着那边），三行都在左上角纸牌和船牌中间。
+   * 不写在船上：船在河当中时，字会盖住客人的脸和气泡里的耐心
+   */
+  private boatLabelPos(card: number): { x: number; y: number } {
+    const p = this.cards?.topOf(card) ?? { x: this.L.safe.left + 145, y: this.L.pavilion?.cards[0]?.y ?? 400 };
+    return { x: Math.max(this.L.safe.left + 130, p.x), y: p.y - 178 };
+  }
+
+  /** 装满了：价钱和赏钱分两行冒出来（赏多少看得清），金币从船那边飞到左上角；连击照客人的那一套，写在第三行 */
+  private onBoatPaid(e: Extract<DayEvent, { type: 'boatPaid' }>, at: { x: number; y: number }): void {
+    services.audio.playSfx('happy');
+    this.moneyLabel(at.x, at.y, `+${e.price + e.comboBonus} 文`);
+    this.moneyLabel(at.x, at.y + 56, `赏 ${e.reward} 文`, 26, 500);
+    this.coinsTo(this.boatPayPos(e.card), e.price + e.reward + e.comboBonus);
+    this.comboFx(at, e.combo, 120);
   }
 
   /** 今天点得最多的客人点了几样（门口的耐心条按这么宽的点单气泡来躲，CustomerView.showQueueTag） */
   private widestOrder(): number {
-    return Math.max(1, ...this.plan.customers.map((c) => c.order.length));
+    return Math.max(1, ...this.plan.customers.map((c) => Math.max(c.order.length, c.then?.length ?? 0)));
   }
 
   /** 茶盘、出餐台、蒸笼上的东西画多大（出餐台上的小一点，蒸笼上的那一笼大一点） */
   private spotScale(spot: Spot, item: ItemId): number {
-    if (spot.at === 'steam') return this.counter.steamerItemScale(item);
-    return spot.at === 'serve' ? this.counter.serveItemScale(item) : this.L.s;
+    return this.counter.itemScaleAt(spot, item);
   }
 
   private onOrderShown(id: number, order: ItemId[]): void {
@@ -971,8 +1425,8 @@ export class DayScene extends Phaser.Scene {
     }
     // 第一次有人一次点两样（第 4 天的学生妹妹）、三样（第 5 天搭台子的小哥）：先说这个，别的第一次提示排在后面。
     // 要是排在别的提示后面、轮到时她已经上齐了，就不说（下一位点这么多样的客人再说）
-    if (order.length >= 3) this.hint('hint-threeItems', HINTS.threeItems, undefined, false, this.stillMissing(id));
-    else if (order.length === 2) this.hint('hint-twoItems', HINTS.twoItems, undefined, false, this.stillMissing(id));
+    if (order.length >= 3) this.hint('hint-threeItems', this.words.threeItems, undefined, false, this.stillMissing(id));
+    else if (order.length === 2) this.hint('hint-twoItems', this.words.twoItems, undefined, false, this.stillMissing(id));
     // 第一次点要蒸的点心：指着蒸笼（淋蜜的桂花糕也是先蒸原味的，docs/rules.md 3.7）
     const base = order.map((it) => (it === 'osmanthusHoney' ? 'osmanthus' : it));
     (this.plan.steamers ?? []).forEach((p, i) => {
@@ -981,16 +1435,85 @@ export class DayScene extends Phaser.Scene {
       // 蒸笼空着才说（先蒸上备着的，就不用说「点一下蒸笼」了，下次空着再说）；照着点了、开始蒸了，
       // 小手和这句马上收起来，不盖住进度圈（v0.5.0，自动测试看到的）
       const idle = () => this.sim.state.steam[i]?.phase === 'idle';
-      if (stove) this.hint(`hint-steam-${p.item}`, HINTS.steamFirst, { x: stove.x, y: this.L.baseY - stove.displayHeight - 4 }, false, idle, () => !idle());
+      if (stove) this.hint(`hint-steam-${p.item}`, this.words.steamFirst, { x: stove.x, y: this.L.baseY - stove.displayHeight - 4 }, false, idle, () => !idle());
     });
-    // 第一次点红茶、菊花茶：告诉在哪个罐子
-    for (const tea of ['red', 'chrysanthemum'] as const) {
+    // 第一次点红茶、菊花茶（第二章是红茶、熏豆茶）：告诉在哪个罐子
+    const teaHints: [TeaId, string][] = this.pavilion
+      ? [['red', this.words.red], ['smokedBean', CH2_HINTS.smokedBean]]
+      : [['red', HINTS.red], ['chrysanthemum', HINTS.chrysanthemum]];
+    for (const [tea, msg] of teaHints) {
       if (order.includes(tea)) {
-        const i = TEAS.indexOf(tea);
+        const i = this.teas.indexOf(tea);
         const can = this.counter.canisters[i];
-        this.hint(`hint-${tea}`, HINTS[tea], { x: can.x, y: this.L.baseY - can.displayHeight - 4 });
+        // 茶亭里罐子上方就是船牌：小手从下往上指，不挡牌；轮到说的时候没有人要了就不说
+        // （茶已经在泡、在出餐台上了也不说：罐子早就找到了）
+        const need = () => {
+          const { brew, serve } = this.sim.state;
+          return this.wanted(tea) && !brew.some((b) => b.tea === tea) && !serve.includes(tea);
+        };
+        if (this.pavilion) this.hint(this.hintId(tea), msg, { x: can.x, y: this.L.baseY + 6 }, true, need);
+        else this.hint(this.hintId(tea), msg, { x: can.x, y: this.L.baseY - can.displayHeight - 4 });
       }
     }
+    if (this.pavilion) this.stationHints(order);
+  }
+
+  /** 第一次有人点姜枣茶、糖藕：小手从上往下指着陶壶、案板。照着点了就收起来（LEARNED_BY） */
+  private stationHints(order: ItemId[]): void {
+    const above = (img: Phaser.GameObjects.Image) => ({ x: img.x, y: this.L.baseY - img.displayHeight - 4 });
+    const { clayPot, board } = this.counter;
+    if (order.includes('gingerTea') && clayPot) {
+      this.hint('ch2-pot', CH2_HINTS.pot, above(clayPot), false, () => this.sim.state.pot?.phase === 'idle' && this.wanted('gingerTea'));
+    }
+    if (order.some((it) => it === 'lotus' || it === 'lotusHoney') && board) {
+      const none = () => !this.sim.state.serve.some((it) => it === 'lotus' || it === 'lotusHoney') && (this.wanted('lotus') || this.wanted('lotusHoney'));
+      this.hint('ch2-board', CH2_HINTS.board, above(board), false, none);
+    }
+  }
+
+  /** 有没有坐着等的客人还缺这一样 */
+  private wanted(item: ItemId): boolean {
+    const n = (items: ItemId[]) => items.filter((it) => it === item).length;
+    return this.sim.state.customers.some((c) => c.phase === 'waiting' && n(c.order) > n(c.served));
+  }
+
+  /** 给 hint 的 still：点错了的那一样还原样拿在手上（放下、换掉、端给别人了，就不用再解释刚才那一下） */
+  private stillHolding(spot: Spot): () => boolean {
+    const item = this.itemAt(spot);
+    return () => this.isSelected(spot) && this.itemAt(spot) === item;
+  }
+
+  private counterFull(): void {
+    const full = this.pavilion ? () => !this.sim.state.serve.includes(null) : undefined;
+    this.hint('hint-counterFull', this.words.counterFull, undefined, false, full, undefined, { ttl: WRONG_TTL_MS });
+  }
+
+  /**
+   * 茶亭：玩家自己做成了一件事，教它的那几条就不用再说了（hintQueue.ts 的 learned；正说着的马上收）。
+   * 「早装满多给赏钱」不在里面：早装满过一次，也看不出来晚了会少给
+   */
+  private learnFrom(e: DayEvent): void {
+    const learned = (...ids: string[]) => ids.forEach((id) => this.hints.learned(id, this.time.now));
+    learned(...(LEARNED_BY[e.type] ?? []));
+    if (e.type === 'leavesAdded') learned(this.hintId(e.tea));
+    else if (e.type === 'boatAccepted' && (this.plan.boats?.trips[e.trip]?.cards.length ?? 1) > 1) learned('ch2-boatTwo');
+    else if (e.type === 'discarded' && this.discardingCold) learned('hint-cooled');
+    else if (e.type === 'paid') {
+      const c = this.plan.customers[e.id - 1];
+      const most = Math.max(c?.order.length ?? 0, c?.then?.length ?? 0);
+      if (most >= 2) learned('hint-twoItems');
+      if (most >= 3) learned('hint-threeItems');
+      if (c?.then) learned('ch2-more');
+    }
+  }
+
+  /** 客人都走光了，一直等着的船（轻松模式、教学船）再等一小会儿就走、打烊（docs/rules.md 12.4）：牌上的水线不缩，说一句 */
+  private lastCall(): void {
+    if (this.lastCallSaid || this.time.now < this.hintUntil) return;
+    const { boat, waitingToArrive, customers } = this.sim.state;
+    if (!boat?.waits || boat.phase !== 'docked' || waitingToArrive > 0 || customers.length > 0) return;
+    this.lastCallSaid = true;
+    this.toast.show(CH2_HINTS.lastCall, 5000);
   }
 
   /** 给 hint 的 still：这位客人还坐着等、点的还没上齐（提示排队等到时再看一眼） */
@@ -1010,11 +1533,22 @@ export class DayScene extends Phaser.Scene {
     const from = v ? v.headPos() : { x: this.layoutW / 2, y: 300 };
     const amount = e.price + e.tip + e.comboBonus;
     // 钱数从客人头上飘起来（在左上角纸牌上面：第一张桌子离纸牌近，往上飘时不钻到纸牌下面）
-    const label = text(this, from.x, from.y - 30, `+${amount} 文`, 22, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 8 })
+    this.moneyLabel(from.x, from.y - 30, `+${amount} 文`);
+    this.coinsTo(from, amount);
+    this.comboFx(from, e.combo);
+  }
+
+  /** 一行钱数从 (x, y) 往上飘、淡掉；hold：先停多久再飘 */
+  private moneyLabel(x: number, y: number, msg: string, pt = 22, hold = 300): void {
+    const label = text(this, x, y, msg, pt, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 8 })
       .setOrigin(0.5)
       .setDepth(72);
-    this.tweens.add({ targets: label, y: label.y - 70, alpha: { from: 1, to: 0 }, duration: 1300, delay: 300, ease: 'Quad.out', onComplete: () => label.destroy() });
-    // 金币飞进左上角的钱数
+    this.tweens.add({ targets: label, y: label.y - 70, alpha: { from: 1, to: 0 }, duration: 1300, delay: hold, ease: 'Quad.out', onComplete: () => label.destroy() });
+  }
+
+  /** 金币飞进左上角的钱数，最后一枚落下时加上 amount */
+  private coinsTo(from: { x: number; y: number }, amount: number): void {
+    const audio = services.audio;
     const n = Math.min(6, 2 + Math.floor(amount / 8));
     const to = this.hud.coinPos();
     for (let i = 0; i < n; i++) {
@@ -1027,17 +1561,20 @@ export class DayScene extends Phaser.Scene {
         }, 140).setDepth(71);
       });
     }
-    // 连击
-    if (e.combo >= 2) {
-      audio.playSfx('combo', { rate: 1 + Math.min(e.combo - 2, 6) * 0.12 });
-      const t = text(this, from.x, from.y - 110, `连击 ×${e.combo}！`, 28, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 10 })
+  }
+
+  /** 连击两位以上：响一声、冒字、撒花瓣；dy：字离 from 多远（负的在上面） */
+  private comboFx(from: { x: number; y: number }, combo: number, dy = -110): void {
+    if (combo >= 2) {
+      services.audio.playSfx('combo', { rate: 1 + Math.min(combo - 2, 6) * 0.12 });
+      const t = text(this, from.x, from.y + dy, `连击 ×${combo}！`, 28, { bold: true, color: COLOR.red, stroke: COLOR.cream, strokePx: 10 })
         .setOrigin(0.5)
         .setDepth(73)
         .setScale(0.4);
       this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Back.out' });
       this.tweens.add({ targets: t, alpha: 0, y: t.y - 40, delay: 1100, duration: 500, onComplete: () => t.destroy() });
-      petals(this, from.x, from.y - 110, 10);
-      this.hint('hint-combo', HINTS.combo);
+      petals(this, from.x, from.y + dy, 10);
+      this.hint('hint-combo', this.words.combo, undefined, false, this.pavilion ? () => this.sim.state.combo >= 2 : undefined, undefined, { rank: 2 });
     }
   }
 
@@ -1048,6 +1585,9 @@ export class DayScene extends Phaser.Scene {
    * still：排在后面、轮到它时再看一眼还该不该说（比如小手要指的那样东西还在不在）；不该说就这次不说，下次碰到再说。
    * msg 也可以是一个函数：轮到它说的时候再挑哪一句（比如那样东西这时候是不是拿在手上）；pointAt 也一样（小手指哪里）
    * doneWhen：玩家已经照着做了（比如蒸笼开始蒸了）：这句和小手提前收起来，不等满 3.8 秒
+   *
+   * 茶亭（第二章）新东西多，这样排着说常常说得太晚，所以另走一套（hintQueue.ts，docs/rules.md 12.9）：
+   * 做过了的不再教（learnFrom），still 变假了正说着的也收。那边不看 doneWhen；queue 是给那边的，第一章不看
    */
   private hint(
     id: string,
@@ -1056,8 +1596,13 @@ export class DayScene extends Phaser.Scene {
     fromBelow = false,
     still?: () => boolean,
     doneWhen?: () => boolean,
+    queue: Pick<HintJob, 'rank' | 'ttl'> = {},
   ): void {
     if (this.tut || hasSeen(id)) return;
+    if (this.pavilion) {
+      this.hints.add({ id, msg, pointAt, fromBelow, still, ...queue }, this.time.now);
+      return;
+    }
     if (still && !still()) return;
     // 正在暂停（或别的弹窗开着）、画面被「请横过来」盖着：先不说、也不记成看过，等关了再说。
     // 不然提示会在「休息一下」后面出来又收起，以后再也不提醒（Astra 审查 D7 第 10 条）。
@@ -1077,18 +1622,8 @@ export class DayScene extends Phaser.Scene {
       return;
     }
     rememberSeen(id);
-    const until = this.time.now + 3800;
-    this.hintUntil = until;
-    const toastId = this.toast.show(typeof msg === 'function' ? msg() : msg, 3800);
-    const p = typeof pointAt === 'function' ? pointAt() : pointAt;
-    let hide: Phaser.Time.TimerEvent | undefined;
-    if (p) {
-      this.pointer.point(p.x, p.y, fromBelow);
-      hide = this.hintHide = this.time.delayedCall(3800, () => {
-        this.hintHide = undefined;
-        if (!this.tut) this.pointer.hide();
-      });
-    }
+    const close = this.putHint(msg, pointAt, fromBelow);
+    const until = this.hintUntil;
     if (!doneWhen) return;
     // 照着做了就提前收：每 0.15 秒看一眼，这一条已经被收起（hintUntil 变了）或者到时间了就不看了
     const check = this.time.addEvent({
@@ -1101,15 +1636,33 @@ export class DayScene extends Phaser.Scene {
         }
         if (!doneWhen()) return;
         check.remove();
-        this.toast.hideIf(toastId);
-        if (hide && this.hintHide === hide) {
-          hide.remove();
-          this.hintHide = undefined;
-          if (!this.tut) this.pointer.hide();
-        }
-        this.hintUntil = this.time.now;
+        close();
       },
     });
+  }
+
+  /** 把一条第一次提示摆出来：话说 3.8 秒，小手（有的话）一起收。返回的函数是提前收起它（后来换了别的就不动别的） */
+  private putHint(msg: string | (() => string), pointAt: Pt | (() => Pt) | undefined, fromBelow: boolean): () => void {
+    this.hintUntil = this.time.now + HINT_MS;
+    const toastId = this.toast.show(typeof msg === 'function' ? msg() : msg, HINT_MS);
+    const p = typeof pointAt === 'function' ? pointAt() : pointAt;
+    let hide: Phaser.Time.TimerEvent | undefined;
+    if (p) {
+      this.pointer.point(p.x, p.y, fromBelow);
+      hide = this.hintHide = this.time.delayedCall(HINT_MS, () => {
+        this.hintHide = undefined;
+        if (!this.tut) this.pointer.hide();
+      });
+    }
+    return () => {
+      this.toast.hideIf(toastId);
+      if (hide && this.hintHide === hide) {
+        hide.remove();
+        this.hintHide = undefined;
+        if (!this.tut) this.pointer.hide();
+      }
+      this.hintUntil = this.time.now;
+    };
   }
 
   /**
@@ -1125,8 +1678,9 @@ export class DayScene extends Phaser.Scene {
     if (this.plan.coolMs === undefined) return;
     if ((this.plan.steamers ?? []).length > 0 && !this.plan.autoToCounter && !hasSeen('hint-steamReady')) return;
     const introSeen = hasSeen('hint-coolIntro');
-    this.hint('hint-coolIntro', HINTS.coolIntro);
-    if (steamed && introSeen) this.hint('hint-steamWarm', HINTS.steamWarm);
+    // rank：茶亭里这两句什么时候说都行，别的先说
+    this.hint('hint-coolIntro', this.words.coolIntro, undefined, false, undefined, undefined, { rank: 2 });
+    if (steamed && introSeen) this.hint('hint-steamWarm', this.words.steamWarm, undefined, false, undefined, undefined, { rank: 2 });
   }
 
   /** 点的顺序不对时的小提醒（不记存档；隔一会儿才会再说） */
@@ -1233,6 +1787,7 @@ export class DayScene extends Phaser.Scene {
     if (this.stage !== 'business') return;
     this.stage = 'closing';
     this.select(null);
+    this.holdCard(null);
     // 打烊那一刻就存档：结算面板 1.2 秒后才出来，这一会儿关掉游戏也不会丢掉这一天（Astra 审查 D7 第 9 条）
     this.recordOnce();
     this.toast.show('今天的客人都招待完啦！', 1600);
@@ -1260,14 +1815,17 @@ export class DayScene extends Phaser.Scene {
     services.audio.playMusic('rest');
     // 下一天开了（这一天最好的成绩有一颗星以上，docs/rules.md 第 7 节；上面刚记过这一次）、后面还有：可以接着玩下一天。
     // 按最好的成绩算：以前过了的一天再玩一次、这次没拿到星，也照样能去下一天
-    const next = latestOpenDay(services.save.days, LAST_DAY) > this.plan.day && DAYS[this.plan.day + 1] ? this.plan.day + 1 : null;
+    // 试玩版没有「下一天」，也没有小铺：回试玩页自己挑
+    const next = !isTrial && latestOpenDay(services.save.days, LAST_DAY) > this.plan.day && DAYS[this.plan.day + 1] ? this.plan.day + 1 : null;
     // 这一章的最后一天（第 5 天）：拿到过星星，「下一天」换成「看结尾」（每次拿到过星星都能看，看过了也能再看）
     const ending = ENDING_AFTER_DAY[this.plan.day];
     const endingOpen = !!ending && (services.save.days[String(this.plan.day)]?.bestStars ?? 0) >= 1;
     resultsPanel(this, {
       result: r,
       onAgain: () => this.leave(() => this.scene.restart({ day: this.plan.day })),
-      onHome: () => this.leave(() => this.scene.start('Map')),
+      onHome: () => this.leave(() => this.goHome()),
+      homeLabel: this.homeLabel(),
+      endNote: isTrial ? '回试玩页，还可以试另一天' : undefined,
       onNext: endingOpen
         ? () => this.leave(() => this.scene.start('Story', { afterDay: this.plan.day }))
         : next
@@ -1277,7 +1835,7 @@ export class DayScene extends Phaser.Scene {
       nextLabel: endingOpen ? '看结尾 ▶' : undefined,
       // 装修多给的小费：每位付了钱的客人 tipBonus 文
       decorTips: (this.plan.tipBonus ?? 0) * r.servedCount,
-      shopNote: buyableCount(services.save) > 0 ? `小铺里有 ${buyableCount(services.save)} 样东西买得起了` : undefined,
+      shopNote: !isTrial && buyableCount(services.save) > 0 ? `小铺里有 ${buyableCount(services.save)} 样东西买得起了` : undefined,
     });
   }
 

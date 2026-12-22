@@ -50,6 +50,8 @@ music_src/suno/verify_scripts_tmp/
 .pw-browsers/
 # 浏览器测试时另放一份正式版打包（E2E_DIST，见 playwright.config.ts）
 /dist-release/
+# 第二章试玩版的自动测试用打包（npm run build:trial-debug）
+/dist-trial-debug/
 # 浏览器测试留给人看的截图（e2e/ 里的测试写在这里，每次跑会覆盖）
 /e2e-shots/
 /test-results-*/

@@ -6,11 +6,13 @@
 //
 // 用法：npm run e2e                 两轮都跑
 //       npm run e2e -- --grep 竖屏   参数原样交给 Playwright（这里是只跑名字里有「竖屏」的）
+//       npm run e2e:trial            只跑第二章「挑船」试玩版的（打包到 dist-trial-debug/，不碰 dist/）
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const extra = process.argv.slice(2);
+const trial = process.argv.includes('--trial');
+const extra = process.argv.slice(2).filter((a) => a !== '--trial');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function step(label, cmd, args) {
@@ -27,6 +29,15 @@ function step(label, cmd, args) {
 // 不带参数时一条都没找到（文件改名、testMatch 写坏）要算失败，不能照样说「全部通过」（v0.5.0 复查时改）
 const filtered = extra.some((a) => /^(-g|--grep|--grep-invert)(=|$)/.test(a) || /\.spec\.ts(:\d+)*$/.test(a));
 const pw = (project) => [join(root, 'tools', 'pw.mjs'), 'test', `--project=${project}`, ...(filtered ? ['--pass-with-no-tests'] : []), ...extra];
+
+if (trial) {
+  step('试玩版打包（调试版）', npm, ['run', 'build:trial-debug']);
+  // playwright.config.ts 从这里读网站放在哪个文件夹
+  process.env.E2E_DIST = 'dist-trial-debug';
+  step('浏览器测试（第二章试玩版）', process.execPath, pw('trial'));
+  console.log('\n第二章试玩版的浏览器测试通过。');
+  process.exit(0);
+}
 
 step('普通打包', npm, ['run', 'build']);
 step('浏览器测试（调试版）', process.execPath, pw('game'));
