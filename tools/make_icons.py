@@ -29,7 +29,7 @@ INBOX = ROOT / "art_inbox"
 OUT = ROOT / "public" / "icons"
 PREVIEW = ROOT / "public" / "samples" / "icons"
 
-# 用哪一张（Fumi 挑定以前先用小克挑的）
+# 用哪一张（Fumi 2026-12-22 挑定：样张页上的 2 号）
 ICON_SRC = "d11-1_icon_cup_v2.png"
 # 安卓「可裁切图标」：整张缩到多大放在中间
 MASKABLE_SCALE = 0.8

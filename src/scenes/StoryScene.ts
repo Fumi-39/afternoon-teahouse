@@ -318,39 +318,22 @@ export class StoryScene extends Phaser.Scene {
     this.showEndCard(true);
   }
 
-  /** 纸签放哪儿、多宽：最后一张插图在的话，放在人物右边（不盖住人）；放不下或者是门脸图，就放正中间 */
-  private endCardFrame(maxW: number): { x: number; w: number } {
-    const w = this.scale.width;
-    const safe = safeAreaInGame(this.game.canvas);
-    const center = { x: (safe.left + w - safe.right) / 2, w: Math.min(w - safe.left - safe.right - 80, maxW) };
-    const key = this.ending.pages[this.ending.pages.length - 1].image;
-    const bg = this.bg;
-    if (!bg || bg.texture.key !== key) return center;
-    // 插图铺满屏幕、慢慢推近（showImage，以画面正中为准左右放大）：没推近和推得最近两种都算，
-    // 人物右边取靠右的那个（人物在左半边时，没推近的时候最靠右）
-    const src = bg.texture.getSourceImage() as { width: number; height: number };
-    const s = Math.max(w / src.width, this.scale.height / src.height);
-    const off = (this.ending.endCardFrom - 0.5) * src.width;
-    const peopleRight = w / 2 + Math.max(off * s, off * s * DRIFT);
-    const left = Math.max(safe.left + 40, peopleRight + 24);
-    const right = w - safe.right - 40;
-    // 太窄（字会挤）就还是放中间：纸签里最宽的是下面那行小字（约 14 个字 × 32）加两边留白，约 540
-    if (right - left < 560) return center;
-    return { x: (left + right) / 2, w: Math.min(right - left, maxW) };
-  }
-
-  /** 最后的纸签：「第一章」「老街小茶馆」一个红色的「完」字印章，下面一行小字和「回到地图」 */
+  /**
+   * 最后的纸签：「第一章」「老街小茶馆」一个红色的「完」字印章，下面一行小字和「回到地图」。
+   * 放在屏幕正中间：v0.5.0 试过挪到人物右边（不盖住外婆），Fumi 2026-12-22 说还是放中间看着正常，
+   * 对话已经说完了，最后这一下盖住人物没关系（v0.5.1 改回来）
+   */
   private showEndCard(animate: boolean): void {
+    const w = this.scale.width;
     const h = this.scale.height;
     const canvas = this.game.canvas;
     const safe = safeAreaInGame(canvas);
     blocker(this, 0.35).setDepth(30);
     const inset = paperInset();
     const bh = unitsForPt(56, canvas);
-    const frame = this.endCardFrame(900);
-    const pw = frame.w;
+    const pw = Math.min(w - safe.left - safe.right - 80, 900);
     const ph = Math.min(h - safe.top - safe.bottom - 40, 620);
-    const card = this.add.container(frame.x, (safe.top + h - safe.bottom) / 2).setDepth(31);
+    const card = this.add.container((safe.left + w - safe.right) / 2, (safe.top + h - safe.bottom) / 2).setDepth(31);
     card.add(paper(this, pw, ph));
     let y = -ph / 2 + inset + 16;
     const chapter = text(this, 0, y, this.ending.chapter, 20, { color: COLOR.dim }).setOrigin(0.5, 0);
