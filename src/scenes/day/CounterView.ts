@@ -8,7 +8,7 @@
 // 第二章（docs/rules.md 12.2、12.3）：茶罐换成红茶、熏豆，多一只泥炉陶壶（一壶几碗，和蒸笼一样的进度圈，旁边写着还剩几碗）、
 // 一块切糖藕的案板。摆哪几样由 CounterOpts 定，不写就是第一章的样子。
 import Phaser from 'phaser';
-import type { DayState, Heat, ItemId, PotPlan, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
+import type { BoardPlan, DayState, Heat, ItemId, PotPlan, SteamerPlan, Spot, TeaId } from '../../game/rules/types';
 import { isHoneyed, itemTexture, steamerTexture, teaTexture } from '../../game/images';
 // 名字从第二章的菜单里拿：第一章的东西也都在里面，是同一份
 import { CH2_CATALOG } from '../../data/ch2/catalog';
@@ -25,6 +25,10 @@ const LIFT = 16;
 /** 进度圈：填充的颜色（青绿，和暖色的店堂分得开）、半径 */
 const RING_FILL = 0x4f9a7e;
 const RING_R = 24;
+/** 切糖藕：隔多久落一刀（毫秒） */
+const CHOP_EVERY_MS = 330;
+/** 切好的那一碟，盘底在案板图（lotus_board）多高的地方。换案板的图时要重新量：盘子要落在藕前面的案板上，不能架在藕上 */
+const BOARD_PLATE_UP = 0.12;
 /**
  * 蒸笼的底边坐在锅里：从泥炉底边往上泥炉高度的这么多。
  * 蒸笼图底下有 7 像素空白，所以看得见的笼底在泥炉图的第 46 行左右，比锅前沿（第 41 行）低一点，
@@ -68,7 +72,7 @@ export interface CounterOpts {
   /** 泥炉上的陶壶（第二章，L.potX 有数时才画） */
   pot?: PotPlan;
   /** 切糖藕的案板（第二章，L.boardX 有数时才画） */
-  board?: boolean;
+  board?: BoardPlan;
 }
 /** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
 export const COLD_TINT = 0xa2b2c4;
@@ -155,6 +159,14 @@ export class CounterView {
   /** 壶里还剩几碗（×3） */
   private readonly potCount: Phaser.GameObjects.Text | null = null;
   private nextPotSteam = 0;
+  private readonly cutMs: number = 1;
+  private readonly boardRing: Phaser.GameObjects.Graphics | null = null;
+  private boardRingPos: { x: number; y: number; r: number } | null = null;
+  /** 案板上切好的那一碟（切好了、还没端走时才画） */
+  private readonly boardPlate: Phaser.GameObjects.Image | null = null;
+  /** 已经落到第几刀；「还在切时又点」晃的那一小段先不落刀 */
+  private lastChop = -1;
+  private chopQuietUntil = 0;
   /**
    * 从陶壶、案板直接拿在手上的那一碗、那一碟（出餐台满了的时候）：壶和案板本身不动，
    * 另外画一样在它前面、抬高一点，看得出手上拿着什么
@@ -195,6 +207,9 @@ export class CounterView {
     if (opts.board && L.boardX !== null) {
       this.board = scene.add.image(L.boardX, L.baseY, 'lotus_board').setOrigin(0.5, 1).setScale(s).setDepth(D);
       this.nameTag(L.boardX, '糖藕', D);
+      this.cutMs = opts.board.cutMs ?? 1;
+      this.boardPlate = scene.add.image(L.boardX, L.baseY, 'lotus').setOrigin(0.5, 1).setDepth(D + 0.5).setVisible(false);
+      this.boardRing = scene.add.graphics().setDepth(D + 7);
     }
     if (opts.pot && L.potX !== null) {
       const pot = scene.add.image(L.potX, L.baseY, 'clay_pot').setOrigin(0.5, 1).setScale(s).setDepth(D);
@@ -480,6 +495,7 @@ export class CounterView {
     });
 
     this.syncPot(state, now);
+    this.syncBoard(state, now, selected);
     const hand = this.syncInHand(state, selected);
     if (hand) glowAt = hand;
 
@@ -531,6 +547,34 @@ export class CounterView {
     count.setText(`×${pot.bowls}`);
   }
 
+  /**
+   * 每帧：案板（docs/rules.md 12.3）。在切：案板一下一下轻轻震、上面转进度圈；切好了：案板上放着一碟、打勾。
+   * 圈的位置按放着一碟的时候算，切着、切好了都在同一个地方，不跳
+   */
+  private syncBoard(state: DayState, now: number, selected: Spot | null): void {
+    const { boardRing: ring, boardPlate: plate } = this;
+    const board = state.board;
+    this.boardRingPos = null;
+    if (!board || !ring || !plate) return;
+    ring.clear();
+    const ready = board.phase === 'ready';
+    // 拿在手上的那一碟由 syncInHand 画
+    plate.setVisible(ready && selected?.at !== 'board');
+    if (board.phase === 'idle') return;
+    const p = this.spotPos({ at: 'board', index: 0 }, board.item);
+    const scale = this.serveItemScale(board.item);
+    const h = (this.scene.textures.get(itemTexture(board.item)).getSourceImage().height as number) * scale;
+    plate.setTexture(itemTexture(board.item)).setScale(scale).setPosition(p.x, p.y + h / 2);
+    // 跟着切了多久落刀，不看画面的钟：暂停、打烊时规则的时间停了，刀也停
+    const chop = Math.floor(board.elapsedMs / CHOP_EVERY_MS);
+    if (!ready && chop !== this.lastChop) {
+      this.lastChop = chop;
+      if (now >= this.chopQuietUntil) this.squash(this.board, 0.94);
+    }
+    const up = ready && selected?.at === 'board' ? LIFT : 0;
+    this.boardRingPos = this.drawRing(ring, p.x, p.y - h / 2 - up, board.elapsedMs / Math.max(1, this.cutMs), ready, now);
+  }
+
   /** 一朵火苗：下面圆、上面尖，尖头往旁边歪 lean；底在 (0, 0) 附近 */
   private drawFlame(g: Phaser.GameObjects.Graphics, r: number, h: number, color: number, lean: number): void {
     const n = 14;
@@ -554,7 +598,7 @@ export class CounterView {
     const img = this.inHand;
     if (!img) return null;
     const item: ItemId | null =
-      selected?.at === 'pot' && state.pot?.phase === 'ready' ? state.pot.item : selected?.at === 'board' && this.board ? 'lotus' : null;
+      selected?.at === 'pot' && state.pot?.phase === 'ready' ? state.pot.item : selected?.at === 'board' && this.board && (!state.board || state.board.phase === 'ready') ? 'lotus' : null;
     if (!item || !selected) {
       img.setVisible(false);
       return null;
@@ -636,6 +680,7 @@ export class CounterView {
       if (on(this.steamRingPos[i])) return { type: 'steamer', index: i };
     }
     if (on(this.potRingPos)) return { type: 'pot' };
+    if (on(this.boardRingPos)) return { type: 'board' };
     for (let i = 0; i < this.serveTagPos.length; i++) {
       if (on(this.serveTagPos[i])) return { type: 'serve', index: i };
     }
@@ -721,9 +766,13 @@ export class CounterView {
     const h = item ? (this.scene.textures.get(itemTexture(item)).getSourceImage().height as number) * scale : 100 * L.s;
     const up = lifted ? LIFT : 0;
     if (spot.at === 'brew') return { x: L.brewX[spot.index], y: L.brewY - h / 2 - up };
-    // 倒出来的一碗放在炉子跟前；切好的一碟放在案板上面
+    // 倒出来的一碗放在炉子跟前；切好的一碟放在藕前面、案板的前沿上（盘底在案板图高的 BOARD_PLATE_UP 处；
+    // 按图的原始高度算，案板一下一下被压扁时，圈和碟子不跟着跳）
     if (spot.at === 'pot') return { x: L.potX ?? 0, y: L.baseY - h / 2 - up };
-    if (spot.at === 'board') return { x: L.boardX ?? 0, y: L.baseY - (this.board?.displayHeight ?? 0) * 0.35 - h / 2 - up };
+    if (spot.at === 'board') {
+      const boardH = (this.scene.textures.get('lotus_board').getSourceImage().height as number) * L.s;
+      return { x: L.boardX ?? 0, y: L.baseY - boardH * BOARD_PLATE_UP - h / 2 - up };
+    }
     return { x: L.serveX[spot.index], y: L.serveY - h / 2 - up };
   }
 
@@ -981,11 +1030,15 @@ export class CounterView {
   potBusy(): void {
     const pot = this.clayPot;
     if (!pot || this.L.potX === null) return;
-    const x = this.L.potX;
-    this.scene.tweens.killTweensOf(pot);
-    pot.setScale(this.L.s);
+    this.shake(pot, this.L.potX);
+  }
+
+  /** 一样东西左右晃一晃，停在 x */
+  private shake(img: Phaser.GameObjects.Image, x: number): void {
+    this.scene.tweens.killTweensOf(img);
+    img.setScale(this.L.s);
     this.scene.tweens.add({
-      targets: pot, x: { from: x - 4 * this.L.s, to: x + 4 * this.L.s }, duration: 60, yoyo: true, repeat: 2, onComplete: () => pot.setX(x),
+      targets: img, x: { from: x - 4 * this.L.s, to: x + 4 * this.L.s }, duration: 60, yoyo: true, repeat: 2, onComplete: () => img.setX(x),
     });
   }
 
@@ -1007,9 +1060,33 @@ export class CounterView {
     if (this.clayPot) this.steam(this.L.potX ?? 0, this.L.baseY - 60 * this.L.s, 0.8);
   }
 
-  /** 切好一碟糖藕：案板「笃笃」震两下 */
-  boardChop(): void {
-    this.squash(this.board, 0.9, 1);
+  /** 开始切：马上落第一刀（后面几刀在 sync 里一下一下来） */
+  boardStart(): void {
+    this.lastChop = -1;
+    this.chopQuietUntil = 0;
+  }
+
+  /** 还在切时又点了：左右晃一晃 */
+  boardBusy(): void {
+    const x = this.L.boardX;
+    if (!this.board || x === null) return;
+    // 晃完再落下一刀，不然晃到一半就被打断
+    this.chopQuietUntil = this.scene.time.now + 400;
+    this.shake(this.board, x);
+  }
+
+  /** 切好了：案板上闪几下 */
+  boardReadyFlash(): void {
+    if (!this.board) return;
+    const p = this.spotPos({ at: 'board', index: 0 }, 'lotus');
+    const s = this.L.s;
+    this.sparkle(p.x - 36 * s, p.y, 0.8);
+    this.scene.time.delayedCall(120, () => this.sparkle(p.x + 34 * s, p.y - 14 * s, 0.7));
+  }
+
+  /** 端走一碟糖藕：案板轻轻一沉 */
+  boardTaken(): void {
+    this.squash(this.board, 0.96);
   }
 
   /** 一样东西（底边不动）往下一沉再弹回来；again：再来几下 */

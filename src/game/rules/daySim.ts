@@ -36,6 +36,7 @@ import type {
   LoadFailReason,
   LoadResult,
   PotState,
+  BoardState,
   ServeFailReason,
   ServeResult,
   SnackId,
@@ -135,6 +136,11 @@ interface Pot extends PotState {
   perPot: number;
 }
 
+/** 要切一会儿的案板（docs/rules.md 12.3） */
+interface Board extends BoardState {
+  cutMs: number;
+}
+
 /** 现在这一趟船（docs/rules.md 12.4）；等不等（waits）是现算的，因为轻松模式随时会切换 */
 interface Boat extends Omit<BoatState, 'waits' | 'approachMs' | 'dockMs'> {
   tripWaits: boolean;
@@ -183,6 +189,8 @@ export class DaySim {
   private angryCount = 0;
 
   private readonly pot: Pot | null;
+  /** 要切一会儿的案板；没有案板、或者不用等（没写 cutMs）是 null */
+  private readonly board: Board | null;
   private readonly drinkMs: number;
 
   private readonly boatRules: BoatRules | null;
@@ -241,6 +249,9 @@ export class DaySim {
           perPot: Math.max(1, Math.floor(plan.pot.bowls)),
         }
       : null;
+    this.board = plan.board?.cutMs === undefined
+      ? null
+      : { phase: 'idle', item: plan.board.item, elapsedMs: 0, readyAtMs: 0, cutMs: wholeMs(plan.board.cutMs) };
     this.drinkMs = wholeMs(plan.drinkMs ?? DRINK_MS);
     const br = plan.boats?.rules;
     this.boatRules = br
@@ -333,6 +344,7 @@ export class DaySim {
       if (s.phase === 'steaming') consider(s.cookMs - s.elapsedMs);
     }
     if (this.pot?.phase === 'cooking') consider(this.pot.cookMs - this.pot.elapsedMs);
+    if (this.board?.phase === 'cutting') consider(this.board.cutMs - this.board.elapsedMs);
     // 船：靠岸、到时间走、可以挂下一趟（教学停住时都不走）
     if (!this.held) {
       const clock = this.boatClock();
@@ -400,6 +412,8 @@ export class DaySim {
     }
     const pot = this.pot;
     if (pot?.phase === 'cooking') pot.elapsedMs = Math.min(pot.cookMs, pot.elapsedMs + step);
+    const board = this.board;
+    if (board?.phase === 'cutting') board.elapsedMs = Math.min(board.cutMs, board.elapsedMs + step);
     if (!this.held) this.boatClock()?.spend(step);
   }
 
@@ -414,6 +428,7 @@ export class DaySim {
       changed = this.processBrew(events) || changed;
       changed = this.processSteam(events) || changed;
       changed = this.processPot(events) || changed;
+      changed = this.processBoard(events) || changed;
       changed = this.processCool(events) || changed;
       if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
       changed = this.processBoats(events) || changed;
@@ -661,6 +676,16 @@ export class DaySim {
     return true;
   }
 
+  /** 切到时间的一碟糖藕变成切好（docs/rules.md 12.3） */
+  private processBoard(events: DayEvent[]): boolean {
+    const board = this.board;
+    if (!board || board.phase !== 'cutting' || board.elapsedMs < board.cutMs) return false;
+    board.phase = 'ready';
+    board.readyAtMs = this.now;
+    events.push({ type: 'boardReady', item: board.item });
+    return true;
+  }
+
   // ---------------- 变凉（docs/rules.md 3.8） ----------------
 
   /** 这样东西在这一天会不会凉（本来就凉吃的糖藕不会；docs/rules.md 12.3） */
@@ -781,6 +806,13 @@ export class DaySim {
     pot.phase = 'idle';
     pot.elapsedMs = 0;
     pot.readyAtMs = 0;
+  }
+
+  /** 案板上切好的一碟拿走了：回到空着，才能再切 */
+  private takeBoard(board: Board): void {
+    board.phase = 'idle';
+    board.elapsedMs = 0;
+    board.readyAtMs = 0;
   }
 
   /** 从蒸好的蒸笼里拿走最上面一笼；拿完了回到空着 */
@@ -1039,15 +1071,31 @@ export class DaySim {
     return { ok, events };
   }
 
-  /** 点案板（docs/rules.md 12.3）：切好的一碟糖藕马上放到出餐台；满了就不动，画面让玩家拿在手上 */
+  /**
+   * 点案板（docs/rules.md 12.3）：空着 → 开始切一碟；正在切 → boardBusy；
+   * 切好了 → 放到出餐台（出餐台满了：不动，发出 boardCounterFull，画面让玩家拿在手上）。
+   * 没写 cutMs 的一天不用等：点一下就是切好的一碟
+   */
   tapBoard(): { ok: boolean; events: DayEvent[] } {
     const events: DayEvent[] = [];
     const board = this.plan.board;
     if (!board) return { ok: false, events };
+    const cut = this.board;
+    if (cut && cut.phase !== 'ready') {
+      const ok = cut.phase === 'idle';
+      if (ok) {
+        cut.phase = 'cutting';
+        cut.elapsedMs = 0;
+        events.push({ type: 'boardStart', item: cut.item });
+      } else events.push({ type: 'boardBusy' });
+      this.processDue(events);
+      return { ok, events };
+    }
     const to = this.serveSlots.indexOf(null);
     if (to < 0) {
       events.push({ type: 'boardCounterFull' });
     } else {
+      if (cut) this.takeBoard(cut);
       this.serveSlots[to] = board.item;
       this.startCooling(to);
       events.push({ type: 'boardToCounter', to, item: board.item });
@@ -1056,7 +1104,7 @@ export class DaySim {
     return { ok: to >= 0, events };
   }
 
-  /** spot 里放的东西；茶台上只有 empty 算空，蒸笼、陶壶只有 idle 算空，案板上永远有 */
+  /** spot 里放的东西；茶台上只有 empty 算空，蒸笼、陶壶、案板只有 idle 算空（不用等的案板上永远有） */
   private itemAt(spot: Spot): ItemId | null {
     if (spot.at === 'serve') return this.serveSlots[spot.index] ?? null;
     if (spot.at === 'steam') {
@@ -1065,16 +1113,17 @@ export class DaySim {
     }
     // 陶壶、案板都只有一只
     if (spot.at === 'pot') return spot.index === 0 && this.pot && this.pot.phase !== 'idle' ? this.pot.item : null;
-    if (spot.at === 'board') return spot.index === 0 && this.plan.board ? this.plan.board.item : null;
+    if (spot.at === 'board') return spot.index === 0 && this.plan.board && this.board?.phase !== 'idle' ? this.plan.board.item : null;
     const s = this.brew[spot.index];
     return s && s.phase !== 'empty' ? s.tea : null;
   }
 
-  /** 里面有东西的 spot，做好了没有（出餐台上的、案板上现切的都算做好了） */
+  /** 里面有东西的 spot，做好了没有（出餐台上的、不用等的案板都算做好了） */
   private isReady(spot: Spot): boolean {
     if (spot.at === 'brew') return this.brew[spot.index].phase === 'ready';
     if (spot.at === 'steam') return this.steamers[spot.index].phase === 'ready';
     if (spot.at === 'pot') return this.pot?.phase === 'ready';
+    if (spot.at === 'board' && this.board) return this.board.phase === 'ready';
     return true;
   }
 
@@ -1085,7 +1134,8 @@ export class DaySim {
     } else if (spot.at === 'steam') this.takeSteam(this.steamers[spot.index]);
     else if (spot.at === 'brew') this.clearSlot(this.brew[spot.index]);
     else if (spot.at === 'pot' && this.pot) this.takePot(this.pot);
-    // 案板上的不限量，拿走一碟还有
+    else if (spot.at === 'board' && this.board) this.takeBoard(this.board);
+    // 不用等的案板不限量，拿走一碟还有
   }
 
   /** 上菜（docs/rules.md 3.4） */
@@ -1334,6 +1384,9 @@ export class DaySim {
               bowls: this.pot.bowls,
             },
           }
+        : {}),
+      ...(this.board
+        ? { board: { phase: this.board.phase, item: this.board.item, elapsedMs: this.board.elapsedMs, readyAtMs: this.board.readyAtMs } }
         : {}),
       ...(this.boatRules ? { boat: this.boatState() } : {}),
       combo: this.combo,

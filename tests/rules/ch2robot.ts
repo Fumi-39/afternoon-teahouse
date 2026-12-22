@@ -84,7 +84,7 @@ function missing(c: CustomerState): ItemId[] {
   return left;
 }
 
-/** 炉子上的：蒸笼和陶壶，看起来是一回事（要等、做好了不凉、拿完才能再做） */
+/** 炉子上的：蒸笼和陶壶，还有要切一会儿的案板，看起来是一回事（要等、做好了不凉、拿完才能再做） */
 interface Stove {
   item: ItemId;
   spot: Spot;
@@ -190,6 +190,12 @@ class Robot {
         canAdd: false,
       });
     }
+    const cutMs = this.plan.board?.cutMs;
+    if (st.board && cutMs !== undefined) {
+      const b = st.board;
+      const phase = b.phase === 'cutting' ? 'cooking' : b.phase;
+      out.push({ item: b.item, spot: { at: 'board', index: 0 }, phase, count: b.phase === 'idle' ? 0 : 1, leftMs: b.phase === 'cutting' ? cutMs - b.elapsedMs : 0, cookMs: cutMs, canAdd: false });
+    }
     return out;
   }
 
@@ -204,10 +210,10 @@ class Robot {
   }
 
   private isInstant(item: ItemId): boolean {
-    return this.plan.board?.item === item;
+    return this.plan.board?.item === item && this.plan.board.cutMs === undefined;
   }
 
-  /** 接这块牌还要另外做多少：炉子上的一样算 2，现泡的茶算 1，案板上现切的不算 */
+  /** 接这块牌还要另外做多少：炉子上的一样算 2，现泡的茶、要切一会儿的糖藕算 1，不用等的案板不算 */
   private cardCost(st: DayState, items: ItemId[]): number {
     const have = this.stock(st);
     const use = (item: ItemId) => {
@@ -217,7 +223,7 @@ class Robot {
     };
     for (const c of st.customers) if (c.phase === 'waiting') for (const item of missing(c)) use(base(item));
     let cost = 0;
-    for (const item of items) if (!use(base(item)) && !this.isInstant(base(item))) cost += isTea(item) ? 1 : 2;
+    for (const item of items) if (!use(base(item)) && !this.isInstant(base(item))) cost += isTea(item) || base(item) === 'lotus' ? 1 : 2;
     return cost;
   }
 
@@ -402,6 +408,7 @@ class Robot {
   }
 
   private tapStove(s: Stove): DayEvent[] {
+    if (s.spot.at === 'board') return this.sim.tapBoard().events;
     return s.spot.at === 'pot' ? this.sim.tapPot().events : this.sim.tapSteamer(s.spot.index).events;
   }
 

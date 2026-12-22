@@ -105,6 +105,9 @@ const SHOT_LIST: Ch2Shot[] = [
   { name: '18-boat-left', when: (s, p) => p?.st.boat != null && s.st.boat === null && !p.st.boat.full, delay: 500 },
   { name: '19-boatman', when: (s) => s.st.customers.some((c) => c.kind === 'boatman' && c.phase === 'waiting'), delay: 300 },
   { name: '20-porter', when: (s) => s.st.customers.some((c) => c.kind === 'porter' && c.phase === 'waiting') && s.st.boat != null, delay: 200 },
+  { name: '22-cutting', when: (s) => s.st.board?.phase === 'cutting' && s.st.board.elapsedMs > 700 },
+  { name: '23-cut-ready', when: (s) => s.st.board?.phase === 'ready', delay: 200 },
+  { name: '24-board-in-hand', when: (s) => s.selected?.at === 'board', delay: 60 },
   { name: '21-hand-on-card', when: (s) => s.hand && /船/.test(s.toast) && s.st.boat?.cards.length === 2 && s.st.boat.accepted === null, delay: 60 },
 ];
 

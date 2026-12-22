@@ -222,7 +222,7 @@ export class DayScene extends Phaser.Scene {
       layers: this.plan.steamLayers,
       fire: has('fire') && (this.plan.steamers?.length ?? 0) > 0,
       kettle: has('kettle') ? 'kettle_brass' : undefined,
-      ...(this.pavilion ? { teas: this.teas, pot: this.plan.pot, board: this.plan.board !== undefined } : {}),
+      ...(this.pavilion ? { teas: this.teas, pot: this.plan.pot, board: this.plan.board } : {}),
     });
     if (this.plan.boats) {
       this.boatView = new BoatView(this, this.L);
@@ -582,8 +582,13 @@ export class DayScene extends Phaser.Scene {
         break;
       }
       case 'board': {
-        // 案板（12.3）：不用等，点一下就是一碟，放到出餐台；出餐台满了拿在手上，拿着的再点一下放下
+        // 案板（12.3），和陶壶一样：空着点一下开始切；切好了点一下端到出餐台，出餐台满了就拿在手上，拿着的再点一下放下；
+        // 还在切：晃一晃（手上拿着的东西都不放下）
         if (!this.plan.board) return;
+        if (st.board && st.board.phase !== 'ready') {
+          this.handle(this.sim.tapBoard().events);
+          break;
+        }
         const holding = this.selected?.at === 'board';
         if (!holding || st.serve.includes(null)) {
           const r = this.sim.tapBoard();
@@ -660,7 +665,7 @@ export class DayScene extends Phaser.Scene {
           this.tip(this.words.bucketFirst);
           return;
         }
-        // 案板上现切的一碟：倒掉没有意义（12.3），放下就好
+        // 案板上切好的一碟：倒掉没有意义（12.3），放下就好
         if (this.selected.at === 'board') {
           services.audio.playSfx('tap');
           this.select(null);
@@ -916,7 +921,7 @@ export class DayScene extends Phaser.Scene {
     const st = this.sim.state;
     if (spot.at === 'serve') return st.serve[spot.index] ?? null;
     if (spot.at === 'pot') return st.pot && st.pot.phase !== 'idle' ? st.pot.item : null;
-    if (spot.at === 'board') return this.plan.board?.item ?? null;
+    if (spot.at === 'board') return st.board?.phase === 'idle' ? null : (this.plan.board?.item ?? null);
     if (spot.at === 'steam') {
       const m = st.steam[spot.index];
       return m && m.phase !== 'idle' ? m.item : null;
@@ -1043,15 +1048,31 @@ export class DayScene extends Phaser.Scene {
           this.counter.potReadyFlash();
           audio.playSfx('ready');
           // 一壶三碗、在炉上不凉：排在别的提示后面说也还用得上（轮到时已经倒完了就下一壶再说）
-          this.hint('ch2-potReady', CH2_HINTS.potReady, { x: L.potX ?? 0, y: L.baseY + 6 }, true, () => this.sim.state.pot?.phase === 'ready');
+          this.hint('ch2-potReady', CH2_HINTS.potReady, { x: L.potX ?? 0, y: L.baseY + 6 }, true, () => this.sim.state.pot?.phase === 'ready' && this.selected?.at !== 'pot');
           break;
         }
         case 'potToCounter':
           this.counter.potPour();
           this.toServe({ at: 'pot', index: 0 }, e.to, e.item, e.left > 0);
           break;
+        case 'boardStart':
+          this.counter.boardStart();
+          audio.playSfx('tap');
+          break;
+        case 'boardBusy':
+          this.counter.boardBusy();
+          audio.playSfx('wrong', { volume: 0.7 });
+          this.tip(CH2_HINTS.cutBusy);
+          break;
+        case 'boardReady': {
+          // 出餐台满着、点了是拿在手上的：「端到出餐台」就收，让「出餐台满了」那句说（陶壶那句也一样）
+          this.counter.boardReadyFlash();
+          audio.playSfx('ready');
+          this.hint('ch2-cutReady', CH2_HINTS.cutReady, { x: L.boardX ?? 0, y: L.baseY + 6 }, true, () => this.sim.state.board?.phase === 'ready' && this.selected?.at !== 'board');
+          break;
+        }
         case 'boardToCounter':
-          this.counter.boardChop();
+          this.counter.boardTaken();
           this.toServe({ at: 'board', index: 0 }, e.to, e.item, false);
           break;
         case 'drinking': {
@@ -1466,8 +1487,8 @@ export class DayScene extends Phaser.Scene {
       this.hint('ch2-pot', CH2_HINTS.pot, above(clayPot), false, () => this.sim.state.pot?.phase === 'idle' && this.wanted('gingerTea'));
     }
     if (order.some((it) => it === 'lotus' || it === 'lotusHoney') && board) {
-      const none = () => !this.sim.state.serve.some((it) => it === 'lotus' || it === 'lotusHoney') && (this.wanted('lotus') || this.wanted('lotusHoney'));
-      this.hint('ch2-board', CH2_HINTS.board, above(board), false, none);
+      const none = () => this.sim.state.board?.phase === 'idle' && !this.sim.state.serve.some((it) => it === 'lotus' || it === 'lotusHoney') && (this.wanted('lotus') || this.wanted('lotusHoney'));
+      this.hint('ch2-cut', CH2_HINTS.cut, above(board), false, none);
     }
   }
 

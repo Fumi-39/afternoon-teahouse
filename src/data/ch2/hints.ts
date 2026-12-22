@@ -8,7 +8,8 @@ export const CH2_HINTS = {
   smokedBean: '熏豆茶在右边这个罐子里。',
   pot: '姜枣茶要煮：点一下陶壶，一壶三碗。',
   potReady: '煮好了！点一下陶壶，倒一碗到出餐台。',
-  board: '糖藕不用等：点一下案板，切好一碟。',
+  cut: '糖藕要现切：点一下案板，切一碟。',
+  cutReady: '切好了！再点一下案板，端到出餐台。',
   /** 教学船：只有一块牌 */
   boatFirst: '船来买东西：拿起做好的，再点船牌。',
   boatTwo: '来了两条船，只能接一条，挑一块牌吧！',
@@ -26,6 +27,7 @@ export const CH2_HINTS = {
   boatCold: '凉了，船家不要：倒进小木桶，再做一份。',
   notReady: '这一样还没做好，等一等。',
   potBusy: '还在煮呢，小圆圈转满一圈就好了。',
+  cutBusy: '还在切呢，小圆圈转满一圈就好了。',
   drinking: '正吃着呢，等再点了单，再端过去。',
 
   // ---- 每次都说（不记存档）----
@@ -72,7 +74,9 @@ export const LEARNED_BY: Partial<Record<DayEvent['type'], string[]>> = {
   toCounter: ['hint-place'],
   potStart: ['ch2-pot'],
   potToCounter: ['ch2-potReady'],
-  boardToCounter: ['ch2-board'],
+  // 试玩第 1 版的编号是 ch2-board（「糖藕不用等」）；规则变了换个编号，看过那一句的也再说一次
+  boardStart: ['ch2-cut'],
+  boardToCounter: ['ch2-cutReady'],
   drizzled: ['ch2-honey', 'ch2-potHeld'],
   boatLoaded: ['ch2-boatFirst'],
 };

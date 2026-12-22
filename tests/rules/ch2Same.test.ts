@@ -72,7 +72,8 @@ function readyItems(st: DayState, plan: DayPlan): { spot: Spot; item: ItemId }[]
   st.brew.forEach((b, index) => { if (b.phase === 'ready' && b.tea && !st.heat.brew[index].cold) out.push({ spot: { at: 'brew', index }, item: b.tea }); });
   st.steam.forEach((s, index) => { if (s.phase === 'ready') out.push({ spot: { at: 'steam', index }, item: s.item }); });
   if (st.pot?.phase === 'ready') out.push({ spot: { at: 'pot', index: 0 }, item: st.pot.item });
-  if (plan.board) out.push({ spot: { at: 'board', index: 0 }, item: plan.board.item });
+  // 要切一会儿的案板（写了 cutMs）：切好了才有
+  if (plan.board && (!st.board || st.board.phase === 'ready')) out.push({ spot: { at: 'board', index: 0 }, item: plan.board.item });
   return out;
 }
 
@@ -105,8 +106,12 @@ function usefulActs(st: DayState, plan: DayPlan, seesBoat: boolean): Act[] {
   st.heat.brew.forEach((h, index) => { if (h.cold) acts.push({ do: 'discard', spot: { at: 'brew', index } }); });
   for (const item of wanted) {
     if (teasOf(plan).includes(item as TeaId)) acts.push({ do: 'canister', tea: item as TeaId });
-    if (item === 'lotusHoney') acts.push({ do: 'board' });
+    if (item === 'lotusHoney' && !st.board) acts.push({ do: 'board' });
   }
+  // 有人（或船牌）要糖藕就切一碟；切好了还没端走的，先放到出餐台
+  const cards = seesBoat ? (st.boat?.cards.flatMap((c) => c.items) ?? []) : [];
+  const lotus = [...wanted, ...cards].some((x) => x === 'lotus' || x === 'lotusHoney');
+  if (st.board?.phase === 'ready' || (st.board?.phase === 'idle' && lotus)) acts.push({ do: 'board' });
   if (st.brew.some((b) => b.phase === 'leaves')) acts.push({ do: 'kettle' });
   st.steam.forEach((s, index) => { if (s.phase !== 'steaming') acts.push({ do: 'steamer', index }); });
   if (st.pot && st.pot.phase !== 'cooking') acts.push({ do: 'pot' });
@@ -300,7 +305,7 @@ for (const plan of Object.values(TRIAL_DAYS)) {
 
 test('上面几局合起来，第二章的每一种事件都碰到过（没碰到就等于没比）', () => {
   const need = [
-    'potStart', 'potReady', 'potToCounter', 'boardToCounter', 'drizzled', 'drinking', 'orderMore',
+    'potStart', 'potReady', 'potToCounter', 'boardStart', 'boardBusy', 'boardReady', 'boardToCounter', 'boardCounterFull', 'drizzled', 'drinking', 'orderMore',
     'boatsShown', 'boatAccepted', 'boatLoaded', 'boatPaid', 'boatDocked', 'boatsLeft full', 'boatsLeft partial', 'boatsLeft skipped',
     'steamReady', 'teaReady', 'cooled', 'paid', 'angry', 'customerQueue', 'customerSeat',
   ];

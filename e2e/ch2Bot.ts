@@ -133,7 +133,7 @@ function itemAt(st: DayState, spot: Spot): ItemId | null {
   switch (spot.at) {
     case 'serve': return st.serve[spot.index] ?? null;
     case 'pot': return st.pot?.phase === 'ready' ? st.pot.item : null;
-    case 'board': return 'lotus';
+    case 'board': return st.board && st.board.phase !== 'ready' ? null : 'lotus';
     case 'steam': return st.steam[spot.index]?.phase === 'ready' ? st.steam[spot.index].item : null;
     default: return st.brew[spot.index]?.phase === 'ready' ? st.brew[spot.index].tea : null;
   }
@@ -255,7 +255,12 @@ function decide(s: Ch2Snap, m: Mem): Tap | null {
   if (m.opt.fill && m.fill !== 'done' && ginger && st.pot?.phase === 'ready' && !st.serve.includes('gingerTea') && !sel) {
     if (free) {
       m.fill = 'filling';
-      return { p: at(L.boardX), why: '放满出餐台：切糖藕', ok: (a) => a.st.serve.filter(Boolean).length > st.serve.filter(Boolean).length };
+      // 还在切：等它切好
+      if (st.board?.phase === 'cutting') return null;
+      return {
+        p: at(L.boardX), why: '放满出餐台：切糖藕',
+        ok: (a) => a.st.serve.filter(Boolean).length > st.serve.filter(Boolean).length || (st.board?.phase === 'idle' && a.st.board?.phase !== 'idle'),
+      };
     }
     m.fill = 'done';
     return { p: at(L.potX), why: '出餐台满了，直接从陶壶拿', ok: (a) => a.selected?.at === 'pot', tag: '出餐台满了拿陶壶' };
@@ -307,12 +312,13 @@ function decide(s: Ch2Snap, m: Mem): Tap | null {
     if (it === 'gingerTea' && st.pot?.phase === 'ready') return out(L.potX, { at: 'pot', index: 0 }, it);
     const m2 = st.steam.findIndex((x) => x.phase === 'ready' && x.item === it);
     if (m2 >= 0) return out(L.steamerX[m2], { at: 'steam', index: m2 }, it);
-    if (base(it) === 'lotus' && !(it === 'lotusHoney' && (!free || have.includes('lotus')))) return out(L.boardX, { at: 'board', index: 0 }, 'lotus');
+    if (base(it) === 'lotus' && st.board?.phase !== 'idle' && st.board?.phase !== 'cutting' && !(it === 'lotusHoney' && (!free || have.includes('lotus')))) return out(L.boardX, { at: 'board', index: 0 }, 'lotus');
   }
 
   // ---- 炉子：缺了就做，空着就先备上 ----
   const n = (it: ItemId) => lack.filter((x) => x === it).length;
   if (st.pot?.phase === 'idle') return { p: at(L.potX), why: '煮一壶姜枣茶', ok: (a) => a.st.pot?.phase !== 'idle' };
+  if (st.board?.phase === 'idle') return { p: at(L.boardX), why: '切一碟糖藕', ok: (a) => a.st.board?.phase !== 'idle' };
   for (let i = 0; i < st.steam.length; i++) {
     const q = st.steam[i];
     if (q.phase === 'idle' || (q.phase === 'steaming' && q.count < s.layers && n('dingsheng') > q.count)) {

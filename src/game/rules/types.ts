@@ -148,12 +148,20 @@ export interface DayPlan {
   /** 泥炉上的陶壶（第二章，docs/rules.md 12.2）；不写就没有 */
   pot?: PotPlan;
   /** 切糖藕的案板（第二章，docs/rules.md 12.3）；不写就没有 */
-  board?: { item: BoardItemId };
+  board?: BoardPlan;
   /** 续点的客人（PlannedCustomer.then）坐着喝多久（毫秒，不写是 6000） */
   drinkMs?: number;
   /** 挑船（第二章，docs/rules.md 12.4）；不写就没有船 */
   boats?: { rules: BoatRules; trips: BoatTrip[] };
   customers: PlannedCustomer[];
+}
+
+/** 案板的设定（docs/rules.md 12.3） */
+export interface BoardPlan {
+  /** 切什么 */
+  item: BoardItemId;
+  /** 切一碟要多久（毫秒）。不写就是不用等、不限量，点一下就是一碟（试玩第 1 版的规则） */
+  cutMs?: number;
 }
 
 /** 一只蒸笼的设定 */
@@ -164,7 +172,7 @@ export interface SteamerPlan {
   cookMs: number;
 }
 
-/** 一样东西放在哪里（steam：那只蒸笼里最上面的一笼；pot：陶壶里的一碗；board：案板上现切的一碟。后两样只有一个，index 总是 0） */
+/** 一样东西放在哪里（steam：那只蒸笼里最上面的一笼；pot：陶壶里的一碗；board：案板上切好的一碟。后两样只有一个，index 总是 0） */
 export type Spot =
   | { at: 'brew'; index: number }
   | { at: 'serve'; index: number }
@@ -207,6 +215,16 @@ export interface PotState {
   readyAtMs: number;
   /** ready：壶里还有几碗；别的时候是 0 */
   bowls: number;
+}
+
+/** 案板（docs/rules.md 12.3）：一次切一碟，切好的放在案板上，拿走了才能再切 */
+export interface BoardState {
+  phase: 'idle' | 'cutting' | 'ready';
+  item: BoardItemId;
+  /** cutting：已经切了多久（毫秒） */
+  elapsedMs: number;
+  /** ready：什么时刻切好的（当天时间，毫秒） */
+  readyAtMs: number;
 }
 
 /** 一块船牌（docs/rules.md 12.4） */
@@ -297,6 +315,8 @@ export interface DayState {
   money: { income: number; tips: number; comboBonus: number; total: number; boatReward?: number };
   /** 陶壶（没有陶壶的一天没有这一项） */
   pot?: PotState;
+  /** 案板（没有案板的一天、切起来不用等的一天没有这一项） */
+  board?: BoardState;
   /** 现在这一趟船；没有船在是 null（没有船的一天没有这一项） */
   boat?: BoatState | null;
   combo: number;
@@ -352,6 +372,10 @@ export type DayEvent =
   /** 倒了一碗到出餐台第 to 格，壶里还剩 left 碗 */
   | { type: 'potToCounter'; to: number; item: PotItemId; left: number }
   | { type: 'potCounterFull' }
+  /** 开始切一碟；还在切时又点了；切好了（只有写了 cutMs 的一天才有这三种） */
+  | { type: 'boardStart'; item: BoardItemId }
+  | { type: 'boardBusy' }
+  | { type: 'boardReady'; item: BoardItemId }
   | { type: 'boardToCounter'; to: number; item: BoardItemId }
   | { type: 'boardCounterFull' }
   /** 头几样上齐了，坐着喝 ms 毫秒，等会儿续点 */

@@ -538,8 +538,8 @@ sim.result();                       // 结算（见 types.ts 的 DayResult）；
 
 ## 12. 第二章的新规则（v11，试玩版；`src/data/ch2/`）
 
-> 设计见 `docs/ch2_design.md`。**原则照旧**：都是「加」的。`plan` 里不写 `pot`、`board`、`boats`，客人不写 `then`、`staysCalm` 的一天，事件、`state`、`result()` 和 v10 一个字都不变（`state` 里连 `pot`、`boat`、`money.boatReward` 这几项都没有，`result()` 里没有 `boats`）。
-> 数值是试算出来的初稿（机器人算的，没有人试过），Fumi 试玩以后再定。
+> 设计见 `docs/ch2_design.md`。**原则照旧**：都是「加」的。`plan` 里不写 `pot`、`board`、`boats`，客人不写 `then`、`staysCalm` 的一天，事件、`state`、`result()` 和 v10 一个字都不变（`state` 里连 `pot`、`board`、`boat`、`money.boatReward` 这几项都没有，`result()` 里没有 `boats`）。
+> 数值是机器人试算的；Fumi 2026-12-23 试过第 1 版，说难度不用改（12.8）。
 
 ### 12.1 菜单和客人（`src/data/ch2/catalog.ts`，两章的东西都在里面）
 
@@ -571,8 +571,17 @@ sim.result();                       // 结算（见 types.ts 的 DayResult）；
 - 和点蒸笼一样，不管成不成都把「现在」到点的事处理一遍。没有陶壶的一天：`ok: false`，没有事件，什么都不处理。
 
 ### 12.3 糖藕和案板（`plan.board`，`tapBoard()`）
-- **点案板**：切好的一碟原味糖藕马上放到出餐台编号最小的空格，发出 `boardToCounter`（带 `to`、`item`），`ok: true`。不用等，不限量。出餐台满了：发出 `boardCounterFull`，`ok: false`，画面让玩家拿在手上。处理到点的事、没有案板时怎样，都和陶壶一样。
-- `Spot` 是 `{ at: 'board', index: 0 }`：现切的一碟，永远有。可以直接端给客人、装船；倒掉没有意义（`ok: false`，没有事件）。
+> 2026-12-23 改的：试玩第 1 版里糖藕不用等，点一下就是一碟。Fumi 试玩以后想加一个切藕的时间，「就像泡茶一样，稍微转一小圈」。
+
+- 一次切一碟，切 `cutMs` 毫秒（现在是 2000，比泡茶的 3000 短一点）。不受升级、轻松模式影响，「小伙计」也不管它。状态（`state.board`）：`idle`（空）→ `cutting`（在切）→ `ready`（切好了，放在案板上）。
+- **点案板**：
+  - `idle`：开始切，发出 `boardStart`，`ok: true`。
+  - `cutting`：什么都不变，发出 `boardBusy`，`ok: false`。切满以后变成 `ready`，发出 `boardReady`。
+  - `ready`：这一碟放到出餐台编号最小的空格，发出 `boardToCounter`（带 `to`、`item`），`ok: true`，回到 `idle`，要再点才切下一碟。出餐台满了：什么都不变，发出 `boardCounterFull`，`ok: false`，画面让玩家拿在手上。
+  - 处理到点的事、没有案板时怎样，都和陶壶一样。
+- `Spot` 是 `{ at: 'board', index: 0 }`：案板上的那一碟。空着是 `empty`，还在切是 `notReady`；切好了可以直接端给客人、装船（案板回到 `idle`）；倒掉没有意义（`ok: false`，没有事件）。
+- 所以可以趁空先切好一碟放在案板上（不会凉），再加上出餐台上的几碟。
+- `plan.board` 里不写 `cutMs` 就还是老规则：不用等、不限量，点一下就是一碟，`state` 里没有 `board` 这一项，没有 `boardStart`、`boardBusy`、`boardReady`。现在没有哪一天这样写。真要改回去：拿掉 `cutMs`，再把提示的字、说提示的条件（`DayScene.stationHints`）和 `ch2Board`、`ch2Same` 两份测试里的几条一起改。
 - **不会凉**：`catalog` 里写了 `neverCools` 的东西，放在哪里都不会凉：不发 `cooled`，`heat` 一直是 `{ warmth: 1, cold: false }`。
 - **淋蜜**（3.7 的 `drizzle`）：有蜜罐时，出餐台上的 `lotus` 淋成 `lotusHoney`，还在原来那一格，发出 `drizzled`（带 `slot` 和 `item: 'lotusHoney'`；淋桂花糕的 `drizzled` 照旧只有 `slot`）。不成的原因和顺序不变：案板上的是 `notOnCounter`。
 
@@ -617,14 +626,14 @@ sim.result();                       // 结算（见 types.ts 的 DayResult）；
 - **不会走**（船伯）：耐心和别人一样减，但最少剩 1 毫秒（一个茶杯，和轻松模式一样），不会生气走掉，在门口排队时也一样。
 
 ### 12.6 同一时刻的顺序
-第 9 节的顺序里加两步：⑤ 蒸好的后面是**陶壶煮好**；⑦ 的后面是 ⑧ **船**（靠岸 → 到时间走 → 挂下一趟）。一轮里有变化就再来一轮，和以前一样。`tick` 一次走很长和分成很多小步，结果照样要一样（新事件 `potReady`、`drinking`、`orderMore`、`boatsShown`、`boatDocked`、`boatsLeft` 也要比）。
+第 9 节的顺序里加三步：⑤ 蒸好的后面是**陶壶煮好**，再后面是**糖藕切好**；⑦ 的后面是 ⑧ **船**（靠岸 → 到时间走 → 挂下一趟）。一轮里有变化就再来一轮，和以前一样。`tick` 一次走很长和分成很多小步，结果照样要一样（新事件 `potReady`、`boardReady`、`drinking`、`orderMore`、`boatsShown`、`boatDocked`、`boatsLeft` 也要比）。
 
 ### 12.7 接口
 ```ts
 sim.tapPot();                            // { ok, events }
 sim.tapBoard();                          // { ok, events }
 sim.load({ at: 'serve', index: 0 }, 1);  // 装进第 1 块牌：LoadResult
-sim.state.pot; sim.state.boat;           // 见 types.ts 的 PotState、BoatState
+sim.state.pot; sim.state.board; sim.state.boat;  // 见 types.ts 的 PotState、BoardState、BoatState
 ```
 
 ### 12.8 试玩的两天（`src/data/ch2/trialDays.ts`）
@@ -633,13 +642,15 @@ sim.state.pot; sim.state.boat;           // 见 types.ts 的 PotState、BoatStat
 
 | | 客人 | 船 | 满分 | 一星 | 二星 | 三星 |
 |---|---|---|---|---|---|---|
-| 练手 | 11 | 3 趟 | 689 | 260 | 380 | 640 |
+| 练手 | 11 | 3 趟 | 689 | 250 | 380 | 640 |
 | 热闹 | 21 | 4 趟 | 1252 | 430 | 700 | 1170 |
 
-- 都是机器人算的（`node tools/botplay-ch2.ts`，`tests/rules/ch2Days.test.ts` 守着），还没有人试过，等 Fumi 试玩以后再定。
+- 都是机器人算的（`node tools/botplay-ch2.ts`，`tests/rules/ch2Days.test.ts` 守着）。
+- **Fumi 2026-12-23 试过第 1 版**：带着四样升级、东西提前备好，两天都是满分（689、1252）；说挑船有意思，难度不用改；不带升级的话定胜糕明显不够用。
+- **第 2 版糖藕要切 2 秒**：满分、二星、三星都不变，练手的一星从 260 放宽到 250（3 秒点一下的只挣得到 259）。机器人会安排、不带升级：0.6～0.7 秒一下几乎不变，0.8 秒一下练手平均 673 → 638（三星从 24 次里 22 次变成 15 次），热闹 1140 → 1125，三星从 24 次里 7 次变成 0 次。带四样升级：0.7 秒以内几乎不变；再慢就看得出来了，热闹那天 0.8 秒一下 1228 → 1211（三星 24 次 → 20 次）、0.9 秒一下 1187 → 1124（17 次 → 0 次）。原因是每碟多点一下、多等 2 秒。Fumi 打的是满分，先不放宽；后面正式的四天照新规则重新算目标。
 - **三星**：练手照第一章的口径，比满分少 49 文。热闹那天少 82 文：照少 50 文定（1200）的话，不带小铺升级几乎要 0.6 秒点对一下才够。
-- **两星**：1.2 秒一下照常玩、看着挑船，稳拿；热闹那天一条船都不接，不够。
-- **「挑」值多少**（热闹，不带升级，0.6～1.0 秒一下、会安排）：看着挑平均 1124，比总接糕多 196，比总接姜枣茶多 129，比一条都不接多 316。
+- **两星**：1.2 秒一下照常玩、看着挑船，稳拿；热闹那天一条船都不接，不带升级不够（带四样升级偶尔刚好够）。
+- **「挑」值多少**（热闹，不带升级，0.6～1.0 秒一下、会安排）：看着挑平均 1106，比总接糕多 185，比总接姜枣茶多 118，比一条都不接多 298（第 2 版重算的）。
 - **知道、先不改**：一直等着的船会占着埠头，后面的船就来不了。轻松模式里手慢的话，热闹那天四趟只来得了三趟；练手的教学船一直不装，后面两趟也看不到。Fumi 试过以后再看要不要改。
 
 ### 12.9 茶亭里第一次的提示（画面那一层的做法，不是规则；`src/scenes/day/hintQueue.ts`）

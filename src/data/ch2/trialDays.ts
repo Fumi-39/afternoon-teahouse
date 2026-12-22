@@ -1,5 +1,5 @@
 // 第二章「挑船」试玩版的两天（docs/rules.md 12.8）。只在试玩版里用（isTrial），不进第一章的 DAYS。
-// 数值是机器人用真规则试算的（tools/botplay-ch2.ts，tests/rules/ch2Days.test.ts 守着），还没有人试过，Fumi 试玩以后再定。
+// 数值是机器人用真规则试算的（tools/botplay-ch2.ts，tests/rules/ch2Days.test.ts 守着）；Fumi 2026-12-23 试过第 1 版，说难度不用改。
 // 目标的口径和第一章一样（docs/rules.md 8.6）：三星约「不买东西的满分」少 50 文（热闹那天少 82 文）；两星是一般手速照常玩够得着；
 // 一星是很慢（3 秒一下）也有
 import type { BoatRules, DayPlan, ItemId } from '../../game/rules/types.ts';
@@ -16,7 +16,8 @@ const PAVILION = {
   brewMs: 3000,
   steamers: [{ item: 'dingsheng' as const, cookMs: 8000 }],
   pot: { item: 'gingerTea' as const, cookMs: 9000, bowls: 3 },
-  board: { item: 'lotus' as const },
+  // 2026-12-23 Fumi 试玩第 1 版以后加的：糖藕也要现切，像泡茶一样转一小圈（泡茶 3 秒，切藕短一点）
+  board: { item: 'lotus' as const, cutMs: 2000 },
   honey: true,
   queueSpots: 1,
   coolMs: 15000,
@@ -35,7 +36,8 @@ export const PRACTICE: DayPlan = {
   ...PAVILION,
   day: 7,
   // 满分 689。两星放宽：1.5 秒一下、随便怎么挑船都够
-  targets: [260, 380, 640],
+  // 一星 2026-12-23 从 260 放宽到 250：糖藕改成要切 2 秒以后，3 秒点一下的机器人只挣得到 259
+  targets: [250, 380, 640],
   boats: {
     rules: RULES,
     trips: [
@@ -109,7 +111,7 @@ export const BUSY: DayPlan = {
 };
 
 /** 试玩版的第几版，写在试玩页右上角（和正式游戏的版本号分开，看得出打开的是新的还是旧的）。每更新一次试玩版就加 1 */
-export const TRIAL_ROUND = 1;
+export const TRIAL_ROUND = 2;
 
 export const TRIAL_DAYS: Record<number, DayPlan> = { [PRACTICE.day]: PRACTICE, [BUSY.day]: BUSY };
 
