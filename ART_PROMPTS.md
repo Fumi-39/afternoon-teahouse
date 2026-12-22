@@ -1183,3 +1183,19 @@ The same small wooden river boat as in the reference image, as a single separate
 ```
 The same kind of small wooden river boat as in the reference image, as a single separate object: seen from the side and very slightly from above, exactly the same viewing angle, with its bow pointing to the LEFT, but clearly a different boat. A slender honey-brown wooden hull with a gently raised bow, a lower rounded canopy of darker woven bamboo amidships, and at the bow a thin pole with a clear indigo-blue SQUARE flag, big enough to recognize at a small size. The open foredeck is heaped with round green cabbages, orange pumpkins and white radishes. At the stern stands one friendly chibi boatwoman, about 2.5 heads tall, in a cone-shaped bamboo hat over a plain light-blue headscarf, a grey-green cotton jacket and dark trousers, smiling, holding a long sculling oar that slants down behind the boat. The hull is drawn complete down to a clean, gently curved waterline at the bottom edge; draw NO water, no ripples, no splash and no reflection. No text on the flag or anywhere else.
 ```
+
+---
+
+## 21. E2：第二章正式的图（2026-12-23 起，第二章第 ② 步）
+
+Fumi 2026-12-23 试玩「挑船」第 1 版：两天都打到满分，「挺有意思的」，难度不改；河和船的样张没问题。秋装排除 3 号，**1 号、2 号都可以，但毛线袜配裙子太奇怪，要改成裤袜**。
+小克定：两套都用，看天气换：晴天穿毛衣加围巾（2 号），大雾、下雨、傍晚穿大衣（1 号）。
+
+### E2-1　秋装改裤袜（改图：1 号、2 号，各两种颜色）
+以后她的每一个动作都照这一版的腿画。改图时 Astra 会把整张画都稍微重画，所以只取腿那一块拼回原图（`STYLE.md` 第 6 节「只改一小块」的办法）。
+参考图（1 张）：1 号用 `art_inbox/e1-2a_student_autumn_v1.png`，2 号用 `art_inbox/e1-2b_student_autumn_v1.png`。透明背景，OBJECT，比例和参考图一样。
+```
+Repaint the attached image exactly as it is, with one single change: her legwear. She no longer wears thick knitted wool stockings. Instead she wears ordinary smooth, opaque, fine-knit school tights in one flat, even color: [COLOR]. The surface of the tights is completely plain and smooth, like soft matte fabric painted with one gentle watercolor wash: a slightly lighter soft edge on the left where the sunlight falls, a slightly deeper tone on the right and between the legs, and nothing else. NO knitted texture, NO ribs, NO cable pattern, NO vertical lines, NO wool, NO folds, NO socks, NO seam, no shine. The tights run without a break from under the hem of the skirt straight down into the shoes. The shape, thickness and position of both legs stay exactly the same.
+Everything else must stay exactly the same and in exactly the same place: her face, hair, ribbons, clothes, skirt, backpack, flower charm, hands, shoes, pose, size, outlines, light and colors.
+```
+`[COLOR]`：a 色 `soft warm black, like dark charcoal with a hint of brown`；b 色 `warm cocoa brown`。
