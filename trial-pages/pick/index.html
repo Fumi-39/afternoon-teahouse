@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>第二章的图 · 请 Fumi 挑</title>
+<link rel="icon" href="../../../icons/icon-192.png">
+<!-- 这一页是 tools/ch2_pick_page.py 生成的，要改去改那里 -->
+<style>
+  /* 对照页：只给 Fumi 挑图用，不是游戏的一部分。样子照第一章的样张页，不用任何外部文件 */
+  :root { --ink: #4a2e1c; --paper: #fbf3e4; --card: #fffaf0; --line: #e4d3b6; --red: #b8352a; --green: #3f7d6b; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.7 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  h2 { font-size: 22px; margin: 44px 0 6px; padding-left: 12px; border-left: 6px solid var(--red); }
+  h3 { font-size: 19px; margin: 0 0 4px; }
+  p, li { margin: 6px 0; }
+  .sub, .where, .note { color: #7a5a40; }
+  .where { margin: 0 0 6px; font-size: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+  .card.pick { border: 2px solid var(--red); }
+  a.go { display: flex; align-items: center; min-height: 56px; margin: 10px 0; padding: 8px 14px; font-weight: 600; color: #fff; background: var(--green); border-radius: 12px; text-decoration: none; }
+  nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  nav a { display: flex; align-items: center; min-height: 48px; padding: 4px 14px; color: var(--green); background: #fff; border: 2px solid var(--green); border-radius: 12px; text-decoration: none; font-weight: 600; }
+  figure { margin: 0; }
+  figure > a { display: block; }
+  img { display: block; width: 100%; height: auto; border-radius: 10px; background: #ecd6b6; }
+  figcaption { font-size: 16px; color: #6b4b33; margin-top: 4px; }
+  .pair { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 12px 0; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 12px; margin: 16px 0; }
+  .cands { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: start; }
+  .cands.n3 { grid-template-columns: 1fr 1fr 1fr; }
+  .cands.wide, .cands.strip { grid-template-columns: 1fr; }
+  /* 红框 = 游戏里现在用的；绿框 = 刚点了想换的 */
+  .cand > a { border: 4px solid transparent; border-radius: 14px; }
+  .cand.now > a { border-color: var(--red); }
+  .cand.want > a { border-color: var(--green); }
+  button { font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: 12px; }
+  .cand button { width: 100%; min-height: 48px; margin-top: 6px; padding: 4px 6px; color: var(--green); background: #fff; border: 2px solid var(--green); }
+  .cand button small { font-size: 16px; font-weight: 400; margin-left: 6px; }
+  .n3 .cand button { min-height: 64px; line-height: 1.4; }
+  .n3 .cand button small { display: block; margin: 0; }
+  .cand.now button { color: var(--red); border-color: var(--red); }
+  .cand button[aria-pressed="true"] { color: #fff; background: var(--green); }
+  .cand.now button[aria-pressed="true"] { background: var(--red); }
+  .none { min-height: 48px; padding: 4px 14px; color: #6b4b33; background: transparent; border: 1px solid var(--line); font-weight: 400; }
+  .none[aria-pressed="true"] { color: #fff; background: #6b4b33; }
+  .real { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 16px; color: #7a5a40; }
+  .real img { flex: none; background: none; border-radius: 0; }
+  .why { margin: 10px 0; }
+  details { margin: 12px 0; }
+  summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; color: var(--green); }
+  details h3 { margin-top: 20px; }
+  /* 底下的小条：换了哪几样，一按就复制 */
+  #bar { position: sticky; bottom: 0; z-index: 2; margin: 24px -16px -24px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: #fffaf0; border-top: 2px solid var(--red); box-shadow: 0 -4px 14px rgba(74, 46, 28, 0.15); }
+  #bar[hidden] { display: none; }
+  #said { margin: 0 0 8px; max-height: 5.2em; overflow: auto; user-select: text; -webkit-user-select: text; }
+  #bar div { display: flex; gap: 10px; }
+  #bar button { min-height: 48px; padding: 4px 16px; border: 2px solid var(--green); color: #fff; background: var(--green); }
+  #bar #clear { color: #6b4b33; background: transparent; border-color: var(--line); }
+  footer { margin-top: 40px; font-size: 16px; color: #8a6a50; }
+  @media (min-width: 600px) { .cands.wide, .pair { grid-template-columns: 1fr 1fr; } .cands { max-width: 760px; } .cands.wide, .cands.strip, .cands.n3 { max-width: none; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>第二章的图 · 请 Fumi 挑</h1>
+<p class="sub">前四天新画的东西，一共 35 样 · 2026-12-23 · 小克整理</p>
+
+<div class="card pick">
+  <ul>
+    <li><strong>红框</strong>是游戏里现在用的那张。图片点一下可以单独打开、放大看。</li>
+    <li>想换哪样，就点那张下面的按钮。屏幕底下会写好一句话，<strong>复制下来发给小克</strong>就行。直接打字说「陶壶换 1 号」也可以。</li>
+    <li>没点的就是不换。都不喜欢的，点「想重画」，再告诉小克哪里不对。</li>
+    <li>这次每样大多只画了 <strong>2 张</strong>（第一章是 3 张），有几样两张很像。想多看几张也可以说。</li>
+  </ul>
+  <a class="go" href="../">▶ 打开第二章试玩</a>
+</div>
+
+<nav>
+<a href="#food">台面上的茶和点心</a>
+<a href="#pavilion">茶亭和船牌</a>
+<a href="#porter">挑担大叔</a>
+<a href="#azhou">阿舟</a>
+<a href="#student">学生妹妹的毛衣</a>
+<a href="#boat">船伯的船</a>
+<a href="#done">已经定了的</a>
+</nav>
+
+<h2 id="food">台面上的茶和点心</h2>
+<p class="sub">左边两只罐子、右边的小泥炉和蒸笼，还有端给客人的东西。</p>
+<div class="pair"><figure><a href="img/shot_d4-06-busy_now.webp"><img loading="lazy" src="img/shot_d4-06-busy_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d4-06-busy_other.webp"><img loading="lazy" src="img/shot_d4-06-busy_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<div class="pair"><figure><a href="img/shot_d3-07-busy_now.webp"><img loading="lazy" src="img/shot_d3-07-busy_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d3-07-busy_other.webp"><img loading="lazy" src="img/shot_d3-07-busy_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-20" data-no="e2-20" data-name="熏豆茶罐" data-now="2">
+<h3>熏豆茶罐</h3>
+<div class="cands n2 ">
+<figure class="cand"><a href="img/e2-20_1.webp"><img loading="lazy" src="img/e2-20_1.webp" width="958" height="1300" alt="熏豆茶罐 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-20_1.webp" width="102" height="136" style="width:40.1px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-20_2.webp"><img loading="lazy" src="img/e2-20_2.webp" width="958" height="1300" alt="熏豆茶罐 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-20_2.webp" width="99" height="136" style="width:38.9px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：叶子大一点，罐子瘦一点点。缩小了一眼认得出是豆子。没挑的 1 号：几乎一样，叶子小一点，罐子胖一点点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-21" data-no="e2-21" data-name="熏豆茶" data-now="2">
+<h3>熏豆茶</h3>
+<div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-21_1.webp"><img loading="lazy" src="img/e2-21_1.webp" width="1300" height="675" alt="熏豆茶 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-21_1.webp" width="118" height="121" style="width:44.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-21_2.webp"><img loading="lazy" src="img/e2-21_2.webp" width="1300" height="675" alt="熏豆茶 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-21_2.webp" width="107" height="121" style="width:39.9px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：左边是干料，右边是冲好的。汤色清，豆子一颗颗看得清楚，不会看成茶叶。没挑的 1 号：杯子矮一点、宽一点，汤色深一些。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-22" data-no="e2-22" data-name="姜枣茶" data-now="2">
+<h3>姜枣茶</h3>
+<div class="cands n2 ">
+<figure class="cand"><a href="img/e2-22_1.webp"><img loading="lazy" src="img/e2-22_1.webp" width="1250" height="902" alt="姜枣茶 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-22_1.webp" width="128" height="90" style="width:44.2px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-22_2.webp"><img loading="lazy" src="img/e2-22_2.webp" width="1250" height="902" alt="姜枣茶 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-22_2.webp" width="128" height="90" style="width:44.2px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：姜片有一圈皮边，枣子有皱，不会看成鸡蛋和樱桃。没挑的 1 号：画得也好，主要是姜和枣摆的位置不一样。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-23" data-no="e2-23" data-name="陶壶和小泥炉" data-now="2">
+<h3>陶壶和小泥炉</h3>
+<div class="cands n2 ">
+<figure class="cand"><a href="img/e2-23_1.webp"><img loading="lazy" src="img/e2-23_1.webp" width="900" height="1251" alt="陶壶和小泥炉 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-23_1.webp" width="110" height="158" style="width:43.2px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-23_2.webp"><img loading="lazy" src="img/e2-23_2.webp" width="900" height="1251" alt="陶壶和小泥炉 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-23_2.webp" width="114" height="158" style="width:44.8px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：壶嘴收在炉子上面，没有伸出去。没挑的 1 号：炉子窄一点，壶嘴就伸到炉子外面一点点。<br><span class="note">炉口画成黑的，煮的时候火光是游戏里另外加的。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-24" data-no="e2-24" data-name="定胜糕" data-now="1">
+<h3>定胜糕</h3>
+<div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-24_1.webp"><img loading="lazy" src="img/e2-24_1.webp" width="1300" height="499" alt="定胜糕 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-24_1.webp" width="152" height="60" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-24_2.webp"><img loading="lazy" src="img/e2-24_2.webp" width="1300" height="499" alt="定胜糕 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-24_2.webp" width="152" height="61" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：中间的细腰看得清楚。没挑的 2 号：几乎一样，糕看着厚一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-25" data-no="e2-25" data-name="一笼定胜糕" data-now="1">
+<h3>一笼定胜糕</h3>
+<div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-25_1.webp"><img loading="lazy" src="img/e2-25_1.webp" width="1300" height="598" alt="一笼定胜糕 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-25_1.webp" width="148" height="72" style="width:58.2px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-25_2.webp"><img loading="lazy" src="img/e2-25_2.webp" width="1300" height="598" alt="一笼定胜糕 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-25_2.webp" width="148" height="72" style="width:58.2px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：笼子和第一章小笼包那只对得最齐，开盖的时候不会跳。没挑的 2 号：笼口前面低了一点点，换上要多调一下。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-26" data-no="e2-26" data-name="原味糖藕" data-now="1">
+<h3>原味糖藕</h3>
+<div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-26_1.webp"><img loading="lazy" src="img/e2-26_1.webp" width="1300" height="506" alt="原味糖藕 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-26_1.webp" width="152" height="62" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-26_2.webp"><img loading="lazy" src="img/e2-26_2.webp" width="1300" height="506" alt="原味糖藕 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-26_2.webp" width="152" height="62" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：四片摆得整齐，每个孔都塞满糯米。没挑的 2 号：最右边那片后面多露出一小块。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-27" data-no="e2-27" data-name="淋蜜糖藕" data-now="2">
+<h3>淋蜜糖藕</h3>
+<div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-27_1.webp"><img loading="lazy" src="img/e2-27_1.webp" width="1300" height="520" alt="淋蜜糖藕 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-27_1.webp" width="152" height="62" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-27_2.webp"><img loading="lazy" src="img/e2-27_2.webp" width="1300" height="520" alt="淋蜜糖藕 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-27_2.webp" width="152" height="62" style="width:44.1px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：藕片的样子和上面原味那碟更贴近，淋蜜的那一下不会跳。没挑的 1 号：蜜差不多，花多一朵。<br><span class="note">这样是照着原味糖藕 1 号画的。要是原味换成 2 号，这张要重画一次。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-28" data-no="e2-28" data-name="切藕的案板" data-now="1">
+<h3>切藕的案板</h3>
+<div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-28_1.webp"><img loading="lazy" src="img/e2-28_1.webp" width="1300" height="592" alt="切藕的案板 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-28_1.webp" width="168" height="77" style="width:66.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-28_2.webp"><img loading="lazy" src="img/e2-28_2.webp" width="1300" height="592" alt="切藕的案板 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-28_2.webp" width="168" height="76" style="width:66.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：切面的孔是外面 7 个、中间 1 个，和切好的藕片一样。没挑的 2 号：切面外面有 8 个孔，和藕片对不上。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<h2 id="pavilion">茶亭和船牌</h2>
+<p class="sub">屋檐、柱子、竹帘，还有左边挂着的船牌。</p>
+<div class="pair"><figure><a href="img/shot_d2-08-docked_now.webp"><img loading="lazy" src="img/shot_d2-08-docked_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d2-08-docked_other.webp"><img loading="lazy" src="img/shot_d2-08-docked_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<div class="pair"><figure><a href="img/shot_d1-04-blinds-half_now.webp"><img loading="lazy" src="img/shot_d1-04-blinds-half_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d1-04-blinds-half_other.webp"><img loading="lazy" src="img/shot_d1-04-blinds-half_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-6" data-no="e2-6" data-name="船牌" data-now="2">
+<h3>船牌</h3>
+<div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-6_1.webp"><img loading="lazy" src="img/e2-6_1.webp" width="1300" height="344" alt="船牌 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-6_1.webp" width="300" height="108" style="width:150.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-6_2.webp"><img loading="lazy" src="img/e2-6_2.webp" width="1300" height="344" alt="船牌 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-6_2.webp" width="300" height="108" style="width:150.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：边框细一点，纸面留得大。没挑的 1 号：边框粗一点，颜色也深一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-7" data-no="e2-7" data-name="变成提篮的船牌" data-now="1">
+<h3>变成提篮的船牌</h3>
+<p class="where">接下这条船以后，牌子会变成这只提篮。</p><div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-7_1.webp"><img loading="lazy" src="img/e2-7_1.webp" width="1300" height="478" alt="变成提篮的船牌 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-7_1.webp" width="300" height="133" style="width:150.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-7_2.webp"><img loading="lazy" src="img/e2-7_2.webp" width="1300" height="478" alt="变成提篮的船牌 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-7_2.webp" width="300" height="137" style="width:150.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：缩小以后四个角还是圆的，和没变之前的船牌对得上。没挑的 2 号：提梁拱得高一点。缩小以后上面两个角会歪（看下面的小图），要用的话小克得先调好。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-10" data-no="e2-10" data-name="挂船牌的木架" data-now="1">
+<h3>挂船牌的木架</h3>
+<p class="where">牌子还没来的时候，左边就是这个空架子。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-10_1.webp"><img loading="lazy" src="img/e2-10_1.webp" width="1219" height="959" alt="挂船牌的木架 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button></figure>
+<figure class="cand"><a href="img/e2-10_2.webp"><img loading="lazy" src="img/e2-10_2.webp" width="1219" height="959" alt="挂船牌的木架 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：两块横板厚一点。没挑的 2 号：横板细一点，柱子粗一点点。放进游戏里几乎一样。<br><span class="note">空着的时候是有点素。想加点什么（比如挂一条布、贴一张红纸），也可以直接说。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-8" data-no="e2-8" data-name="盖蓝布的小提篮" data-now="2">
+<h3>盖蓝布的小提篮</h3>
+<p class="where">船要走的时候，从阿舟手里飞到船头的那一篮。</p><div class="cands n2 ">
+<figure class="cand"><a href="img/e2-8_1.webp"><img loading="lazy" src="img/e2-8_1.webp" width="991" height="1179" alt="盖蓝布的小提篮 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-8_1.webp" width="47" height="56" style="width:20.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-8_2.webp"><img loading="lazy" src="img/e2-8_2.webp" width="991" height="1179" alt="盖蓝布的小提篮 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-8_2.webp" width="46" height="56" style="width:19.6px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：布鼓得自然，提梁两头绑得清楚。没挑的 1 号：布堆得高一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-2" data-no="e2-2" data-name="屋檐和横梁" data-now="1">
+<h3>屋檐和横梁</h3>
+<p class="where">画面最上面那一条。</p><div class="cands n2 strip">
+<figure class="cand now"><a href="img/e2-2_1.webp"><img loading="lazy" src="img/e2-2_1.webp" width="1300" height="326" alt="屋檐和横梁 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button></figure>
+<figure class="cand"><a href="img/e2-2_2.webp"><img loading="lazy" src="img/e2-2_2.webp" width="1300" height="326" alt="屋檐和横梁 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：木头的颜色和台面、桌子更近。没挑的 2 号：偏黄一点，椽子排得密一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-3" data-no="e2-3" data-name="亭子的柱子" data-now="1">
+<h3>亭子的柱子</h3>
+<p class="where">图里只截了下面一段。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-3_1.webp"><img loading="lazy" src="img/e2-3_1.webp" width="488" height="564" alt="亭子的柱子 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button></figure>
+<figure class="cand"><a href="img/e2-3_2.webp"><img loading="lazy" src="img/e2-3_2.webp" width="488" height="564" alt="亭子的柱子 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：木纹直，稳稳压在石墩上。没挑的 2 号：几乎一样，石墩高一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-5" data-no="e2-5" data-name="放下来的竹帘" data-now="1">
+<h3>放下来的竹帘</h3>
+<p class="where">开门营业时往上卷的那几幅。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-5_1.webp"><img loading="lazy" src="img/e2-5_1.webp" width="1300" height="1073" alt="放下来的竹帘 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button></figure>
+<figure class="cand"><a href="img/e2-5_2.webp"><img loading="lazy" src="img/e2-5_2.webp" width="1300" height="1073" alt="放下来的竹帘 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：竹片宽一点，一片片看得清楚。没挑的 2 号：几乎一样，竹片细一点、密一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-4" data-no="e2-4" data-name="卷起来的竹帘" data-now="2">
+<h3>卷起来的竹帘</h3>
+<p class="where">卷上去以后，挂在横梁底下。</p><div class="cands n2 strip">
+<figure class="cand"><a href="img/e2-4_1.webp"><img loading="lazy" src="img/e2-4_1.webp" width="1300" height="187" alt="卷起来的竹帘 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button></figure>
+<figure class="cand now"><a href="img/e2-4_2.webp"><img loading="lazy" src="img/e2-4_2.webp" width="1300" height="187" alt="卷起来的竹帘 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：两头的绳子扎得匀，竹帘卷得厚实。没挑的 1 号：细一点，绳子也细。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-13" data-no="e2-13" data-name="檐下的铜铃" data-now="1">
+<h3>檐下的铜铃</h3>
+<p class="where">第 1 天说完话挂上去，轻轻晃两下，以后一直挂在檐下。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-13_1.webp"><img loading="lazy" src="img/e2-13_1.webp" width="723" height="843" alt="檐下的铜铃 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-13_1.webp" width="30" height="91" style="width:15.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-13_2.webp"><img loading="lazy" src="img/e2-13_2.webp" width="723" height="843" alt="檐下的铜铃 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-13_2.webp" width="28" height="89" style="width:14.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：铃身高一点。没挑的 2 号：几乎一样，矮一点、圆一点。<br><span class="note">故事里它和船伯腰上那只是一对。船伯那只底下露出一点铃舌，这两张都没画出来；想补上可以说。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-12" data-no="e2-12" data-name="飘下来的叶子" data-now="1">
+<h3>飘下来的叶子</h3>
+<p class="where">第 4 天，慢慢飘下来。</p><div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-12_1.webp"><img loading="lazy" src="img/e2-12_1.webp" width="1300" height="521" alt="飘下来的叶子 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-12_1.webp" width="18" height="24" style="width:9.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-12_2.webp"><img loading="lazy" src="img/e2-12_2.webp" width="1300" height="521" alt="飘下来的叶子 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-12_2.webp" width="20" height="24" style="width:10.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：三片乌桕叶，翻过来的那面颜色浅，和真的一样。没挑的 2 号：后两片翻过来的那面颜色深（一片棕、一片红），不像真叶子的背面那样浅。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-11" data-no="e2-11" data-name="亭子边上的条石" data-now="2">
+<h3>亭子边上的条石</h3>
+<p class="where">桌子后面那一道窄窄的石边。</p><div class="cands n2 strip">
+<figure class="cand"><a href="img/e2-11_1.webp"><img loading="lazy" src="img/e2-11_1.webp" width="1300" height="163" alt="亭子边上的条石 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button></figure>
+<figure class="cand now"><a href="img/e2-11_2.webp"><img loading="lazy" src="img/e2-11_2.webp" width="1300" height="163" alt="亭子边上的条石 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：和前面的石板地颜色接得上。没挑的 1 号：偏粉一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<h2 id="porter">挑担大叔</h2>
+<p class="sub">人是 Fumi 定的 1 号，这里挑的是他的动作。</p>
+<div class="pair"><figure><a href="img/shot_d3-04-load-down_now.webp"><img loading="lazy" src="img/shot_d3-04-load-down_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d3-04-load-down_other.webp"><img loading="lazy" src="img/shot_d3-04-load-down_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-56" data-no="e2-56" data-name="大叔挑着担子走" data-now="1">
+<h3>大叔挑着担子走</h3>
+<p class="where">来的路上，和喝好了离开的时候。</p><div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-56_1.webp"><img loading="lazy" src="img/e2-56_1.webp" width="1300" height="1083" alt="大叔挑着担子走 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-56_1.webp" width="382" height="310" style="width:191.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-56_2.webp"><img loading="lazy" src="img/e2-56_2.webp" width="1300" height="1083" alt="大叔挑着担子走 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-56_2.webp" width="358" height="310" style="width:179.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：扁担压在肩膀上。没挑的 2 号：扁担像从脖子里穿过去。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-9" data-no="e2-9" data-name="放在地上的担子" data-now="1">
+<h3>放在地上的担子</h3>
+<div class="cands n2 wide">
+<figure class="cand now"><a href="img/e2-9_1.webp"><img loading="lazy" src="img/e2-9_1.webp" width="1300" height="528" alt="放在地上的担子 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-9_1.webp" width="190" height="70" style="width:95.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-9_2.webp"><img loading="lazy" src="img/e2-9_2.webp" width="1300" height="528" alt="放在地上的担子 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-9_2.webp" width="190" height="67" style="width:95.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：绳子在扁担上打了结，软软地垂到地上。没挑的 2 号：几乎一样。绳子没有打结，只是绕在扁担上；筐里堆得低一点点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-47" data-no="e2-47" data-name="大叔坐着" data-now="2">
+<h3>大叔坐着</h3>
+<p class="where">从左到右：等着、不耐烦、开心。</p><div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-47_1.webp"><img loading="lazy" src="img/e2-47_1.webp" width="1300" height="722" alt="大叔坐着 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-47_1.webp" width="199" height="313" style="width:99.5px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-47_2.webp"><img loading="lazy" src="img/e2-47_2.webp" width="1300" height="722" alt="大叔坐着 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-47_2.webp" width="174" height="314" style="width:87.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：凳脚都看得见。没挑的 1 号：三个人右边那只凳脚都被鞋挡住了，最左边那个挡得最多。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-43" data-no="e2-43" data-name="大叔走路" data-now="1">
+<h3>大叔走路</h3>
+<p class="where">从担子边走到座位。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-43_1.webp"><img loading="lazy" src="img/e2-43_1.webp" width="949" height="1300" alt="大叔走路 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-43_1.webp" width="228" height="310" style="width:114.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-43_2.webp"><img loading="lazy" src="img/e2-43_2.webp" width="949" height="1300" alt="大叔走路 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-43_2.webp" width="210" height="310" style="width:105.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：毛巾垂着，走得稳。没挑的 2 号：毛巾飞起来，像在跑。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-45" data-no="e2-45" data-name="大叔不耐烦" data-now="1">
+<h3>大叔不耐烦</h3>
+<p class="where">站着排队等久了。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-45_1.webp"><img loading="lazy" src="img/e2-45_1.webp" width="873" height="1300" alt="大叔不耐烦 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-45_1.webp" width="186" height="310" style="width:93.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-45_2.webp"><img loading="lazy" src="img/e2-45_2.webp" width="873" height="1300" alt="大叔不耐烦 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-45_2.webp" width="202" height="310" style="width:101.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：拿毛巾擦汗、叉着腰。没挑的 2 号：几乎一样。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-46" data-no="e2-46" data-name="大叔失望地走了" data-now="1">
+<h3>大叔失望地走了</h3>
+<p class="where">普通模式里等太久才会看到。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-46_1.webp"><img loading="lazy" src="img/e2-46_1.webp" width="842" height="1300" alt="大叔失望地走了 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-46_1.webp" width="186" height="310" style="width:93.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-46_2.webp"><img loading="lazy" src="img/e2-46_2.webp" width="842" height="1300" alt="大叔失望地走了 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-46_2.webp" width="182" height="310" style="width:91.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：摆摆手，是失望，不是凶。没挑的 2 号：几乎一样，手抬得高一点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-44" data-no="e2-44" data-name="大叔开心" data-now="1">
+<h3>大叔开心</h3>
+<p class="where">先备着，现在游戏里还看不到：他开心的时候都是坐着的。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-44_1.webp"><img loading="lazy" src="img/e2-44_1.webp" width="866" height="1300" alt="大叔开心 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-44_1.webp" width="194" height="310" style="width:97.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-44_2.webp"><img loading="lazy" src="img/e2-44_2.webp" width="866" height="1300" alt="大叔开心 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-44_2.webp" width="190" height="310" style="width:95.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：左手包着右拳，笑得开。没挑的 2 号：几乎一样。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<h2 id="azhou">阿舟</h2>
+<p class="sub">人是 Fumi 定的 3 号，这里挑的是他的动作。</p>
+<div class="pair"><figure><a href="img/shot_d2-08-docked_now.webp"><img loading="lazy" src="img/shot_d2-08-docked_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d2-08-docked_other.webp"><img loading="lazy" src="img/shot_d2-08-docked_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-53" data-no="e2-53" data-name="阿舟拎着提篮" data-now="1">
+<h3>阿舟拎着提篮</h3>
+<p class="where">接下船以后。</p><div class="cands n3 ">
+<figure class="cand now"><a href="img/e2-53_1.webp"><img loading="lazy" src="img/e2-53_1.webp" width="1102" height="1300" alt="阿舟拎着提篮 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-53_1.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-53_2.webp"><img loading="lazy" src="img/e2-53_2.webp" width="1102" height="1300" alt="阿舟拎着提篮 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-53_2.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-53_3.webp"><img loading="lazy" src="img/e2-53_3.webp" width="1102" height="1300" alt="阿舟拎着提篮 3 号"></a><button type="button" data-v="3" aria-pressed="false">换成 3 号</button><div class="real"><img loading="lazy" src="img/real_e2-53_3.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：两只手的手指都画全了。2 号张开的那只手少一根手指，3 号拎篮子的那只手少一根手指。别的地方三张差不多。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">三张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-54" data-no="e2-54" data-name="阿舟挥手" data-now="3">
+<h3>阿舟挥手</h3>
+<p class="where">船走的时候。</p><div class="cands n3 ">
+<figure class="cand now"><a href="img/e2-54_3.webp"><img loading="lazy" src="img/e2-54_3.webp" width="811" height="1300" alt="阿舟挥手 3 号"></a><button type="button" data-v="3" aria-pressed="true">3 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-54_3.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-54_4.webp"><img loading="lazy" src="img/e2-54_4.webp" width="811" height="1300" alt="阿舟挥手 4 号"></a><button type="button" data-v="4" aria-pressed="false">换成 4 号</button><div class="real"><img loading="lazy" src="img/real_e2-54_4.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-54_5.webp"><img loading="lazy" src="img/e2-54_5.webp" width="811" height="1300" alt="阿舟挥手 5 号"></a><button type="button" data-v="5" aria-pressed="false">换成 5 号</button><div class="real"><img loading="lazy" src="img/real_e2-54_5.webp" width="152" height="184" style="width:64.6px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 3 号</strong>：扣子正好四颗，和站着的时候一样。4 号多画了一颗扣子；5 号和 3 号差不多。<br><span class="note">没有 1 号、2 号：那两张是照原来的阿舟画的，换成现在这个阿舟以后就不能用了。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">三张都不喜欢，想重画</button>
+</section>
+<h2 id="student">学生妹妹的毛衣</h2>
+<p class="sub">衣服和黑色裤袜是 Fumi 定的，这里挑的是她的动作。</p>
+<div class="pair"><figure><a href="img/shot_d4-06-busy_now.webp"><img loading="lazy" src="img/shot_d4-06-busy_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d4-06-busy_other.webp"><img loading="lazy" src="img/shot_d4-06-busy_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-48" data-no="e2-48" data-name="妹妹跑着来" data-now="2">
+<h3>妹妹跑着来</h3>
+<div class="cands n2 ">
+<figure class="cand"><a href="img/e2-48_1.webp"><img loading="lazy" src="img/e2-48_1.webp" width="828" height="1300" alt="妹妹跑着来 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-48_1.webp" width="172" height="280" style="width:86.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-48_2.webp"><img loading="lazy" src="img/e2-48_2.webp" width="828" height="1300" alt="妹妹跑着来 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-48_2.webp" width="172" height="280" style="width:86.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：围巾往后飘。没挑的 1 号：围巾的尾巴像从书包后面长出来。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-52" data-no="e2-52" data-name="妹妹坐着" data-now="2">
+<h3>妹妹坐着</h3>
+<p class="where">从左到右：等着、不耐烦、开心。</p><div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-52_1.webp"><img loading="lazy" src="img/e2-52_1.webp" width="1300" height="692" alt="妹妹坐着 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-52_1.webp" width="152" height="283" style="width:76.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-52_2.webp"><img loading="lazy" src="img/e2-52_2.webp" width="1300" height="692" alt="妹妹坐着 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-52_2.webp" width="151" height="283" style="width:75.5px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：三个都干净。没挑的 1 号：中间那个的凳腿旁边有一小块脏印。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-49" data-no="e2-49" data-name="妹妹开心" data-now="1">
+<h3>妹妹开心</h3>
+<p class="where">先备着，现在游戏里还看不到：她开心的时候都是坐着的。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-49_1.webp"><img loading="lazy" src="img/e2-49_1.webp" width="770" height="1300" alt="妹妹开心 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-49_1.webp" width="160" height="280" style="width:80.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-49_2.webp"><img loading="lazy" src="img/e2-49_2.webp" width="770" height="1300" alt="妹妹开心 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-49_2.webp" width="162" height="280" style="width:81.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：两只拳头举着。没挑的 2 号：几乎一样。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-50" data-no="e2-50" data-name="妹妹不耐烦" data-now="1">
+<h3>妹妹不耐烦</h3>
+<p class="where">站着排队等久了。</p><div class="cands n2 ">
+<figure class="cand now"><a href="img/e2-50_1.webp"><img loading="lazy" src="img/e2-50_1.webp" width="698" height="1300" alt="妹妹不耐烦 1 号"></a><button type="button" data-v="1" aria-pressed="true">1 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-50_1.webp" width="144" height="280" style="width:72.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand"><a href="img/e2-50_2.webp"><img loading="lazy" src="img/e2-50_2.webp" width="698" height="1300" alt="妹妹不耐烦 2 号"></a><button type="button" data-v="2" aria-pressed="false">换成 2 号</button><div class="real"><img loading="lazy" src="img/real_e2-50_2.webp" width="144" height="280" style="width:72.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 1 号</strong>：鼓着腮帮子，摸着肚子。没挑的 2 号：几乎一样。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<section class="item" id="e2-51" data-no="e2-51" data-name="妹妹委屈地走了" data-now="2">
+<h3>妹妹委屈地走了</h3>
+<p class="where">普通模式里等太久才会看到。</p><div class="cands n2 ">
+<figure class="cand"><a href="img/e2-51_1.webp"><img loading="lazy" src="img/e2-51_1.webp" width="676" height="1300" alt="妹妹委屈地走了 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-51_1.webp" width="140" height="280" style="width:70.0px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-51_2.webp"><img loading="lazy" src="img/e2-51_2.webp" width="676" height="1300" alt="妹妹委屈地走了 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-51_2.webp" width="140" height="280" style="width:70.0px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：眼角含着泪，很委屈。没挑的 1 号：几乎一样，围巾垂得长一点点。</p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+<h2 id="boat">船伯的船</h2>
+<p class="sub">红旗船。原来划船的是个年轻人，换成了船伯。</p>
+<div class="pair"><figure><a href="img/shot_d2-06-two-boats_now.webp"><img loading="lazy" src="img/shot_d2-06-two-boats_now.webp" width="1864" height="860" alt="营业画面，现在的样子"></a><figcaption>现在游戏里</figcaption></figure><figure><a href="img/shot_d2-06-two-boats_other.webp"><img loading="lazy" src="img/shot_d2-06-two-boats_other.webp" width="1864" height="860" alt="营业画面，换成没挑的那些"></a><figcaption>新画的东西全换成没挑的那张</figcaption></figure></div>
+<section class="item" id="e2-55" data-no="e2-55" data-name="红旗船" data-now="2">
+<h3>红旗船</h3>
+<div class="cands n2 wide">
+<figure class="cand"><a href="img/e2-55_1.webp"><img loading="lazy" src="img/e2-55_1.webp" width="1300" height="474" alt="红旗船 1 号"></a><button type="button" data-v="1" aria-pressed="false">换成 1 号</button><div class="real"><img loading="lazy" src="img/real_e2-55_1.webp" width="355" height="124" style="width:177.5px" alt=""><span>手机上大约这么大</span></div></figure>
+<figure class="cand now"><a href="img/e2-55_2.webp"><img loading="lazy" src="img/e2-55_2.webp" width="1300" height="474" alt="红旗船 2 号"></a><button type="button" data-v="2" aria-pressed="true">2 号<small>现在用的</small></button><div class="real"><img loading="lazy" src="img/real_e2-55_2.webp" width="355" height="124" style="width:177.5px" alt=""><span>手机上大约这么大</span></div></figure>
+</div>
+<p class="why"><strong>小克挑 2 号</strong>：斗笠尖尖的，袖口是浅青色，和 Fumi 看过的那张样张一样。没挑的 1 号：几乎一样，斗笠顶上多一个小圆顶，袖口是灰白的。<br><span class="note">游戏里只换船上的人。船身、船篷和桨用的还是 Fumi 看过的那张样张，换哪个号都不变。</span></p>
+<button type="button" class="none" data-v="0" aria-pressed="false">两张都不喜欢，想重画</button>
+</section>
+
+<h2 id="done">已经定了的</h2>
+<details>
+<summary>打开看看：三位新人物、学生妹妹的衣服、蓝旗船、河</summary>
+<p class="sub">这些 Fumi 看过了，放在这里当记录。想改也可以直接说。</p>
+<h3>阿舟</h3>
+<div class="cands n3 ">
+<figure class="cand"><a href="img/done0_1.webp"><img loading="lazy" src="img/done0_1.webp" width="665" height="1300" alt="阿舟 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done0_2.webp"><img loading="lazy" src="img/done0_2.webp" width="665" height="1300" alt="阿舟 2 号"></a><figcaption>2 号</figcaption></figure>
+<figure class="cand now"><a href="img/done0_3.webp"><img loading="lazy" src="img/done0_3.webp" width="665" height="1300" alt="阿舟 3 号"></a><figcaption>3 号</figcaption></figure>
+</div>
+<p class="why">Fumi 挑的 3 号。</p>
+<h3>挑担大叔</h3>
+<div class="cands n3 ">
+<figure class="cand now"><a href="img/done1_1.webp"><img loading="lazy" src="img/done1_1.webp" width="828" height="1300" alt="挑担大叔 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done1_2.webp"><img loading="lazy" src="img/done1_2.webp" width="828" height="1300" alt="挑担大叔 2 号"></a><figcaption>2 号</figcaption></figure>
+<figure class="cand"><a href="img/done1_3.webp"><img loading="lazy" src="img/done1_3.webp" width="828" height="1300" alt="挑担大叔 3 号"></a><figcaption>3 号</figcaption></figure>
+</div>
+<p class="why">用小克选的 1 号，Fumi 说可以。</p>
+<h3>船伯</h3>
+<div class="cands n3 ">
+<figure class="cand now"><a href="img/done2_1.webp"><img loading="lazy" src="img/done2_1.webp" width="707" height="1300" alt="船伯 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done2_2.webp"><img loading="lazy" src="img/done2_2.webp" width="707" height="1300" alt="船伯 2 号"></a><figcaption>2 号</figcaption></figure>
+<figure class="cand"><a href="img/done2_3.webp"><img loading="lazy" src="img/done2_3.webp" width="707" height="1300" alt="船伯 3 号"></a><figcaption>3 号</figcaption></figure>
+</div>
+<p class="why">用小克选的 1 号，Fumi 说可以。</p>
+<h3>学生妹妹的毛衣</h3>
+<div class="cands n2 ">
+<figure class="cand now"><a href="img/done3_1.webp"><img loading="lazy" src="img/done3_1.webp" width="696" height="1300" alt="学生妹妹的毛衣 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done3_2.webp"><img loading="lazy" src="img/done3_2.webp" width="696" height="1300" alt="学生妹妹的毛衣 2 号"></a><figcaption>2 号</figcaption></figure>
+</div>
+<p class="why">Fumi 挑的黑色裤袜（1 号），2 号是咖啡色。</p>
+<h3>学生妹妹的大衣</h3>
+<div class="cands n2 ">
+<figure class="cand now"><a href="img/done4_1.webp"><img loading="lazy" src="img/done4_1.webp" width="695" height="1300" alt="学生妹妹的大衣 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done4_2.webp"><img loading="lazy" src="img/done4_2.webp" width="695" height="1300" alt="学生妹妹的大衣 2 号"></a><figcaption>2 号</figcaption></figure>
+</div>
+<p class="why">也是黑色裤袜（1 号）。大衣给后面天冷的几天穿，现在还看不到。</p>
+<h3>蓝旗船</h3>
+<div class="cands n2 wide">
+<figure class="cand"><a href="img/done5_1.webp"><img loading="lazy" src="img/done5_1.webp" width="1300" height="444" alt="蓝旗船 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand now"><a href="img/done5_2.webp"><img loading="lazy" src="img/done5_2.webp" width="1300" height="444" alt="蓝旗船 2 号"></a><figcaption>2 号</figcaption></figure>
+</div>
+<p class="why">用 2 号。1 号船娘的腿被船边切掉了。</p>
+<h3>河</h3>
+<div class="cands n2 strip">
+<figure class="cand now"><a href="img/done6_1.webp"><img loading="lazy" src="img/done6_1.webp" width="1300" height="433" alt="河 1 号"></a><figcaption>1 号</figcaption></figure>
+<figure class="cand"><a href="img/done6_2.webp"><img loading="lazy" src="img/done6_2.webp" width="1300" height="433" alt="河 2 号"></a><figcaption>2 号</figcaption></figure>
+</div>
+<p class="why">用 1 号。2 号几乎一样，水面的反光多一处。</p>
+</details>
+
+<div id="bar" hidden>
+  <p id="said"></p>
+  <div><button type="button" id="copy">复制这句话</button><button type="button" id="clear">全都不换了</button></div>
+</div>
+
+<footer>第一章的样张在<a href="../../">这一页</a>。</footer>
+</main>
+<script>
+(() => {
+  // 点了哪一张只记在这台手机（电脑）上，和游戏存档没有关系；存不了也照样能点、能复制
+  const KEY = 'ch2-pick-page-v1';
+  const items = [...document.querySelectorAll('.item')];
+  const want = {};
+  const bar = document.getElementById('bar');
+  const said = document.getElementById('said');
+  const copy = document.getElementById('copy');
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // 只收还对得上的：图换过号以后，以前点的就不算了
+    for (const it of items) {
+      const o = old && old[it.dataset.no];
+      if (o && o.now === it.dataset.now && o.v !== it.dataset.now && it.querySelector(`button[data-v="${Number(o.v)}"]`)) want[it.dataset.no] = String(o.v);
+    }
+  } catch { /* 读不到就当没点过 */ }
+  const words = () => items.filter((it) => want[it.dataset.no] !== undefined)
+    .map((it) => (want[it.dataset.no] === '0' ? `${it.dataset.name}想重画` : `${it.dataset.name}换 ${want[it.dataset.no]} 号`));
+  function show() {
+    for (const it of items) {
+      const v = want[it.dataset.no] ?? it.dataset.now;
+      for (const b of it.querySelectorAll('button[data-v]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.v === v));
+        b.closest('.cand')?.classList.toggle('want', b.dataset.v === v && v !== it.dataset.now);
+      }
+    }
+    const w = words();
+    bar.hidden = w.length === 0;
+    said.textContent = w.length ? `小克，${w.join('、')}。` : '';
+    copy.textContent = '复制这句话';
+  }
+  function keep() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(items.filter((it) => want[it.dataset.no] !== undefined).map((it) => [it.dataset.no, { v: want[it.dataset.no], now: it.dataset.now }]))));
+    } catch { /* 存不了就算了 */ }
+  }
+  for (const it of items) {
+    for (const b of it.querySelectorAll('button[data-v]')) {
+      b.addEventListener('click', () => {
+        // 点现在用的那张、或者再点一次，就是不换了
+        if (b.dataset.v === it.dataset.now || want[it.dataset.no] === b.dataset.v) delete want[it.dataset.no];
+        else want[it.dataset.no] = b.dataset.v;
+        keep();
+        show();
+      });
+    }
+  }
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(said.textContent);
+      copy.textContent = '复制好了';
+    } catch {
+      // 不让复制的浏览器：把这句话选中，长按就能拷
+      const r = document.createRange();
+      r.selectNodeContents(said);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+      copy.textContent = '长按上面这句来复制';
+    }
+  });
+  document.getElementById('clear').addEventListener('click', () => { for (const k of Object.keys(want)) delete want[k]; keep(); show(); });
+  show();
+})();
+</script>
+</body>
+</html>

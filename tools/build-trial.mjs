@@ -32,6 +32,9 @@ const files = entries
 const extra = files.filter((file) => file !== 'index.html' && !/^assets\/[A-Za-z0-9._/-]+$/.test(file));
 if (extra.length) throw new Error(`试玩版里不该有这些文件：${extra.join('、')}`);
 
+// 给 Fumi 挑图的对照页（tools/ch2_pick_page.py 生成）：单独的一页，游戏不碰它，所以不进下面的首次下载清单
+await cp(join(root, 'trial-pages', 'pick'), join(out, 'pick'), { recursive: true });
+
 const indexPath = join(out, 'index.html');
 const html = await readFile(indexPath, 'utf8');
 const sections = html.split(PLACEHOLDER);

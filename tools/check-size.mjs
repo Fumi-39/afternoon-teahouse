@@ -21,6 +21,9 @@ const SAMPLES_WARN = 30 * MB;
 //   node tools/check-size.mjs --trial                                   看 dist/samples/ch2/
 //   node tools/check-size.mjs --trial --dir dist-trial-debug/samples/ch2  看别的文件夹（从项目根算起）
 const TRIAL_PREFIX = 'samples/ch2/';
+// 试玩版旁边那一页给 Fumi 挑图的对照页：不是游戏，单独报
+const PICK_PREFIX = 'pick/';
+const PICK_WARN = 20 * MB;
 const { values } = parseArgs({
   options: { root: { type: 'string' }, trial: { type: 'boolean' }, dir: { type: 'string' } },
 });
@@ -171,7 +174,12 @@ async function checkFirstPlayManifest(files, precache) {
 
 /** 试玩版：第一次能玩要下多少、一共多少。太大只提醒，不算失败；文件对不上（首页引用的、清单里的取不到）才算失败 */
 async function checkTrial() {
-  const files = listFiles();
+  const all = listFiles();
+  const pick = all.filter(({ name }) => name.startsWith(PICK_PREFIX));
+  const files = all.filter(({ name }) => !name.startsWith(PICK_PREFIX));
+  // 对照页里只该有这一页和它的图：别的东西放进去会跟着上线到公开的网站
+  const odd = pick.filter(({ name }) => name !== `${PICK_PREFIX}index.html` && !/^pick\/img\/[a-z0-9_-]+\.webp$/.test(name)).map(({ name }) => name);
+  if (odd.length) throw new Error(`对照页里只该有 index.html 和 img/ 里的 .webp，多了：${odd.join('、')}`);
   const stray = files.filter(({ name }) => name !== 'index.html' && !name.startsWith('assets/')).map(({ name }) => name);
   if (stray.length) throw new Error(`试玩版里只该有 index.html 和 assets/，多了：${stray.join('、')}`);
   await checkFirstPlayManifest(files, null);
@@ -194,6 +202,9 @@ async function checkTrial() {
   console.log(`试玩版第一次能玩的下载量：${first} B（提醒线 ${FIRST_PLAY_LIMIT / MB} MB）`);
   console.log(`试玩版后台再下的（音乐等）：${later} B`);
   console.log(`试玩版总计：${first + later} B，${files.length} 个文件（不算进正式游戏的总数）`);
+  const pickBytes = pick.reduce((sum, { bytes }) => sum + bytes, 0);
+  if (pick.length) console.log(`挑图的对照页 ${PICK_PREFIX}：${pickBytes} B，${pick.length} 个文件（玩游戏不会下载）`);
+  if (pickBytes > PICK_WARN) console.warn(`提醒：对照页超过 ${PICK_WARN / MB} MB 了，看看是不是放进了不该放的大文件`);
   if (first > FIRST_PLAY_LIMIT) console.warn(`提醒：试玩版第一次要下的超过 ${FIRST_PLAY_LIMIT / MB} MB 了`);
 }
 

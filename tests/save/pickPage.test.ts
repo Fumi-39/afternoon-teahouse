@@ -1,0 +1,74 @@
+// 第二章给 Fumi 挑图的对照页（trial-pages/pick/，tools/ch2_pick_page.py 生成）：
+// 红框一定要是游戏里真的在用的那张，图一张不缺，也不碰游戏的存档。
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { test } from 'node:test';
+
+const at = (path: string) => new URL(`../../${path}`, import.meta.url);
+const read = (path: string) => readFileSync(at(path), 'utf8');
+const page = read('trial-pages/pick/index.html');
+const picks = new Map([...read('tools/ch2_art.py').matchAll(/^ {4}"(e2-\d+)": (\d+),/gm)].map((m) => [m[1], m[2]]));
+const items = [...page.matchAll(/<section class="item" id="(e2-\d+)" data-no="(e2-\d+)" data-name="([^"]+)" data-now="(\d+)">([\s\S]*?)<\/section>/g)]
+  .map(([, id, no, name, now, body]) => ({ id, no, name, now, body }));
+
+test('红框是游戏里用的号，每样正好一个；说明里写的也是这个号', () => {
+  assert.equal(items.length, page.split('<section class="item"').length - 1, '有的没认出来');
+  for (const { id, no, name, now, body } of items) {
+    assert.equal(id, no);
+    assert.equal(now, picks.get(no), `${name}：换了 PICKS 以后要重跑 tools/ch2_pick_page.py`);
+    const framed = [...body.matchAll(/<figure class="cand now"><a href="img\/(e2-\d+)_(\d+)\.webp">/g)];
+    assert.deepEqual(framed.map((m) => [m[1], m[2]]), [[no, now]], name);
+    assert.ok(body.includes(`<strong>小克挑 ${now} 号</strong>`), name);
+    // 按钮的号和上面那张图是同一张
+    for (const [figure] of body.matchAll(/<figure[\s\S]*?<\/figure>/g)) {
+      const v = figure.match(/data-v="(\d+)"/)?.[1];
+      assert.ok(figure.includes(`href="img/${no}_${v}.webp"`) && figure.includes(`src="img/${no}_${v}.webp"`), `${name} ${v} 号的图和按钮对不上`);
+      assert.ok(!figure.includes('real_') || figure.includes(`src="img/real_${no}_${v}.webp"`), `${name} ${v} 号的小图不对`);
+      // Fumi 看得到的字也是这个号
+      const label = figure.match(/<button[^>]*>([\s\S]*?)<\/button>/)?.[1];
+      assert.equal(label, v === now ? `${v} 号<small>现在用的</small>` : `换成 ${v} 号`, name);
+    }
+    for (const [, v] of body.matchAll(/没挑的 (\d+) 号/g)) assert.ok(v !== now && body.includes(`data-v="${v}"`), `${name}：没挑的写成了 ${v} 号`);
+  }
+});
+
+test('「手机上大约这么大」的小图，现在用的那张就是游戏里的成品', () => {
+  const tex = new Map([...read('tools/ch2_pick_page.py').matchAll(/Item\("(e2-\d+)"[\s\S]*?\),\n(?= {4}\]| {8}Item)/g)].map(([text, no]) => [no, text.match(/tex="([a-z0-9_]+)"/)?.[1]]));
+  assert.equal(tex.size, items.length);
+  for (const { no, name, now } of items) {
+    const real = `trial-pages/pick/img/real_${no}_${now}.webp`;
+    assert.equal(existsSync(at(real)), tex.get(no) !== undefined, name);
+    if (tex.get(no)) assert.deepEqual(readFileSync(at(real)), readFileSync(at(`src/assets/later/ch2/${tex.get(no)}.webp`)), `${name}：成品换过了，要重跑 tools/ch2_pick_page.py --tex`);
+  }
+});
+
+test('已经定了的三位新人物，红框也是游戏里用的号', () => {
+  for (const [i, no] of [[0, 'e2-41'], [1, 'e2-40'], [2, 'e2-42']] as const) {
+    const framed = [...page.matchAll(new RegExp(`<figure class="cand now"><a href="img/done${i}_(\\d+)\\.webp">`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(framed, [picks.get(no)], no);
+  }
+});
+
+test('前四天的图一样不漏：能挑的加上已经定了的三位新人物，正好是全部', () => {
+  const settled = ['e2-40', 'e2-41', 'e2-42'];
+  assert.deepEqual([...items.map((i) => i.no), ...settled].sort(), [...picks.keys()].sort());
+  assert.equal(new Set(items.map((i) => i.name)).size, items.length, '名字重了，Fumi 说「某某换 1 号」会分不清');
+});
+
+test('图都在，没有多余的；不用外面的文件，也不碰游戏的存档', () => {
+  const used = new Set([...page.matchAll(/(?:src|href)="img\/([^"]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...used].sort(), readdirSync(at('trial-pages/pick/img/')).sort());
+  for (const name of used) assert.ok(statSync(at(`trial-pages/pick/img/${name}`)).size > 100, `${name} 是空的`);
+  assert.deepEqual(readdirSync(at('trial-pages/pick/')).sort(), ['img', 'index.html'], '这个文件夹整个会上线，别放别的');
+  assert.ok(!/https?:|["'(]\/\//.test(page), '不用外面的文件');
+});
+
+test('页面的脚本：没写坏；和游戏同一个网址，只许动自己那一个名字，不能清掉游戏的存档', () => {
+  const script = page.match(/<script>([\s\S]*)<\/script>/)?.[1] ?? '';
+  assert.doesNotThrow(() => new Function(script));
+  assert.deepEqual([...script.matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => `${m[1]} ${m[2]}`), ['getItem KEY', 'setItem KEY']);
+  // 数整页：写在按钮上、另一段脚本里的也算
+  assert.equal(page.split('localStorage').length - 1, 2);
+  assert.ok(script.includes("const KEY = 'ch2-pick-page-v1';"));
+  assert.ok(!page.includes('teahouse-'));
+});
