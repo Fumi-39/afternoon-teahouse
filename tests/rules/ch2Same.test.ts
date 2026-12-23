@@ -6,7 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CH2_CATALOG } from '../../src/data/ch2/catalog.ts';
-import { TRIAL_DAYS } from '../../src/data/ch2/trialDays.ts';
+import { PAVILION_DAYS, PAVILION_LABELS } from '../../src/data/ch2/pavilionDays.ts';
+import { TRIAL_DAYS, TRIAL_LABELS } from '../../src/data/ch2/trialDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { DaySim } from '../../src/game/rules/daySim.ts';
 import type { Catalog, DayEvent, DayPlan, DayResult, DayState, ItemId, Spot, TeaId } from '../../src/game/rules/types.ts';
@@ -291,10 +292,15 @@ test('第一章的收入没变：1.2 秒一下照常玩和 8.6 写的一样', ()
 // 手快的三份、手慢的一份（船更容易没装满、没接就走）
 const SEEDS: [number, number][] = [[11, 700], [12, 1200], [13, 1800], [14, 4000]];
 const met = new Set<string>();
+// 试玩的两天和第 1～4 天。「慢慢喝」「再点一样」只有画画姑娘会，前四天没有，要靠试玩的两天才碰得到
+const CH2_DAYS: [string, DayPlan][] = [
+  ...Object.values(TRIAL_DAYS).map((plan): [string, DayPlan] => [TRIAL_LABELS[plan.day].short, plan]),
+  ...Object.values(PAVILION_DAYS).map((plan): [string, DayPlan] => [PAVILION_LABELS[plan.day].short, plan]),
+];
 
-for (const plan of Object.values(TRIAL_DAYS)) {
+for (const [name, plan] of CH2_DAYS) {
   for (const [seed, waitMax] of SEEDS) {
-    test(`第二章第 ${plan.day} 天（种子 ${seed}）：整段走、16 毫秒、10 毫秒、1 毫秒、长短不一，每一步都一样`, () => {
+    test(`第二章「${name}」（种子 ${seed}）：整段走、16 毫秒、10 毫秒、1 毫秒、长短不一，每一步都一样`, () => {
       const rec = record(plan, seed, waitMax, CH2_CATALOG);
       assert.ok(rec.finished, '应当打得完');
       for (const e of rec.all) met.add(e.type === 'boatsLeft' ? `boatsLeft ${e.how}` : e.type);
@@ -314,7 +320,7 @@ test('上面几局合起来，第二章的每一种事件都碰到过（没碰�
 
 for (const relaxed of [false, true]) {
   test(`一下都不点（${relaxed ? '轻松' : '普通'}模式）：10 分钟一次走完和分成小步，事件、状态、结算都一样`, () => {
-    for (const plan of Object.values(TRIAL_DAYS)) {
+    for (const [, plan] of CH2_DAYS) {
       const play = (chunk: number) => {
         const sim = new DaySim(plan, { relaxed, catalog: CH2_CATALOG });
         const events: DayEvent[] = [];
@@ -322,7 +328,9 @@ for (const relaxed of [false, true]) {
         return { events: comparable(events), state: sim.state, result: sim.result(), finished: sim.finished };
       };
       const expected = play(600_000);
-      assert.ok(expected.events.some((e) => e.type === 'boatsShown'));
+      // 轻松模式里没人会走：桌子坐满以后再没有人点单，头一趟船要等的那位排在后面的话，船就一直不来
+      const comes = !relaxed || plan.boats!.trips[0].afterGuest <= plan.seats;
+      assert.equal(expected.events.some((e) => e.type === 'boatsShown'), comes);
       // 600000 除得尽：16、10 毫秒；12000 是一次跨过好几件事的大步
       for (const chunk of [16, 10, 12_000]) assert.deepEqual(play(chunk), expected, `步长 ${chunk}`);
     }

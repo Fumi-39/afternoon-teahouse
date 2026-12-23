@@ -1,44 +1,77 @@
 // 河上的船（第二章「挑船」，docs/rules.md 12.4）：两条篷船从桥洞里钻出来，一前一后往左划到埠头。
 // 前面那条在哪里，只看规则的状态（approachLeftMs），走到 0 时正好靠岸；自己只算「让开、跟上、划走」这几段过渡，
-// 用传进来的 dt 推进，暂停时跟着停。第 0 块牌是 boat_a（红色三角旗），第 1 块是 boat_b（蓝色方旗）。
+// 用传进来的 dt 推进，暂停时跟着停。船在河上多高、多大看 riverPlace.ts 的 laneAt。
+// 第 0 块牌是 boat_a（红色三角旗），第 1 块是 boat_b（蓝色方旗）。
 import Phaser from 'phaser';
 import type { BoatState, DayEvent } from '../../game/rules/types';
 import { COLOR, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
+import { HUD_H } from './Hud';
+import { BOATMAN, boatShoutAt, laneAt, PASS_LANE, SHOUT, smooth, talkArea, type TalkArea } from './riverPlace';
 
-/** 船在 4（pavilion.ts：桥洞的前面，桥右半边、埠头、栏杆的后面）；让开的那条走远一点的水道，画在后面 */
+/** 船在 4（pavilion.ts：桥洞的前面，楼梯、埠头、栏杆的后面）；让开的那条走远一点的水道，画在后面 */
 const DEPTH = 4;
 const DEPTH_FAR = 3.9;
-/** 船家喊的话在柱子（7）、竹帘（8）前面，在客人（凳子 9）后面 */
+/** 船家喊的话在柱子（7.5）、竹帘（8）、铜铃（8.2）前面，在客人（凳子 9）后面 */
 const DEPTH_WORDS = 8.5;
 
-// ---- 临时图上的位置（tools/ch2_placeholder.py 的 BOAT_*；描边让图每边多出 4 像素）----
-/** 船图的原点：船的正中、吃水线 */
-const BOAT_ORIGIN = { x: (132 + 4) / 272, y: (112 + 4) / 144 };
-/** 船家的手（橹从这里撑下去）、船头放提篮的地方（相对原点） */
-const OAR = { x: 92, y: -30, lean: 21 };
-const BASKET = { x: -72, y: -14 };
-/** 船的一半长 */
-const BOAT_HALF = 128;
-/** 桥洞一半宽。船尾全过了这条线，才算整条钻出来 */
-const HOLE_HALF = 76;
+/**
+ * 两条船的图（tools/ch2_art.py）。origin：船身正中、吃水线在图里的哪里（0～1）；
+ * water：船底下的倒影、暗影、水纹那张图；basket：船头放提篮的地方（离船身正中、吃水线多远）
+ */
+const BOATS = [
+  { key: 'boat_a', origin: { x: 165.2 / 355, y: 99.4 / 124 }, water: 'boat_water_a', basket: { x: -70, y: -15 } },
+  { key: 'boat_b', origin: { x: 163.4 / 348, y: 97.2 / 121 }, water: 'boat_water_b', basket: { x: -62, y: -12 } },
+];
+/** 船底下那张图里，船身正中、吃水线在哪里（tools/ch2_river.py 的 WATER_ORIGIN：376×60 里的 188、12） */
+const WATER_ORIGIN = { x: 188 / 376, y: 12 / 60 };
+/** 提篮在船头画多大；船要走了，过多久落到船头（阿舟手里那只正好飞过来，AzhouView）；从多高落下来 */
+const BASKET_K = 0.85;
+export const BASKET_MS = 280;
+const BASKET_DROP = 10;
+const BASKET_DROP_MS = 90;
+/** 船头那边（左）、船尾那边（右，连人和橹）从船身正中往外露多少 */
+const BOW = 129;
+const STERN = 165;
 
-/** 两条船前后隔多远（中心到中心，乘 boatScale） */
-const FOLLOW = 262;
-/** 埠头石台的远边（river_near 图上量的）：靠岸时船往里靠，船身下半截藏在石台后面 */
-const DOCK_TOP = 371;
-/** 快到埠头时从多远开始往里靠 */
-const DOCK_TURN = 190;
-/** 让开的船往远处挪多少，免得从停着的那条身上穿过去 */
-const PASS_UP = 18;
-/** 后面那条跟上来最快多快、划走时最后多快（单位/毫秒） */
+/** 两条船前后隔多远（中心到中心，乘 boatScale）：一条连橹长 291 */
+const FOLLOW = 300;
+/** 后面那条跟上来最快多快、划走时一开始多快、每毫秒快多少、最后多快（单位/毫秒） */
 const CATCH_UP = 0.17;
+const LEAVE_FROM = 0.05;
+const LEAVE_ACC = 0.00016;
 const LEAVE_SPEED = 0.24;
+
+/** 一句话最多说多久；船家划到字框左边外面以后也至少说这么久；开口前先打个招呼（阿舟正说着的话收起来）；淡掉 */
 const WORDS_MS = 1900;
+const WORDS_MIN = 1000;
+/** 后面那条等着开口（手快的人一靠岸就装满了）：先走的那条的「下回见」说够这么久就收 */
+const BYE_MIN = 500;
+const CUE_MS = 150;
+const FADE_MS = 200;
+/** 接了一条、另一条在河中间时：阿舟这时候正喊「就接它」，等他说完再开口 */
+const OTHER_WAIT_MS = 1700;
+/** 还有这么远就划到能开口的地方了：先占着，阿舟别这时候开口 */
+const SOON = 320;
 
 type Way = 'full' | 'partial' | 'skipped' | 'other';
 /** 走的时候说什么（other：另一块牌被接了，这条去下一个埠头） */
 const WORDS: Record<Way, string> = { full: '多谢啦！', partial: '下趟再来！', skipped: '下趟再来！', other: '下回见！' };
+
+/** 船家要说的一句。wait：还没轮到（要等一会儿，或者还没划到放得下字框的地方）；cue：马上开口；on：正说着 */
+interface Shout {
+  box: Phaser.GameObjects.Container;
+  frame: Phaser.GameObjects.Graphics;
+  w: number;
+  /** 小尾巴现在从哪里伸出去（离框的正中） */
+  tail: number;
+  state: 'wait' | 'cue' | 'on';
+  /** 这一段还剩多久 */
+  left: number;
+  said: number;
+  /** 是「下回见」：别的船也要说话时让给它 */
+  bye: boolean;
+}
 
 interface Boat {
   trip: number;
@@ -46,10 +79,10 @@ interface Boat {
   root: Phaser.GameObjects.Container;
   /** 跟着浪上下浮的部分（水里的影子不浮） */
   hull: Phaser.GameObjects.Container;
-  oar: Phaser.GameObjects.Image;
-  basket: Phaser.GameObjects.Image;
-  words?: Phaser.GameObjects.Container;
-  wordsLeft: number;
+  basket: Phaser.GameObjects.Image | null;
+  /** 提篮还有多久落到船头；还没要走是 null */
+  basketIn: number | null;
+  shout: Shout | null;
   /** 比最前面那条晚多远；接了这一条以后慢慢变成 0（跟上来） */
   behind: number;
   /** 装上一样东西时往下沉一沉（1 → 0） */
@@ -66,22 +99,36 @@ interface Boat {
   wave: number;
 }
 
-/** 0 → 1，两头慢中间快 */
-const ease = (t: number): number => {
-  const k = Math.max(0, Math.min(1, t));
-  return k * k * (3 - 2 * k);
-};
+/** 河上的人喊的话：宣纸色的小框。tail：小尾巴从哪里伸出去、尖在哪里（离框的正中） */
+export function drawShout(g: Phaser.GameObjects.Graphics, w: number, tail: 'down' | 'right', tailX = 0): void {
+  const { h } = SHOUT;
+  g.clear();
+  g.fillStyle(COLOR.creamN, 0.96).lineStyle(2.5, COLOR.inkN, 0.55);
+  g.fillRoundedRect(-w / 2, -h / 2, w, h, 14).strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
+  g.fillStyle(COLOR.creamN, 1);
+  // 尾巴的根盖住框的那一小段边线，看起来是连着的；外面两条边再描一下
+  const [a, b, tip] =
+    tail === 'down'
+      ? [{ x: tailX - 11, y: h / 2 - 2 }, { x: tailX + 11, y: h / 2 - 2 }, { x: tailX + (tailX < 0 ? -7 : 7), y: h / 2 + SHOUT.tail }]
+      : [{ x: w / 2 - 2, y: 0 }, { x: w / 2 - 2, y: 15 }, { x: w / 2 + SHOUT.tail, y: 19 }];
+  g.fillTriangle(a.x, a.y, b.x, b.y, tip.x, tip.y);
+  g.lineBetween(a.x, a.y, tip.x, tip.y).lineBetween(b.x, b.y, tip.x, tip.y);
+}
+
+/** 小尾巴最多往右伸到哪里（离框的正中） */
+const tailMax = (w: number): number => Math.min(w / 2 - 26, 52);
 
 export class BoatView {
   private readonly scene: Phaser.Scene;
-  private readonly L: DayLayout;
   private readonly P: NonNullable<DayLayout['pavilion']>;
+  /** 船家的话能放在哪一块 */
+  private readonly area: TalkArea;
   /** 还在这一趟里的、正在划走的，都在这里 */
   private boats: Boat[] = [];
   private trip = -1;
   /** 这一趟来了几条（一块牌时牌挂在下面，两块时第 0 块在上面） */
   private count = 1;
-  /** 船自己的钟（只管浮动、摇橹），用 dt 加起来 */
+  /** 船自己的钟（只管浮动、划船），用 dt 加起来 */
   private clock = 0;
   /** 每块牌的船最后在哪里（划出画面以后，钱还能从那个方向冒出来） */
   private readonly last: ({ x: number; y: number } | undefined)[] = [];
@@ -89,8 +136,8 @@ export class BoatView {
   constructor(scene: Phaser.Scene, L: DayLayout) {
     if (!L.pavilion) throw new Error('BoatView 要用第二章的排法（computePavilionLayout）');
     this.scene = scene;
-    this.L = L;
     this.P = L.pavilion;
+    this.area = talkArea(L, HUD_H);
   }
 
   /** 每帧一次。boat：sim.state.boat；dtMs：营业时间走了多少（暂停时 0） */
@@ -106,23 +153,23 @@ export class BoatView {
     if (!boat) this.dismiss('skipped');
     else if (boat.accepted !== null) this.dismiss('other', boat.accepted);
 
-    // 最前面那条在哪里：刚挂牌时船头正好在桥洞口，靠岸那一刻正好在 dockX；快到时慢一点
-    const start = this.hiddenX();
+    // 最前面那条在哪里：刚挂牌时整条藏在楼梯后面，靠岸那一刻正好在 dockX；快到时慢一点
+    const { hiddenX: start, dockX } = this.P.river;
     const t = !boat || boat.phase === 'docked' ? 1 : 1 - boat.approachLeftMs / Math.max(1, boat.approachMs);
-    const lead = start + (this.P.dockX - start) * (1.2 * t - 0.2 * t * t);
+    const lead = start + (dockX - start) * (1.2 * t - 0.2 * t * t);
 
     for (const b of [...this.boats]) {
-      if (b.leaving) this.moveOut(b, dt);
-      else {
+      if (b.leaving) {
+        this.moveOut(b, dt);
+        if (!b.root.active) continue;
+      } else {
         const want = boat?.accepted === b.card ? 0 : b.card * FOLLOW * this.P.boatScale;
         const step = Math.min(CATCH_UP * dt, Math.abs(want - b.behind));
         b.behind += Math.sign(want - b.behind) * step;
         // 前面那条正划走：隔着一条船的距离跟，不压到它身上
         b.behind = Math.max(b.behind, this.tailOf(b) - lead);
-        // 后面那条在桥洞里等着，前面的划开了才出来（桥的右半边只挡得住一条船）
-        b.root.x = Math.min(start, lead + b.behind);
-        b.basket.setVisible(boat?.full === true && boat.accepted === b.card);
-        b.root.y = this.waterAt(b.root.x);
+        // 后面那条在楼梯后面等着，前面的划开了才出来（那里只藏得住一条船）
+        this.place(b, Math.min(start, lead + b.behind));
       }
       this.animate(b, dt, b.leaving || boat?.phase === 'coming' || b.behind > 1);
     }
@@ -142,9 +189,8 @@ export class BoatView {
       case 'boatPaid': {
         const b = this.staying(e.card);
         if (!b) break;
-        b.basket.setVisible(true);
         // 上面那块牌的钱数和船家的话差不多高：离埠头两条船身以内装满，船划过来字就压上去了
-        b.quiet = !e.early || (e.card === 0 && this.count > 1 && b.root.x < this.P.dockX + BOAT_HALF * 2);
+        b.quiet = !e.early || (e.card === 0 && this.count > 1 && b.root.x < this.P.dockX + BOW + STERN);
         break;
       }
       case 'boatsLeft': {
@@ -158,24 +204,41 @@ export class BoatView {
     }
   }
 
-  /** 第 card 块牌的船在画面里的位置（篷的中间）：东西飞过去、钱冒出来的地方。还在桥洞里时给桥洞口 */
+  /** 第 card 块牌的船在画面里的位置（篷的中间）：东西飞过去、钱冒出来的地方。还藏着时给它钻出来的那条线 */
   posOf(card: number): { x: number; y: number } {
+    const { dockX, dockY, bridgeX } = this.P.river;
     const b = [...this.boats].reverse().find((x) => x.card === card);
-    const p = b ? { x: b.root.x, y: b.root.y } : (this.last[card] ?? { x: this.P.dockX, y: this.waterAt(this.P.dockX) });
-    return { x: Math.min(p.x, this.P.bridgeX), y: p.y - 40 * this.P.boatScale };
+    const p = b ? { x: b.root.x, y: b.root.y } : (this.last[card] ?? { x: dockX, y: dockY });
+    return { x: Math.min(p.x, bridgeX), y: p.y - 40 * this.P.boatScale };
+  }
+
+  /** 第 card 块牌的船，船头放提篮的地方这一刻在哪里（阿舟的提篮飞过去，AzhouView）；船已经划出画面了是 null */
+  bowOf(card: number): { x: number; y: number } | null {
+    const b = [...this.boats].reverse().find((o) => o.card === card);
+    if (!b) return null;
+    const { basket } = BOATS[card] ?? BOATS[0];
+    return { x: b.root.x + basket.x * b.root.scaleX, y: b.root.y + basket.y * b.root.scaleY };
+  }
+
+  /**
+   * 有船家正在 x 左右 320 以内说话（马上就要开口的也算）：阿舟看这个，等船家说完再说。
+   * 看字框在哪里，不看船：船先划出去了，字还留在安全线里面
+   */
+  isTalkingNear(x: number): boolean {
+    return this.boats.some(({ root, shout: s }) => {
+      if (!s) return false;
+      if (s.state === 'wait') return s.left <= 0 && root.x + s.w / 2 - this.area.right <= SOON && x <= this.area.right + SOON;
+      return Math.abs(s.box.x - x) <= SOON;
+    });
   }
 
   // ---------------- 里面的 ----------------
 
-  /** 整条船藏在桥右半边后面时的中心 */
-  private hiddenX(): number {
-    return this.P.bridgeX + HOLE_HALF + BOAT_HALF * this.P.boatScale;
-  }
-
-  /** 这个横坐标上船的吃水线：平时在 waterY，快到埠头时往里靠到石台的远边，再往左一直贴着石台后面 */
-  private waterAt(x: number): number {
-    const moor = Math.min(this.P.waterY, DOCK_TOP - 3);
-    return this.P.waterY + (moor - this.P.waterY) * ease(1 - (x - this.P.dockX) / DOCK_TURN);
+  /** 把船放到 x：吃水线多高、画多大照水道来；正在让路的走远一点的那条 */
+  private place(b: Boat, x: number): void {
+    const lane = laneAt(x, this.P.river);
+    const a = smooth(b.aside);
+    b.root.setPosition(x, lane.y + (PASS_LANE.y - lane.y) * a).setScale(this.P.boatScale * (lane.k + (PASS_LANE.k - lane.k) * a));
   }
 
   /** 这一趟里还没走的那条 */
@@ -195,77 +258,131 @@ export class BoatView {
       if (b.leaving || b.card === except) continue;
       b.leaving = true;
       b.wave = way === 'full' ? 0 : 1500;
-      if (way === 'full') b.basket.setVisible(true);
+      // 买了东西的船：提篮这时候才放上船头（装的时候船还在河中间，篮子在岸上）
+      if (way === 'full' || way === 'partial') b.basketIn = BASKET_MS;
       // 前面有船停着（或者要停）：从它后面的水道绕过去。前面没有就照直走
       const stay = except >= 0 ? this.staying(except) : undefined;
       b.goAside = !!stay && stay.root.x < b.root.x;
       if (b.goAside) b.root.setDepth(DEPTH_FAR);
-      // 两条一起走时只要一条说话；还在桥洞里没露面的不说
-      if (b.root.x < this.P.bridgeX && !b.quiet && !(way === 'skipped' && b.card > 0)) this.say(b, WORDS[way]);
+      // 两条一起走时只要一条说话；还藏着没露面的不说。从停着的船后面绕过去的也不说：
+      // 那条水道高，字框抬不上去，会盖住船家的头；人划走了，字框又正好在停着的那条船上面，像是它说的
+      if (b.root.x < this.P.bridgeX && !b.quiet && !b.goAside && !(way === 'skipped' && b.card > 0)) this.say(b, WORDS[way], way === 'other');
     }
   }
 
   private moveOut(b: Boat, dt: number): void {
-    b.speed = Math.min(LEAVE_SPEED, b.speed + 0.00016 * dt);
+    b.speed = Math.min(LEAVE_SPEED, b.speed + LEAVE_ACC * dt);
     if (b.goAside) b.aside = Math.min(1, b.aside + dt / 900);
-    b.root.x -= b.speed * dt;
-    b.root.y = this.waterAt(b.root.x) - PASS_UP * ease(b.aside);
+    this.place(b, b.root.x - b.speed * dt);
     this.last[b.card] = { x: b.root.x, y: b.root.y };
     if (b.root.x <= this.P.exitX - 10) {
       b.root.destroy();
-      b.words?.destroy();
+      b.shout?.box.destroy();
+      b.shout = null;
       this.boats = this.boats.filter((x) => x !== b);
     }
   }
 
-  /** 浮动、摇橹、下沉、挥手、说的话 */
+  /** 浮动、划船、下沉、挥手、提篮落到船头、说的话 */
   private animate(b: Boat, dt: number, rowing: boolean): void {
     const k = this.clock / 1000 + b.card * 1.7;
     b.dip = Math.max(0, b.dip - dt / 420);
     b.wave = Math.max(0, b.wave - dt);
-    b.hull.y = Math.sin(k * 1.9) * 2.2 + Math.sin(b.dip * Math.PI) * 6;
-    b.hull.angle = Math.sin(k * 1.3) * 0.8 + (b.wave > 0 ? Math.sin(b.wave / 85) * 2 : 0);
-    // 靠岸以后橹停在水里，只跟着船轻轻晃
-    b.oar.angle = OAR.lean + (rowing ? Math.sin(k * 4.2) * 9 : Math.sin(k * 1.3) * 1.5);
-    if (b.words) {
-      b.wordsLeft -= dt;
-      b.words.setPosition(b.root.x, b.root.y - 112 * this.P.boatScale).setAlpha(Math.min(1, Math.max(0, b.wordsLeft) / 250));
-      // 说着说着划到安全线外面了就收起来，不让字缺一半
-      if (b.wordsLeft <= 0 || b.root.x - b.words.width / 2 < this.L.safe.left - 20) {
-        b.words.destroy();
-        b.words = undefined;
+    b.hull.y = Math.sin(k * 1.9) * 1.6 + 0.6 + Math.sin(b.dip * Math.PI) * 6;
+    // 划的时候多一点前后点头（橹画在船的图里，不单独摇）
+    b.hull.angle = Math.sin(k * 1.3) * 0.8 + (rowing ? Math.sin(k * 4.2) * 0.5 : 0) + (b.wave > 0 ? Math.sin(b.wave / 85) * 2 : 0);
+    if (b.basket && b.basketIn !== null) {
+      const before = b.basketIn;
+      b.basketIn = Math.max(-BASKET_DROP_MS, before - dt);
+      if (b.basketIn <= 0) {
+        // 落下来的那一下，船头跟着沉一沉
+        if (!b.basket.visible) b.dip = Math.max(b.dip, 0.7);
+        const { basket } = BOATS[b.card] ?? BOATS[0];
+        b.basket.setVisible(true).setY(basket.y - BASKET_DROP * (1 - smooth(-b.basketIn / BASKET_DROP_MS)));
       }
     }
+    if (b.shout) this.talk(b, b.shout, dt);
+  }
+
+  private talk(b: Boat, s: Shout, dt: number): void {
+    const at = boatShoutAt(b.root.x, b.root.y, s.w, this.P.boatScale, this.area);
+    s.left -= dt;
+    if (s.state === 'wait') {
+      if (s.left > 0 || !at) return;
+      // 两条船的话不叠在一起：别的船家正说着，「下回见」就不说了；别的话等他的「下回见」收掉再开口
+      const other = this.boats.find((o) => o !== b && o.shout && o.shout.state !== 'wait')?.shout;
+      if (other && s.bye) {
+        s.box.destroy();
+        b.shout = null;
+        return;
+      }
+      if (other) {
+        if (other.bye && other.said >= BYE_MIN) other.left = Math.min(other.left, FADE_MS);
+        return;
+      }
+      s.state = 'cue';
+      s.left = CUE_MS;
+    }
+    if (at) s.box.setPosition(at.x, at.y);
+    // 字框留在安全线里、船接着划：小尾巴跟着船家往左挪，不指到别的船上去
+    const man = b.root.x + BOATMAN * b.root.scaleX - s.box.x;
+    const tail = Math.max(26 - s.w / 2, Math.min(man, tailMax(s.w)));
+    if (Math.abs(tail - s.tail) > 0.5) {
+      s.tail = tail;
+      drawShout(s.frame, s.w, 'down', tail);
+    }
+    if (s.state === 'cue') {
+      if (s.left > 0) return;
+      s.state = 'on';
+      s.left = WORDS_MS;
+      s.box.setVisible(true);
+    }
+    s.said += dt;
+    // 船家划到字框左边外面了，话也说够久了：收起来，后面轮到阿舟
+    if (s.said >= WORDS_MIN && man < -s.w / 2) s.left = Math.min(s.left, FADE_MS);
+    if (s.left <= 0) {
+      s.box.destroy();
+      b.shout = null;
+      return;
+    }
+    s.box.setAlpha(Math.min(1, s.left / FADE_MS));
   }
 
   private make(trip: number, card: number): Boat {
     const { scene } = this;
-    const key = card === 0 ? 'boat_a' : 'boat_b';
-    const shadow = scene.add.ellipse(0, 13, 238, 15, 0x3f6f73, 0.38);
-    const body = scene.add.image(0, 0, key).setOrigin(BOAT_ORIGIN.x, BOAT_ORIGIN.y);
-    const oar = scene.add.image(OAR.x, OAR.y, 'boat_oar').setAngle(OAR.lean);
-    const basket = scene.add.image(BASKET.x, BASKET.y, 'boat_basket').setOrigin(0.5, 1).setScale(0.86).setVisible(false);
-    const hull = scene.add.container(0, 0, [body, oar, basket]);
-    const x = this.hiddenX();
-    const root = scene.add.container(x, this.waterAt(x), [shadow, hull]).setDepth(DEPTH).setScale(this.P.boatScale);
-    return {
-      trip, card, root, hull, oar, basket, wordsLeft: 0, behind: card * FOLLOW * this.P.boatScale,
-      dip: 0, quiet: false, leaving: false, speed: 0.05, aside: 0, goAside: false, wave: 0,
+    const art = BOATS[card] ?? BOATS[0];
+    // 图还没进来的不画，不出现缺图的绿方块
+    const has = (key: string) => scene.textures.exists(key);
+    const hull = scene.add.container(0, 0);
+    if (has(art.key)) hull.add(scene.add.image(0, 0, art.key).setOrigin(art.origin.x, art.origin.y));
+    const basket = has('boat_basket') ? scene.add.image(art.basket.x, art.basket.y, 'boat_basket').setOrigin(0.5, 1).setScale(BASKET_K).setVisible(false) : null;
+    if (basket) hull.add(basket);
+    const root = scene.add.container(0, 0).setDepth(DEPTH);
+    if (has(art.water)) root.add(scene.add.image(0, 0, art.water).setOrigin(WATER_ORIGIN.x, WATER_ORIGIN.y));
+    root.add(hull);
+    const b: Boat = {
+      trip, card, root, hull, basket, basketIn: null, shout: null, behind: card * FOLLOW * this.P.boatScale,
+      dip: 0, quiet: false, leaving: false, speed: LEAVE_FROM, aside: 0, goAside: false, wave: 0,
     };
+    this.place(b, this.P.river.hiddenX);
+    return b;
   }
 
-  /** 船家喊一句（小气泡，跟着船走） */
-  private say(b: Boat, line: string): void {
-    b.words?.destroy();
+  /**
+   * 船家喊一句（小框，跟着船走）。放得下字框的只有埠头上面那一块（riverPlace.ts 的 talkArea）：
+   * 船还在河中间就等划到那里再说
+   */
+  private say(b: Boat, line: string, other: boolean): void {
+    b.shout?.box.destroy();
     const { scene } = this;
-    const t = text(scene, 0, 0, line, 16, { bold: true }).setOrigin(0.5);
-    const w = t.width + 26;
-    const h = t.height + 4;
-    const g = scene.add.graphics();
-    g.fillStyle(COLOR.creamN, 0.96).lineStyle(2.5, COLOR.inkN, 0.55);
-    g.fillRoundedRect(-w / 2, -h / 2, w, h, 14).strokeRoundedRect(-w / 2, -h / 2, w, h, 14);
-    g.fillStyle(COLOR.creamN, 1).fillTriangle(16, h / 2 - 2, 38, h / 2 - 2, 34, h / 2 + 12);
-    b.words = scene.add.container(b.root.x, b.root.y - 112 * this.P.boatScale, [g, t]).setDepth(DEPTH_WORDS).setSize(w, h);
-    b.wordsLeft = WORDS_MS;
+    const t = text(scene, 0, 0, line, SHOUT.pt, { bold: true }).setOrigin(0.5);
+    const w = t.width + SHOUT.pad;
+    const frame = scene.add.graphics();
+    // 尾巴指着船尾的船家
+    const tail = tailMax(w);
+    drawShout(frame, w, 'down', tail);
+    const box = scene.add.container(b.root.x, b.root.y, [frame, t]).setDepth(DEPTH_WORDS).setVisible(false);
+    const here = boatShoutAt(b.root.x, b.root.y, w, this.P.boatScale, this.area) !== null;
+    b.shout = { box, frame, w, tail, state: 'wait', left: other && !here ? OTHER_WAIT_MS : 0, said: 0, bye: other };
   }
 }

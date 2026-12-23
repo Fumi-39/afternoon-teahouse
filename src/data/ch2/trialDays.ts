@@ -111,7 +111,7 @@ export const BUSY: DayPlan = {
 };
 
 /** 试玩版的第几版，写在试玩页右上角（和正式游戏的版本号分开，看得出打开的是新的还是旧的）。每更新一次试玩版就加 1 */
-export const TRIAL_ROUND = 2;
+export const TRIAL_ROUND = 3;
 
 export const TRIAL_DAYS: Record<number, DayPlan> = { [PRACTICE.day]: PRACTICE, [BUSY.day]: BUSY };
 

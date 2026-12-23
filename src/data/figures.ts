@@ -1,4 +1,4 @@
-// 客人的图在游戏里有多大。tools/day1_art.py 按这里的大小处理图（学生妹妹用小一号的框），
+// 客人的图在游戏里有多大。tools/day1_art.py（第二章是 tools/ch2_art.py）按这里的大小处理图（学生妹妹用小一号的框），
 // CustomerView 按这里放气泡（头顶上方）。
 import type { CustomerKind } from '../game/rules/types.ts';
 
@@ -14,7 +14,20 @@ export const SIT_H = 306;
  * 改这里要同时改 tools/day1_art.py 的 "child" 框和学生妹妹坐姿的高度，再重跑那个工具；
  * tests/rules/figures.test.ts 量图的大小核对两边一样。
  *
- * 第二章的三位（临时的图，tools/ch2_placeholder.py 拿第一章的人改的，在 src/assets/later/ch2/）：大叔、船伯是小哥改的，人缩小了 5%，
- * 斗笠尖正好顶到小哥头顶的高度，所以也是 1；画画姑娘是学生妹妹改的，拉长到 300（站）、303（坐）高，是 0.97。换正式的图时重新量。
+ * 第二章的图在 src/assets/later/ch2/。挑担大叔和小哥一样高（1），换了毛衣的学生妹妹还是 0.9：
+ * tools/ch2_art.py 把每个姿势从头顶到脚底缩到同一个高度，tests/rules/ch2Figures.test.ts 量图核对。
+ * 画画姑娘、船伯做客人时用的还是临时图（tools/ch2_placeholder.py 拿第一章的人改的）：船伯连斗笠和小哥一样高（1），
+ * 画画姑娘是学生妹妹拉长到 300（站）、303（坐）高，是 0.97。换正式的图时重新量。
  */
 export const KIND_SIZE: Record<CustomerKind, number> = { grandma: 1, worker: 1, student: 0.9, porter: 1, painter: 0.97, boatman: 1 };
+
+/** 从第几天起学生妹妹换上毛衣（第 6 天是第二章的第 1 天，入秋了） */
+const SWEATER_FROM = 6;
+
+/**
+ * 贴图名的前半截（后面接 _walk、_sit_wait 这些）。全游戏换装只看这里：
+ * 第二章的学生妹妹穿米白毛衣、杏色围巾（student_sweater）；大衣那套以后再加
+ */
+export function figureOf(kind: CustomerKind, day: number): string {
+  return kind === 'student' && day >= SWEATER_FROM ? 'student_sweater' : kind;
+}

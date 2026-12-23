@@ -18,7 +18,8 @@ interface Rect { x: number; y: number; w: number; h: number }
 interface LayoutLite {
   W: number; H: number; s: number; ss: number; baseY: number;
   canisterX: number[]; kettleX: number; brewX: number[]; brewY: number; serveX: number[]; serveY: number;
-  steamerX: number[]; honeyX: number; potX: number; boardX: number; bucketX: number;
+  /** 蜜罐、案板第 1～3 天还没有，是 null */
+  steamerX: number[]; honeyX: number | null; potX: number; boardX: number | null; bucketX: number;
   seatX: number[]; tableTop: number; tableBottom: number;
 }
 
@@ -33,7 +34,7 @@ export interface Ch2Snap {
   layers: number;
   st: DayState;
   L: LayoutLite;
-  /** 还能点的船牌（收走了的是 null） */
+  /** 还能点的船牌（收走了的是 null）；basket：已经换成提篮的图了 */
   cards: ({ r: Rect; basket: boolean } | null)[];
   /** 河上的船 */
   boats: { trip: number; card: number; leaving: boolean; x: number; y: number }[];
@@ -42,6 +43,14 @@ export interface Ch2Snap {
   /** 顶上提示条正写着的（没有是空的） */
   toast: string;
   hand: boolean;
+  /** 内部编号（6～9 是第二章第 1～4 天，13 是热闹） */
+  day: number;
+  /** 会动的景（竹帘、雾、光、叶子）、阿舟、担子现在的位置和透明度，各是一串数；没有阿舟的一天是空的 */
+  scenery: { fx: number[]; azhou: number[]; porterLoad: number[] };
+  /** 檐下的小铜铃看得见吗；没有这张图是 null */
+  bell: boolean | null;
+  /** 店里每位客人正用着的图（看换装、挑担子，缺图会是 __MISSING） */
+  looks: string[];
 }
 
 export async function readCh2(page: Page): Promise<Ch2Snap | null> {
@@ -64,11 +73,15 @@ export async function readCh2(page: Page): Promise<Ch2Snap | null> {
         layers: s.plan.steamLayers ?? 1,
         st: s.sim.state,
         L: s.L,
-        cards: (s.cards.cards as Obj[]).map((c) => (c ? { r: c.r, basket: c.basket } : null)),
+        cards: (s.cards.cards as Obj[]).map((c) => (c ? { r: c.r, basket: c.frame.texture.key === 'boat_card_basket' } : null)),
         boats: (s.boatView.boats as Obj[]).map((b) => ({ trip: b.trip, card: b.card, leaving: b.leaving, x: b.root.x, y: b.root.y })),
         hudMoney: String(s.hud.money.text),
         toast: box && box.alpha > 0.05 ? String(label?.text ?? '') : '',
         hand: s.pointer.hand?.visible === true,
+        day: s.plan.day,
+        scenery: { fx: s.fx?.debugState() ?? [], azhou: s.azhou?.debugState() ?? [], porterLoad: s.porterLoad?.debugState() ?? [] },
+        bell: s.bell ? s.bell.visible === true : null,
+        looks: [...(s.views as Map<number, Obj>).values()].map((v) => String(v.body.texture.key)),
       }),
     ) as Ch2Snap;
   });
@@ -97,7 +110,7 @@ export interface TripPolicy {
 
 export interface Ch2BotOptions {
   trips: TripPolicy[];
-  /** 故意把出餐台放满，再直接从陶壶端一碗（做一次） */
+  /** 故意把出餐台放满，再直接从陶壶端一碗（做一次）。靠切糖藕来放满，没有案板的天不做 */
   fill: boolean;
   /** 故意拿一样牌上没有的点牌（做一次） */
   probeNotWanted: boolean;
@@ -206,7 +219,10 @@ function decide(s: Ch2Snap, m: Mem): Tap | null {
     ok: (a) => same(a.selected, { at: 'serve', index: i }),
     stale: (a) => a.st.serve[i] !== st.serve[i],
   });
-  const honey = (why: string, ok: Tap['ok'], tag?: string): Tap => ({ p: at(L.honeyX), why, ok, tag });
+  // 只有第 4 天起才有人要淋蜜的、要糖藕，那时蜜罐和案板都在
+  const honeyX = L.honeyX ?? 0;
+  const boardX = L.boardX ?? 0;
+  const honey = (why: string, ok: Tap['ok'], tag?: string): Tap => ({ p: at(honeyX), why, ok, tag });
   const bucket = (why: string): Tap => ({ p: at(L.bucketX), why, ok: (a) => a.selected === null, tag: '倒掉' });
 
   // ---- 拿着蜜罐：淋上，或者放下 ----
@@ -252,13 +268,13 @@ function decide(s: Ch2Snap, m: Mem): Tap | null {
 
   // ---- 故意放满出餐台，再从陶壶直接端 ----
   const ginger = wantBy('gingerTea') !== undefined || onCard('gingerTea');
-  if (m.opt.fill && m.fill !== 'done' && ginger && st.pot?.phase === 'ready' && !st.serve.includes('gingerTea') && !sel) {
+  if (m.opt.fill && L.boardX !== null && m.fill !== 'done' && ginger && st.pot?.phase === 'ready' && !st.serve.includes('gingerTea') && !sel) {
     if (free) {
       m.fill = 'filling';
       // 还在切：等它切好
       if (st.board?.phase === 'cutting') return null;
       return {
-        p: at(L.boardX), why: '放满出餐台：切糖藕',
+        p: at(boardX), why: '放满出餐台：切糖藕',
         ok: (a) => a.st.serve.filter(Boolean).length > st.serve.filter(Boolean).length || (st.board?.phase === 'idle' && a.st.board?.phase !== 'idle'),
       };
     }
@@ -312,13 +328,13 @@ function decide(s: Ch2Snap, m: Mem): Tap | null {
     if (it === 'gingerTea' && st.pot?.phase === 'ready') return out(L.potX, { at: 'pot', index: 0 }, it);
     const m2 = st.steam.findIndex((x) => x.phase === 'ready' && x.item === it);
     if (m2 >= 0) return out(L.steamerX[m2], { at: 'steam', index: m2 }, it);
-    if (base(it) === 'lotus' && st.board?.phase !== 'idle' && st.board?.phase !== 'cutting' && !(it === 'lotusHoney' && (!free || have.includes('lotus')))) return out(L.boardX, { at: 'board', index: 0 }, 'lotus');
+    if (base(it) === 'lotus' && st.board?.phase !== 'idle' && st.board?.phase !== 'cutting' && !(it === 'lotusHoney' && (!free || have.includes('lotus')))) return out(boardX, { at: 'board', index: 0 }, 'lotus');
   }
 
   // ---- 炉子：缺了就做，空着就先备上 ----
   const n = (it: ItemId) => lack.filter((x) => x === it).length;
   if (st.pot?.phase === 'idle') return { p: at(L.potX), why: '煮一壶姜枣茶', ok: (a) => a.st.pot?.phase !== 'idle' };
-  if (st.board?.phase === 'idle') return { p: at(L.boardX), why: '切一碟糖藕', ok: (a) => a.st.board?.phase !== 'idle' };
+  if (st.board?.phase === 'idle') return { p: at(boardX), why: '切一碟糖藕', ok: (a) => a.st.board?.phase !== 'idle' };
   for (let i = 0; i < st.steam.length; i++) {
     const q = st.steam[i];
     if (q.phase === 'idle' || (q.phase === 'steaming' && q.count < s.layers && n('dingsheng') > q.count)) {
@@ -394,6 +410,8 @@ export interface Ch2DayRun {
   toasts: string[];
   /** 每一趟怎么走的 */
   trips: string[];
+  /** 客人用过的图 */
+  looks: string[];
   normalMs: number;
   shots: string[];
   log: string[];
@@ -406,14 +424,14 @@ export async function playCh2(page: Page, o: PlayCh2Options): Promise<Ch2DayRun>
     return seed / 0x7fffffff;
   };
   const m: Mem = { opt: o, choice: null, loads: 0, honeys: 0, fill: 'todo', probe: 'todo', rnd };
-  const run: Ch2DayRun = { last: null as unknown as Ch2Snap, taps: 0, dead: [], late: [], mismatch: [], layout: [], tags: {}, toasts: [], trips: [], normalMs: 0, shots: [], log: [] };
+  const run: Ch2DayRun = { last: null as unknown as Ch2Snap, taps: 0, dead: [], late: [], mismatch: [], layout: [], tags: {}, toasts: [], trips: [], looks: [], normalMs: 0, shots: [], log: [] };
   const todo = [...(o.at ?? [])];
   const shots = [...o.shots];
   const t0 = Date.now();
   let prev: Ch2Snap | null = null;
   let deadInRow = 0;
   /** reward：这一趟来的时候赏钱一共多少。靠岸以后才装满的，船当场就走，读不到「满」，要看赏钱多了没有 */
-  let tripSeen: { trip: number; accepted: number | null; loaded: number; reward: number } | null = null;
+  let tripSeen = null as { trip: number; accepted: number | null; loaded: number; reward: number } | null;
   for (;;) {
     if (Date.now() - t0 > (o.limitMs ?? 400_000)) throw new Error(`打了 ${Math.round((Date.now() - t0) / 1000)} 秒还没打烊：${JSON.stringify(prev?.st)}`);
     const s = await readCh2(page);
@@ -424,6 +442,7 @@ export async function playCh2(page: Page, o: PlayCh2Options): Promise<Ch2DayRun>
       run.toasts.push(s.toast);
       run.log.push(`${sec}  提示：${s.toast}`);
     }
+    for (const look of s.looks) if (!run.looks.includes(look)) run.looks.push(look);
     const bad = boatMismatch(s);
     if (bad) run.mismatch.push(`${sec} 秒：${bad}`);
     // 每一趟怎么走的

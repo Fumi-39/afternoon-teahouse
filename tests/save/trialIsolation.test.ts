@@ -9,7 +9,7 @@ import { registerHooks } from 'node:module';
 import { join, relative, sep } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { RELEASE_NAMES, TRIAL_NAMES, storageNames } from '../../src/systems/save/names.ts';
+import { OLD_TRIAL_NAMES, RELEASE_NAMES, TRIAL_NAMES, storageNames } from '../../src/systems/save/names.ts';
 import { BACKUP_KEY, CORRUPT_KEY, SAVE_KEY, SAVE_VERSION } from '../../src/systems/save/types.ts';
 
 const src = new URL('../../src/', import.meta.url);
@@ -23,6 +23,10 @@ test('两套名字没有一个一样，自己那一套里也不重复', () => {
   assert.deepEqual(Object.keys(TRIAL_NAMES).sort(), Object.keys(RELEASE_NAMES).sort());
   assert.equal(new Set([...release, ...trial]).size, release.length + trial.length);
   for (const name of trial) assert.match(name, /^teahouse-trial-ch2-/);
+  // 前两版试玩的名字也不能和现在的、正式的撞上
+  const old = Object.values(OLD_TRIAL_NAMES);
+  assert.equal(new Set([...release, ...trial, ...old]).size, release.length + trial.length + old.length);
+  for (const name of old) assert.match(name, /^teahouse-trial-ch2-/);
   assert.equal(storageNames(true), TRIAL_NAMES);
   assert.equal(storageNames(false), RELEASE_NAMES);
 });
@@ -208,8 +212,8 @@ for (const mode of ['trial', 'trial-debug'] as const) {
     const p = phone(t);
     const r = await playEverything(mode, p);
 
-    // 读过、写过、删过的名字，全是试玩版自己的
-    assert.deepEqual([...p.local.touched].sort(), [TRIAL_NAMES.save, TRIAL_NAMES.backup, TRIAL_NAMES.corrupt].sort());
+    // 读过、写过、删过的名字，全是试玩版自己的（前两版试玩的那份只在第一次进来时看一眼）
+    assert.deepEqual([...p.local.touched].sort(), [TRIAL_NAMES.save, TRIAL_NAMES.backup, TRIAL_NAMES.corrupt, OLD_TRIAL_NAMES.save, OLD_TRIAL_NAMES.backup].sort());
     assert.deepEqual([...p.session.touched], [TRIAL_NAMES.homeGuide]);
     // 妈妈的东西原样都在
     for (const [k, v] of Object.entries(MOM_LOCAL)) assert.equal(p.local.data.get(k), v, k);
@@ -232,6 +236,26 @@ for (const mode of ['trial', 'trial-debug'] as const) {
   });
 }
 
+test('前两版试玩过的人：第一次进来把设置和升级搬过来，只搬一次；旧网页再存，盖不到新的成绩', async (t) => {
+  const p = phone(t);
+  const old = {
+    version: SAVE_VERSION, wallet: 1941, days: { 7: { bestStars: 3, bestTotal: 689, plays: 2 } },
+    settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 }, seen: ['tut-7', 'ch2-pot'], owned: ['dish', 'kettle'], off: [],
+  };
+  p.local.data.set(OLD_TRIAL_NAMES.save, JSON.stringify(old));
+  const { services, ...s } = await open('game/services.ts', 'trial');
+  s.initServices();
+  assert.deepEqual(services.save, { ...old, days: {}, seen: [] });
+  s.recordDay({ day: 7, total: 480, stars: 2 });
+  const played = structuredClone(services.save);
+  // 旧网页还开着，又玩了一天、存了一次
+  const again = JSON.stringify({ ...old, wallet: 9, owned: [], days: { 7: { bestStars: 3, bestTotal: 700, plays: 3 } } });
+  p.local.data.set(OLD_TRIAL_NAMES.save, again);
+  s.initServices();
+  assert.deepEqual(services.save, played);
+  assert.equal(p.local.data.get(OLD_TRIAL_NAMES.save), again, '旧的那份只读，不改');
+});
+
 test('对照：正式的游戏照旧用原来的名字、照旧登记离线缓存，试玩版的名字一个都不碰', async (t) => {
   const p = phone(t);
   p.session.data.clear(); // 这一次打开还没点过「知道了」
@@ -243,6 +267,22 @@ test('对照：正式的游戏照旧用原来的名字、照旧登记离线缓�
   assert.equal(r.homeGuide, true);
   assert.equal(p.worker[0], 'register /afternoon-teahouse/sw.js');
   assert.ok(p.worker.includes('等着的 ← SKIP_WAITING'));
+});
+
+test('对照：试玩过、第一次打开正式的游戏：从头开始，不把试玩的钱和升级搬过来，旧试玩的存档碰都不碰', async (t) => {
+  const p = phone(t);
+  p.local.data.clear();
+  const old = JSON.stringify({
+    version: SAVE_VERSION, wallet: 1941, days: {}, settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 }, seen: [], owned: ['kettle'], off: [],
+  });
+  p.local.data.set(OLD_TRIAL_NAMES.save, old);
+  p.local.touched.clear();
+  const { services, ...s } = await open('game/services.ts', 'release');
+  s.initServices();
+  assert.equal(services.save.wallet, 0);
+  assert.deepEqual(services.save.owned, []);
+  assert.deepEqual([...p.local.touched].filter((k) => k.startsWith('teahouse-trial-')), []);
+  assert.equal(p.local.data.get(OLD_TRIAL_NAMES.save), old);
 });
 
 // ---------------- 打包 ----------------
@@ -267,8 +307,8 @@ test('试玩版的首页：不连正式游戏的 manifest（不然「添加到�
     readFileSync(new URL('../../index.html', import.meta.url), 'utf8'),
   );
   assert.ok(!page.includes('rel="manifest"'));
-  assert.ok(page.includes('<title>挑船试玩</title>'));
-  assert.ok(page.includes('name="apple-mobile-web-app-title" content="挑船试玩"'));
+  assert.ok(page.includes('<title>第二章试玩</title>'));
+  assert.ok(page.includes('name="apple-mobile-web-app-title" content="第二章试玩"'));
   assert.equal(page.match(/href="\/afternoon-teahouse\/icons\/icon-\d+\.png"/g)?.length, 2);
   assert.ok(page.includes('/*__FIRST_PLAY__*/null'));
 });

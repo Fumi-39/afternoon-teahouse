@@ -7,7 +7,7 @@ import type { CustomerState, ItemId } from '../../game/rules/types';
 import { CUPS } from '../../game/rules/daySim';
 import { itemTexture } from '../../game/images';
 import { DAY_LINES, LINES, pickLine, type LineSituation } from '../../data/lines';
-import { BODY_H, KIND_SIZE, SIT_H } from '../../data/figures';
+import { BODY_H, KIND_SIZE, SIT_H, figureOf } from '../../data/figures';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
 
@@ -68,6 +68,8 @@ const MAX_SPEECH_CHARS = Math.max(
 );
 /** 在门外时人缩小到多少（远一点） */
 const DOOR_SHRINK = 0.86;
+/** 挑着担子走路的大叔：整个人连担子画在一张图里（第二章） */
+const CARRY_TEX = 'porter_carry';
 /** 门口等着时头上那一条耐心茶杯：茶杯多大、隔多远 */
 const TAG_CUP = 36;
 const TAG_GAP = 40;
@@ -103,11 +105,17 @@ export class CustomerView {
   private shownCups = CUPS;
   private dip = 0;
   private pose: Pose = 'walk';
+  /** 正在走路（进门、出门、去檐下排队） */
+  private walking = true;
+  /** 正挑着担子（PorterLoad.ts 说了算，DayScene 每帧传过来） */
+  private carrying = false;
   private leftAngry = false;
   private mode: 'none' | 'think' | 'order' | 'speech' | 'queue' = 'none';
   /** 气泡里正在说话（不耐烦时只盖住点单那一行，茶杯还看得到） */
   private speechInOrder = false;
   private readonly onTable: Phaser.GameObjects.Image[] = [];
+  /** 贴图名的前半截（换装看 src/data/figures.ts 的 figureOf） */
+  private readonly figure: string;
   /** 这种客人的图有多大（学生妹妹小一号，src/data/figures.ts）：气泡、头顶跟着人的高矮走 */
   private readonly size: number;
   /** 下一样端上来的摆在桌上第几个位置：端出去那一刻就订好（以前落地才算，连着端两样会飞到同一个地方再跳开） */
@@ -159,12 +167,13 @@ export class CustomerView {
     this.id = c.id;
     this.kind = c.kind;
     this.size = KIND_SIZE[c.kind];
+    this.figure = figureOf(c.kind, day);
     this.seat = c.seat;
     // 从门外（被右门板挡住的地方）走进来
     // 门口等着的客人站在最右边那张桌子的客人前面一点（层次）
     const order = c.seat ?? 3.5;
     this.root = scene.add.container(L.door.outX, L.door.outY).setDepth(10 + order * 0.1).setScale(L.ss * DOOR_SHRINK);
-    this.body = scene.add.image(0, 0, `${c.kind}_walk`).setOrigin(0.5, 1);
+    this.body = scene.add.image(0, 0, `${this.figure}_walk`).setOrigin(0.5, 1);
     this.root.add(this.body);
     // 待着时轻轻地呼吸
     this.breath = scene.tweens.add({ targets: this.body, scaleY: 1.015, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -240,14 +249,14 @@ export class CustomerView {
     else if (c.phase === 'angry') pose = 'angry';
     else if ((c.phase === 'waiting' || c.phase === 'queued') && c.cups <= 2 && !c.tutorial) pose = 'impatient';
     else pose = 'wait';
-    const tex = seated ? `${this.kind}_sit_${pose}` : `${this.kind}_${pose}`;
+    this.walking = walking;
     if (pose !== this.pose || seated !== this.seatedPose) {
       this.pose = pose;
       this.seatedPose = seated;
-      this.body.setTexture(tex);
       this.bubble.setY(-(seated ? SIT_H : BODY_H) * this.size - 4);
       this.stool?.setVisible(!seated);
     }
+    this.dress();
     // 进门时往左走（脸朝左），出门往右走；原图人是朝右的。在门口等着时看着店里（朝左）
     this.body.setFlipX(c.phase === 'entering' || c.phase === 'queueing' || c.phase === 'queued' || (this.seat === null && c.phase === 'angry'));
     // 人都画全身：坐着时桌子底下看得到腿和凳子，生气站起来时看得到站着的腿（2026-12-11 Fumi 想看到下半身）
@@ -255,6 +264,13 @@ export class CustomerView {
     this.phase = c.phase;
     // 说的话到时间了：换回点单
     if (this.speech && this.scene.time.now > this.speechUntil) this.endSpeech();
+  }
+
+  /** 现在该用哪张图，和正用着的不一样才换：姿势变了，或者挑起、放下了担子 */
+  private dress(): void {
+    const carry = this.carrying && this.walking && this.scene.textures.exists(CARRY_TEX);
+    const tex = carry ? CARRY_TEX : `${this.figure}_${this.seatedPose ? 'sit_' : ''}${this.pose}`;
+    if (tex !== this.body.texture.key) this.body.setTexture(tex);
   }
 
   /**
@@ -403,6 +419,18 @@ export class CustomerView {
     const top = b.top - (queue ? 10 * this.root.scaleY : 0);
     if (x < b.left || x > right || y < top || y > b.bottom) return null;
     return queue ? 'queue' : 'walk';
+  }
+
+  /** 这一帧站在哪里：root 的位置、scaleX、depth（挑担大叔的担子跟着他，PorterLoad.ts） */
+  stand(): { x: number; y: number; k: number; depth: number } {
+    return { x: this.root.x, y: this.root.y, k: this.root.scaleX, depth: this.root.depth };
+  }
+
+  /** 挑着担子：走路时用 porter_carry（没有这张图、站着坐着时都不管）。马上换图，和地上那副担子的显隐同一帧 */
+  setCarrying(on: boolean): void {
+    if (on === this.carrying) return;
+    this.carrying = on;
+    this.dress();
   }
 
   /** 坐下了，想一想点什么 */

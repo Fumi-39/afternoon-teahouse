@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { COUNTER_TOP, layoutFor, pavilionLayoutFor, type DayLayout } from '../../src/scenes/day/dayLayout.ts';
 import { isHoneyed, itemTexture, steamerTexture, teaTexture } from '../../src/game/textureNames.ts';
-import { TRIAL_DAYS } from '../../src/data/ch2/trialDays.ts';
+import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
+import { figureOf } from '../../src/data/figures.ts';
 
 /** 48pt、52pt 换成画面里的单位（画面高 860 = 430pt × 2） */
 const BTN_H = 96;
@@ -34,8 +35,8 @@ const TABLE = { half: 134, h: 125 };
 const BODY_HALF = 79;
 /** 排队的人最宽的图（worker_walk.webp）188 */
 const QUEUE_HALF = 94;
-/** 船（docs/ch2_design.md 的示意图）：236 宽，吃水线上面 92 高 */
-const BOAT = { half: 118, up: 92 };
+/** 船（BoatView.ts）：船身 236 宽，吃水线上面 92 高；船尾连人和橹从船身正中往右露 165；刚从桥后面出来时画 0.85 大 */
+const BOAT = { half: 118, up: 92, stern: 165, far: 0.85 };
 /** 茶罐：熏豆罐照 canister_green.webp 画，136 高 */
 const CANISTER_H = 136;
 
@@ -153,7 +154,7 @@ for (const sc of SCREENS) {
     assert.ok(L.door.coverX > sc.W && L.door.inX === L.door.queueX);
   });
 
-  test(`${sc.name}，船：停在船牌上面、纸牌下面看得见；桥洞在第三位和排队的人中间；从左边出画面`, () => {
+  test(`${sc.name}，船：停在船牌上面、纸牌下面看得见；一开始整条藏在楼梯后面；从左边出画面`, () => {
     const L = layout();
     const p = L.pavilion;
     assert.ok(p);
@@ -163,8 +164,20 @@ for (const sc of SCREENS) {
     apart(boat, hudOf(L), '停着的船和纸牌');
     for (const c of cardsOf(L)) apart(boat, c, '停着的船和船牌');
     assert.ok(boat.l >= sc.safe.left && boat.r <= L.seatX[0] - BODY_HALF * L.ss, '停着的船被第一位客人挡住了');
-    assert.ok(p.bridgeX - 76 > L.seatX[2] + BODY_HALF * L.ss && p.bridgeX + 76 < L.door.queueX - 80 * L.ss, '桥洞被人挡住了');
-    assert.ok(p.exitX + BOAT.half * p.boatScale < 0, '船划走以后还看得到');
+    // 藏好时连船头都在楼梯的斜栏杆（bridgeX）右边；出来以后先划到 turnX（原大、河中间），再到埠头
+    const { hiddenX, turnX, dockX, dockY } = p.river;
+    assert.ok(hiddenX - BOAT.half * BOAT.far * p.boatScale >= p.bridgeX - 1e-6, '船还没出来，船头就露在楼梯外面了');
+    assert.ok(dockX < turnX && turnX < hiddenX);
+    assert.deepEqual([p.dockX, p.waterY], [dockX, dockY]);
+    assert.ok(p.exitX + BOAT.stern * p.boatScale < 0, '船划走以后还看得到');
+  });
+
+  // 第二章前三天还没有藕案板、蜜罐：只是少了这两样，别的东西一个都不挪（第 4 天摆出来时，手已经记住的位置不变）
+  test(`${sc.name}，还没有藕案板的几天：别的东西的位置一个数都不差，案板和蜜罐是空的`, () => {
+    const full = layout();
+    const bare = pavilionLayoutFor(sc.W, 860, sc.safe, BTN_H, SEAL, { lotus: false });
+    assert.deepEqual([bare.boardX, bare.honeyX, bare.hit.board, bare.hit.honey], [null, null, null, null]);
+    assert.deepEqual(bare, { ...full, boardX: null, honeyX: null, hit: { ...full.hit, board: null, honey: null } });
   });
 }
 
@@ -232,17 +245,31 @@ test('第二章的贴图名：熏豆茶、姜枣茶、定胜糕、糖藕（第�
   assert.deepEqual(['osmanthusHoney', 'lotusHoney', 'lotus', 'red'].map(isHoneyed), [true, true, false, false]);
 });
 
-test('试玩的两天用到的图都在（src/assets/day/ 或 src/assets/later/ch2/）', () => {
-  const names = new Set(['canister_red', 'canister_bean', 'lotus_board', 'clay_pot', 'honey_pot', 'stove', 'stove_front', 'boat_a', 'boat_b', 'flag_a', 'flag_b']);
+/** src/assets/day/、src/assets/later/ch2/ 里都没有的图 */
+const missing = (names: Iterable<string>): string[] =>
+  [...names].filter((n) => !['day', 'later/ch2'].some((dir) => existsSync(new URL(`../../src/assets/${dir}/${n}.webp`, import.meta.url))));
+
+test('第二章前四天用到的图都在（src/assets/day/ 或 src/assets/later/ch2/）', () => {
+  const names = new Set([
+    'canister_red', 'canister_bean', 'lotus_board', 'clay_pot', 'honey_pot', 'stove', 'stove_front', 'boat_a', 'boat_b', 'boat_mini_a', 'boat_mini_b', 'flag_a', 'flag_b', 'dock_mark',
+    // 亭子、河边的人和东西（pavilion.ts、PavilionFx.ts、BoatView.ts、AzhouView.ts、PorterLoad.ts）
+    'pavilion_eave', 'pavilion_pillar', 'pavilion_blind', 'pavilion_blind_down', 'pavilion_edge', 'eave_bell', 'leaf_1', 'leaf_2', 'leaf_3',
+    'boat_basket', 'azhou_far', 'azhou_far_basket', 'azhou_far_wave', 'porter_carry', 'porter_load',
+    // 船牌和木架（BoatCards.ts）、开门前的小对话里站着的人（panels.ts）
+    'boat_card', 'boat_card_basket', 'card_rack', 'waipo', 'azhou_wait', 'boatman_wait',
+  ]);
   for (const tea of ['red', 'smokedBean']) for (const brewed of [false, true]) names.add(teaTexture(tea, brewed));
-  for (const plan of Object.values(TRIAL_DAYS)) {
+  for (const plan of Object.values(PAVILION_DAYS)) {
     for (const s of plan.steamers ?? []) for (const open of [false, true]) names.add(steamerTexture(s.item, open));
     for (const c of plan.customers) {
       for (const item of [...c.order, ...(c.then ?? [])]) names.add(itemTexture(item));
-      for (const pose of ['walk', 'wait', 'impatient', 'angry', 'sit_wait', 'sit_impatient', 'sit_happy']) names.add(`${c.kind}_${pose}`);
+      for (const pose of ['walk', 'wait', 'impatient', 'angry', 'sit_wait', 'sit_impatient', 'sit_happy']) names.add(`${figureOf(c.kind, plan.day)}_${pose}`);
     }
     for (const t of plan.boats?.trips ?? []) for (const item of t.cards.flat()) names.add(itemTexture(item));
   }
-  const missing = [...names].filter((n) => !['day', 'later/ch2'].some((dir) => existsSync(new URL(`../../src/assets/${dir}/${n}.webp`, import.meta.url))));
-  assert.deepEqual(missing, []);
+  assert.deepEqual(missing(names), []);
+});
+
+test('第二章的河、船底的倒影、雾和光的图都在', () => {
+  assert.deepEqual(missing(['river_back', 'river_rail', 'river_stairs', 'boat_water_a', 'boat_water_b', 'fx_mist', 'fx_noon']), []);
 });

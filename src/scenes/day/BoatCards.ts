@@ -1,5 +1,7 @@
-// 船牌（第二章「挑船」，docs/rules.md 12.4）：左下角立着的木架，上下挂两块牌，写着两条船各要什么。
-// 一块牌上：左上角小旗（和船上的一样）、要的东西、底下一条水线——小船沿着线从右划到埠头；靠岸以后线往回缩，是还剩多久。
+// 船牌（第二章「挑船」，docs/rules.md 12.4）：左下角一直摆着一个两层的小木架，船来了，上下两层各立一块牌，写着两条船各要什么。
+// 牌、接下以后变成的提篮、木架、小旗都是贴图（tools/ch2_art.py 的 boat_card、boat_card_basket、card_rack、flag_a / b）。
+// 一块牌上：左上角小旗（和船上的一样）、要的东西、底下一条水线——小船（就是河上那条船的图，缩小了）沿着线从右划到埠头的木桩边；
+// 靠岸以后线往回缩，是还剩多久。
 // 哪一样装上了、谁接了、谁走了跟着事件走（DayScene 收到事件时调用）；水线每帧照规则的状态画（sync），暂停时自己就停了。
 // 装满和「船走了」常常是同一刻的事：每块牌自己记着还有什么没演完（busyUntil），演完才收走；要收走的牌马上就不能点了。
 import Phaser from 'phaser';
@@ -8,17 +10,33 @@ import { itemTexture } from '../../game/images';
 import { COLOR, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
 
-/** 层次：在柜台（30）、桌子（20）前面，比飞过去的东西（60）、提示条（80）低；架子在牌后面 */
+/** 层次：在柜台（30）、桌子（20）前面，比飞过去的东西（60）、提示条（80）低 */
 const DEPTH = 46;
+/** 木架立在柜台靠里那一边：在柜台面（30）前面，在茶盘（39）、茶罐和水壶（40）后面，水壶的提梁挡在它的脚前面 */
+const RACK_DEPTH = 38.5;
 /** 能点的范围比画出来的多多少：左、右、最上面、最下面（两块牌中间的缝对半分） */
 const PAD = { left: 40, right: 6, top: 12, bottom: 10 };
 /** 第一条船红色三角旗、第二条蓝色方旗：形状也不一样，不只靠颜色 */
 const FLAG_TEX = ['flag_a', 'flag_b'];
-const FLAG_COLOR = [0xd2402f, 0x2f6fb0];
-const WOOD = 0x8a5a34;
-const WOOD_LIGHT = 0xb98352;
-const WICKER = 0xc28f4e;
-const WICKER_DARK = 0x8f6128;
+/**
+ * 水线上的小船：河上那两张图先缩好的小图（tools/ch2_art.py 的 MINI_BOAT），照原样画。直接拿大图缩到四分之一，边上会一格一格的。
+ * x、y：船身正中、吃水线在图里的哪里（和 BoatView.ts 的 BOATS 一样）
+ */
+const MINI = [
+  { key: 'boat_mini_a', x: 165.2 / 355, y: 99.4 / 124 },
+  { key: 'boat_mini_b', x: 163.4 / 348, y: 97.2 / 121 },
+];
+/** 小图是大图的几分之几；船头、船尾（连橹）从船身正中往外露多少 */
+const MINI_K = 0.25;
+const MINI_BOW = 129 * MINI_K;
+const MINI_STERN = 165 * MINI_K;
+/** 水线左头的木桩（dock_mark，从埠头上抠下来的）画多宽 */
+const DOCK_W = 23;
+/** 牌的贴图多大（连描边）。提篮的图篮身一样大、贴着图的下沿，上面多出来的是提梁，所以都按下沿对齐，换图时纸面不动 */
+const CARD_TEX = { w: 300, h: 108 };
+/** 木架的贴图多大；左上角在（牌的左边，第一块牌的上沿 − RACK_UP），两块层板的上沿正好托着两块牌的下沿 */
+const RACK_TEX = { w: 290, h: 252 };
+const RACK_UP = 12;
 const WATER = 0x4f9a9a;
 const HURRY = 0xd2602f;
 /** 靠岸后剩不到这么多：快走了，水线轻轻闪 */
@@ -34,11 +52,11 @@ class Card {
   readonly items: ItemId[];
   /** 从这个时刻以后才能收走（东西还在飞、「满」字印还没看清） */
   busyUntil = 0;
-  basket = false;
   private readonly scene: Phaser.Scene;
-  private readonly frame: Phaser.GameObjects.Graphics;
+  private readonly frame: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Graphics;
   private readonly line: Phaser.GameObjects.Graphics;
+  private readonly mini: Phaser.GameObjects.Image;
   private readonly icons: Phaser.GameObjects.Image[] = [];
   private readonly badges: Phaser.GameObjects.Container[] = [];
   private readonly checks: Phaser.GameObjects.Text[] = [];
@@ -46,17 +64,25 @@ class Card {
   private pulsing: Phaser.Tweens.Tween[] = [];
   private pulseItem: ItemId | null = null;
   private held = false;
+  /** 已经在翻下去收走了：迟到的「落到牌上」「盖印」不再动它（卡顿很久时会挤在同一帧） */
+  private going = false;
 
   constructor(scene: Phaser.Scene, readonly r: Rect, readonly index: number, items: ItemId[]) {
     this.scene = scene;
     this.items = [...items];
     this.root = scene.add.container(r.x + r.w / 2, r.y + r.h / 2).setDepth(DEPTH);
     this.glow = scene.add.graphics().setVisible(false);
-    this.frame = scene.add.graphics();
+    // 牌的影子淡淡地落在木架和柜台上
+    const shade = scene.add.graphics().fillStyle(0x2a1a0e, 0.2).fillRoundedRect(-r.w / 2 + 3, -r.h / 2 + 5, r.w, r.h, 16);
+    this.frame = scene.add.image(0, r.h / 2, 'boat_card').setOrigin(0.5, 1).setScale(r.w / CARD_TEX.w, r.h / CARD_TEX.h);
     this.line = scene.add.graphics();
-    this.root.add([this.glow, this.frame, this.line]);
+    // 水线画在哪里看 drawLine；木桩不动，小船每帧挪
+    const dock = scene.add.image(-r.w / 2 + 12, r.h / 2 - 10, 'dock_mark').setOrigin(0, 1);
+    dock.setScale(DOCK_W / dock.width);
+    const mini = MINI[index] ?? MINI[0];
+    this.mini = scene.add.image(0, 0, mini.key).setOrigin(mini.x, mini.y);
+    this.root.add([this.glow, shade, this.frame, this.line, dock, this.mini]);
     this.drawGlow();
-    this.drawFrame();
 
     // 要的东西：左边让出小旗的位置，剩下的平分
     const left = -r.w / 2 + 38;
@@ -92,68 +118,9 @@ class Card {
   }
 
   private addFlag(x: number, y: number): void {
-    const key = FLAG_TEX[this.index] ?? FLAG_TEX[0];
-    if (this.scene.textures.exists(key)) {
-      const img = this.scene.add.image(x, y, key);
-      img.setScale(Math.min(29 / img.width, 42 / img.height));
-      this.root.add(img);
-      return;
-    }
-    const g = this.scene.add.graphics();
-    g.lineStyle(4, COLOR.inkN, 1).lineBetween(x - 11, y - 20, x - 11, y + 20);
-    this.flagShape(g, x - 9, y - 19, 24, 20);
-    this.root.add(g);
-  }
-
-  /** 旗面：a 三角、b 方（x、y 是左上角） */
-  private flagShape(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
-    g.fillStyle(FLAG_COLOR[this.index] ?? FLAG_COLOR[0], 1);
-    if (this.index === 0) g.fillTriangle(x, y, x, y + h, x + w, y + h / 2);
-    else g.fillRect(x, y, w * 0.9, h * 0.85);
-  }
-
-  /** 牌：木框、宣纸面。接下以后变成提篮：藤编的边、上面一道提梁 */
-  private drawFrame(): void {
-    const g = this.frame.clear();
-    const { w, h } = this.r;
-    const x = -w / 2;
-    const y = -h / 2;
-    if (this.basket) {
-      // 提梁：从篮子两头往上弯
-      const arc = (width: number, color: number) => {
-        g.lineStyle(width, color, 1);
-        g.beginPath();
-        for (let k = 0; k <= 24; k++) {
-          const a = Math.PI + (Math.PI * k) / 24;
-          const px = Math.cos(a) * (w / 2 - 34);
-          const py = y + 6 + Math.sin(a) * 34;
-          if (k === 0) g.moveTo(px, py);
-          else g.lineTo(px, py);
-        }
-        g.strokePath();
-      };
-      arc(13, WICKER_DARK);
-      arc(7, WICKER);
-    }
-    g.fillStyle(0x2a1a0e, 0.22).fillRoundedRect(x + 3, y + 5, w, h, 14);
-    g.fillStyle(this.basket ? WICKER : WOOD, 1).fillRoundedRect(x, y, w, h, 14);
-    if (this.basket) {
-      // 藤条：一道一道斜着压过去
-      g.lineStyle(3, WICKER_DARK, 0.85);
-      for (let px = x + 14; px < x + w - 18; px += 13) {
-        g.lineBetween(px, y + 9, px + 7, y + 1);
-        g.lineBetween(px, y + h - 1, px + 7, y + h - 9);
-      }
-      for (let py = y + 16; py < y + h - 20; py += 13) {
-        g.lineBetween(x + 1, py + 7, x + 9, py);
-        g.lineBetween(x + w - 9, py + 7, x + w - 1, py);
-      }
-    } else {
-      g.lineStyle(2, WOOD_LIGHT, 0.9).strokeRoundedRect(x + 3, y + 3, w - 6, h - 6, 11);
-    }
-    g.lineStyle(3, COLOR.inkN, 0.9).strokeRoundedRect(x, y, w, h, 14);
-    g.fillStyle(COLOR.creamN, 1).fillRoundedRect(x + 9, y + 9, w - 18, h - 18, 7);
-    g.lineStyle(2, COLOR.inkN, 0.35).strokeRoundedRect(x + 9, y + 9, w - 18, h - 18, 7);
+    const img = this.scene.add.image(x, y, FLAG_TEX[this.index] ?? FLAG_TEX[0]);
+    img.setScale(Math.min(29 / img.width, 42 / img.height));
+    this.root.add(img);
   }
 
   /** 拿起来时外面一圈亮边（两层：外面淡、里面实） */
@@ -218,9 +185,9 @@ class Card {
     });
   }
 
+  /** 接下了：木牌换成提篮（同一个缩放、按下沿对齐，纸面和上面的东西都不动；提梁往上多出来一截） */
   toBasket(): void {
-    this.basket = true;
-    this.drawFrame();
+    this.frame.setTexture('boat_card_basket');
   }
 
   /** 第 slot 样装上了：ms 毫秒以后落到牌上，打勾、整块牌往下一沉再弹回来 */
@@ -229,7 +196,7 @@ class Card {
     this.busyUntil = Math.max(this.busyUntil, this.scene.time.now + ms + 260);
     this.applyPulse();
     this.scene.time.delayedCall(ms, () => {
-      if (!this.root.active) return;
+      if (!this.root.active || this.going) return;
       this.icons[slot]?.setAlpha(0.35);
       this.badges[slot]?.setAlpha(0.35);
       const check = this.checks[slot];
@@ -247,7 +214,7 @@ class Card {
   stampFull(ms: number): void {
     this.busyUntil = Math.max(this.busyUntil, this.scene.time.now + ms + FULL_HOLD_MS);
     this.scene.time.delayedCall(ms, () => {
-      if (!this.root.active) return;
+      if (!this.root.active || this.going) return;
       const g = this.scene.add.graphics();
       g.fillStyle(COLOR.redN, 0.94).fillRoundedRect(-36, -36, 72, 72, 12);
       g.lineStyle(4, COLOR.creamN, 0.95).strokeRoundedRect(-29, -29, 58, 58, 8);
@@ -266,6 +233,7 @@ class Card {
     this.scene.time.delayedCall(wait, () => {
       if (!this.root.active) return;
       this.settle();
+      this.going = true;
       this.scene.tweens.add({
         targets: this.root, y: this.root.y + 46, scaleY: 0.1, alpha: 0, duration: 240, ease: 'Quad.in',
         onComplete: () => {
@@ -299,39 +267,28 @@ class Card {
   drawLine(b: BoatState, now: number): void {
     const g = this.line.clear();
     const { w, h } = this.r;
-    const y = h / 2 - 20;
-    const x0 = -w / 2 + 22;
-    const x1 = w / 2 - 22;
-    // 左头是埠头：一小截石阶
-    g.fillStyle(0xa8977c, 1).fillRect(x0 - 7, y - 9, 13, 14);
-    g.fillStyle(0x857558, 1).fillRect(x0 - 7, y + 1, 13, 4);
-    const from = x0 + 12;
+    const y = h / 2 - 16;
+    // 左头是埠头的木桩（12～35），小船靠在它右边
+    const from = -w / 2 + 34;
+    const x1 = w / 2 - 16;
+    const dockX = from + MINI_BOW;
     if (b.phase === 'coming') {
       const t = b.approachMs > 0 ? Math.max(0, Math.min(1, b.approachLeftMs / b.approachMs)) : 0;
-      g.lineStyle(4, WATER, 0.75).lineBetween(from, y + 4, x1, y + 4);
-      this.boatMark(g, from + 16 + (x1 - from - 34) * t, y + Math.sin(now / 260) * 1.2);
+      g.lineStyle(4, WATER, 0.75).lineBetween(from, y, x1, y);
+      this.mini.setPosition(dockX + (x1 - MINI_STERN - dockX) * t, y + Math.sin(now / 260) * 1.2);
       return;
     }
     // 靠岸了：线变粗，往埠头这边缩；一直等着的船（轻松模式、教学）不缩
     const f = b.waits || b.dockMs <= 0 ? 1 : Math.max(0, Math.min(1, b.dockLeftMs / b.dockMs));
     const hurry = !b.waits && f < HURRY_AT;
-    const barX = from + 34;
-    g.fillStyle(COLOR.inkN, 0.16).fillRoundedRect(barX, y - 3, x1 - barX, 10, 5);
+    const barX = dockX + MINI_STERN + 6;
+    g.fillStyle(COLOR.inkN, 0.16).fillRoundedRect(barX, y - 6, x1 - barX, 10, 5);
     const len = (x1 - barX) * f;
     if (len > 2) {
       g.fillStyle(hurry ? HURRY : WATER, hurry ? 0.68 + 0.32 * Math.sin(now / 130) : 1);
-      g.fillRoundedRect(barX, y - 3, Math.max(10, len), 10, 5);
+      g.fillRoundedRect(barX, y - 6, Math.max(10, len), 10, 5);
     }
-    this.boatMark(g, from + 14, y + Math.sin(now / 420) * 1.2);
-  }
-
-  /** 水线上的小船（x 是船中间，y 是吃水的地方），插着同样的旗 */
-  private boatMark(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
-    g.fillStyle(0x6b4022, 1);
-    g.fillPoints([new Phaser.Geom.Point(x - 17, y - 5), new Phaser.Geom.Point(x + 17, y - 5), new Phaser.Geom.Point(x + 11, y + 6), new Phaser.Geom.Point(x - 11, y + 6)], true);
-    // 桅杆矮一点：旗不碰到上面那一排图（姜枣茶的碗底最低）
-    g.lineStyle(2.5, COLOR.inkN, 1).lineBetween(x, y - 5, x, y - 19);
-    this.flagShape(g, x + 1, y - 19, 14, 11);
+    this.mini.setPosition(dockX, y + Math.sin(now / 420) * 1.2);
   }
 
   destroy(): void {
@@ -349,13 +306,28 @@ export class BoatCards {
   private cards: (Card | null)[] = [];
   /** 正在收走、还看得见的 */
   private readonly leaving = new Set<Card>();
-  private readonly stand: Phaser.GameObjects.Graphics;
   private held: number | null = null;
 
   constructor(scene: Phaser.Scene, L: DayLayout) {
     this.scene = scene;
     this.L = L;
-    this.stand = scene.add.graphics().setDepth(DEPTH - 0.5);
+    this.addRack();
+  }
+
+  /** 小木架：一开门就摆在那里，一直都在，不跟着船来去（牌立在层板上，提篮坐在层板上，都不悬空） */
+  private addRack(): void {
+    const slots = this.L.pavilion?.cards ?? [];
+    if (slots.length === 0) return;
+    const { x, y, w } = slots[0];
+    const low = slots[slots.length - 1];
+    const top = y - RACK_UP;
+    // 高度跟着下面那块牌的下沿走：它在贴图上是第 236 行（图高 − 16）
+    const scaleY = (low.y + low.h - top) / (RACK_TEX.h - 16);
+    const bottom = top + RACK_TEX.h * scaleY;
+    // 两只脚下面的影子
+    const shade = this.scene.add.graphics().setDepth(RACK_DEPTH - 0.1).fillStyle(0x2a1a0e, 0.2);
+    for (const px of [x + 10, x + w - 10]) shade.fillEllipse(px + 3, bottom - 1, 40, 9);
+    this.scene.add.image(x, top, 'card_rack').setOrigin(0, 0).setScale(w / RACK_TEX.w, scaleY).setDepth(RACK_DEPTH);
   }
 
   /** 挂出这一趟的牌。只有一块时放在下面那一块的位置（离手近） */
@@ -370,23 +342,6 @@ export class BoatCards {
       c.appear(i * 90);
       return c;
     });
-    this.drawStand();
-  }
-
-  /** 牌挂在一副木架上：两根立柱站在柜台上，从最上面那块牌一直到柜台面（牌不会悬空） */
-  private drawStand(): void {
-    const g = this.stand.clear();
-    const slots = this.L.pavilion?.cards ?? [];
-    const shown = [...this.cards.filter((c): c is Card => c !== null), ...this.leaving];
-    if (shown.length === 0 || slots.length === 0) return;
-    const top = Math.min(...shown.map((c) => c.r.y)) - 12;
-    const low = slots[slots.length - 1];
-    const bottom = low.y + low.h + 14;
-    for (const x of [low.x + 26, low.x + low.w - 26]) {
-      g.fillStyle(WOOD, 1).fillRoundedRect(x - 7, top, 14, bottom - top, 4);
-      g.lineStyle(2, COLOR.inkN, 0.8).strokeRoundedRect(x - 7, top, 14, bottom - top, 4);
-      g.fillStyle(0x2a1a0e, 0.2).fillEllipse(x + 3, bottom + 1, 34, 8);
-    }
   }
 
   /** 点在哪块牌上（整块都算，包括盖在柜台上的那一截）；没有就是 null */
@@ -452,10 +407,7 @@ export class BoatCards {
     this.cards[i] = null;
     if (this.held === i) this.held = null;
     this.leaving.add(c);
-    c.leave(() => {
-      this.leaving.delete(c);
-      this.drawStand();
-    });
+    c.leave(() => this.leaving.delete(c));
   }
 
   /** 拿起 / 放下船牌 */

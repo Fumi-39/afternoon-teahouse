@@ -1,14 +1,20 @@
 // 第二章茶亭里的提示和气泡里的话：
 // - 第一次的提示怎么排队、什么时候说、什么时候收（src/scenes/day/hintQueue.ts，docs/rules.md 12.9）
-// - 提示一行不超过 21 个字；老客人在茶亭里不说第一章店里的话
+// - 提示一行不超过 21 个字；老客人在茶亭里不说第一章店里的话；只在某一天说的话（CH2_DAY_LINES）
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CH2_HINTS, LEARNED_BY, PAVILION_WORDS } from '../../src/data/ch2/hints.ts';
+import { CH2_DAY_LINES } from '../../src/data/ch2/lines.ts';
+import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
 import { TRIAL_DAYS } from '../../src/data/ch2/trialDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { LINES, PAVILION_LINES, pickLine, type LineSituation } from '../../src/data/lines.ts';
 import { GAP_MS, HintQueue, READ_MS, type HintJob } from '../../src/scenes/day/hintQueue.ts';
 import type { CustomerKind } from '../../src/game/rules/types.ts';
+
+/** 在茶亭里的每一天：试玩的两天、第 1～4 天（练手和第 2 天都是 7，所以摊成一串，不合成一张表） */
+const PLANS = [...Object.values(TRIAL_DAYS), ...Object.values(PAVILION_DAYS)];
 
 const FRAME = 50;
 const SHOW = 3800;
@@ -166,15 +172,60 @@ test('「学会了」的表里写的每一条，都真的有这么一条提示',
     assert.ok(other.includes(id!) || words[id!.replace(/^(hint|ch2)-/, '')], `没有 ${id} 这一条`);
   }
   // 教蒸点心的那一条按点心编号：茶亭里只蒸定胜糕
-  for (const plan of Object.values(TRIAL_DAYS)) for (const s of plan.steamers ?? []) assert.ok(LEARNED_BY.steamStart!.includes(`hint-steam-${s.item}`));
+  for (const plan of PLANS) for (const s of plan.steamers ?? []) assert.ok(LEARNED_BY.steamStart!.includes(`hint-steam-${s.item}`));
 });
 
 test('茶亭里的提示一行，不超过 21 个字', () => {
   for (const msg of [...Object.values(CH2_HINTS), ...Object.values(PAVILION_WORDS)]) assert.ok([...msg].length <= 21 && !msg.includes('\n'), `「${msg}」太长`);
 });
 
+test('第 1～4 天新加的提示都有：慢慢装、船什么时候开走、两份一样的、糖藕不会凉', () => {
+  for (const key of ['boatWaits', 'boatDock', 'twoSame', 'lotusKeep'] as const) assert.ok(CH2_HINTS[key]);
+  // 第 1 天快打烊才来船，前面出餐台满了的那句不提船
+  assert.doesNotMatch(PAVILION_WORDS.counterFull, /船/);
+  // 茶亭里只蒸定胜糕，那一句直接叫名字
+  assert.match(PAVILION_WORDS.steamFirst, /定胜糕/);
+  for (const plan of PLANS) assert.deepEqual(plan.steamers?.map((s) => s.item), ['dingsheng']);
+});
+
+/** 气泡里的话断成两行的办法：直接用 src/ui/widgets.ts 里那一段（整个文件要用 Phaser，测试里引不进来） */
+const breakLines: (str: string, lines: number) => string = (() => {
+  const code = /export (function breakLines[\s\S]*?\n\})\n/.exec(readFileSync(new URL('../../src/ui/widgets.ts', import.meta.url), 'utf8'))![1];
+  return new Function(`${code.replace(/: (string|number)(\[\])?/g, '')}\nreturn breakLines;`)();
+})();
+
+test('茶亭里换的话断成两行，一行不超过 8 个字：再长，第一章门口的耐心条也要跟着挪', () => {
+  for (const table of [PAVILION_LINES, ...Object.values(CH2_DAY_LINES)]) {
+    for (const s of Object.values(table!).flatMap((bySituation) => Object.values(bySituation).flat())) {
+      for (const row of breakLines(s, 2).split('\n')) assert.ok([...row].length <= 8, `「${s}」断出来有一行「${row}」`);
+    }
+  }
+});
+
+test('只在某一天说的：先用这一天的，没写的用茶亭的，再没有才用第一章的', () => {
+  for (const [day, byKind] of Object.entries(CH2_DAY_LINES)) {
+    const plan = PAVILION_DAYS[Number(day)];
+    assert.ok(plan, `${day} 不是第二章的天`);
+    // 写了的客人这一天真的会来，不然写了也没人说
+    for (const kind of Object.keys(byKind!)) assert.ok(plan.customers.some((c) => c.kind === kind), `第 ${day} 天没有 ${kind}`);
+  }
+  const kinds = Object.keys(LINES) as CustomerKind[];
+  const situations = Object.keys(LINES.grandma) as LineSituation[];
+  for (const day of Object.keys(PAVILION_DAYS).map(Number)) {
+    for (const kind of kinds) {
+      for (const situation of situations) {
+        const want = CH2_DAY_LINES[day]?.[kind]?.[situation] ?? PAVILION_LINES[kind]?.[situation] ?? LINES[kind][situation];
+        for (let i = 0; i < 20; i++) assert.ok(want.includes(pickLine(kind, situation, day)), `第 ${day} 天 ${kind} ${situation}`);
+      }
+    }
+  }
+  // 第 1 天船还没来过；第 4 天学生妹妹要大家看新围巾
+  for (const list of Object.values(CH2_DAY_LINES[6]!).flatMap((x) => Object.values(x))) for (const s of list) assert.doesNotMatch(s, /船/);
+  assert.ok(CH2_DAY_LINES[9]!.student!.enter!.some((s) => s.includes('新围巾')));
+});
+
 test('老客人在茶亭里换一套话：每句不超过 12 个字，不说第一章店里的；第一章照旧', () => {
-  for (const bySituation of Object.values(PAVILION_LINES)) {
+  for (const bySituation of [PAVILION_LINES, ...Object.values(CH2_DAY_LINES)].flatMap((table) => Object.values(table!))) {
     for (const list of Object.values(bySituation)) {
       assert.ok(list.length >= 2, '一种情况至少两句（连着两次不重复）');
       for (const s of list) {
@@ -187,7 +238,8 @@ test('老客人在茶亭里换一套话：每句不超过 12 个字，不说第�
   const situations: LineSituation[] = ['enter', 'happy'];
   for (const kind of kinds) {
     for (const situation of situations) {
-      for (const day of Object.keys(TRIAL_DAYS).map(Number)) {
+      for (const day of PLANS.map((p) => p.day)) {
+        if (CH2_DAY_LINES[day]?.[kind]?.[situation]) continue; // 这一天另有一套，上面那一条查过了
         for (let i = 0; i < 20; i++) assert.ok(PAVILION_LINES[kind]![situation]!.includes(pickLine(kind, situation, day)));
       }
       // 第 5 天的小哥另有一套（DAY_LINES），别的都还是 LINES

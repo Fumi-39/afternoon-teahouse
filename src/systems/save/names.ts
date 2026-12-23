@@ -23,11 +23,22 @@ export const RELEASE_NAMES: StorageNames = {
   homeGuide: 'teahouse-home-guide-dismissed',
 };
 
+/**
+ * r3：第 3 版试玩起换的名字。前两版的网页要是还开着没关，它只会写旧名字，盖不到新的成绩。
+ * 不跟着 TRIAL_ROUND 变：只换图、改字的更新接着用；哪天又要从头来一次，才换下一个
+ */
 export const TRIAL_NAMES: StorageNames = {
+  save: 'teahouse-trial-ch2-r3-save',
+  backup: 'teahouse-trial-ch2-r3-save-backup',
+  corrupt: 'teahouse-trial-ch2-r3-save-corrupt',
+  homeGuide: 'teahouse-trial-ch2-home-guide-dismissed',
+};
+
+/** 前两版试玩的存档：第一次进这一版时读一次，把设置和升级搬过来（src/game/trialSave.ts） */
+export const OLD_TRIAL_NAMES: SaveNames = {
   save: 'teahouse-trial-ch2-save',
   backup: 'teahouse-trial-ch2-save-backup',
   corrupt: 'teahouse-trial-ch2-save-corrupt',
-  homeGuide: 'teahouse-trial-ch2-home-guide-dismissed',
 };
 
 export function storageNames(trial: boolean): StorageNames {

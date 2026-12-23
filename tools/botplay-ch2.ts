@@ -1,7 +1,9 @@
-// 第二章的机器人试玩：两天各用几种手速、几种挑船的办法打一遍，打印收入、星星、船、用时。定目标用（docs/rules.md 12.8）。
-// 用法：node tools/botplay-ch2.ts [练手|热闹]
+// 第二章的机器人试玩：每天各用几种手速、几种挑船的办法打一遍，打印收入、星星、船、用时。定目标用（docs/rules.md 12.8）。
+// 用法：node tools/botplay-ch2.ts [1|2|3|4|热闹|练手]。不写就打第 1～4 天和热闹；练手画面上打不开了，点名才打
+// 「第一块」是红旗船、「第二块」是蓝旗船；热闹、练手里第一块总是糕，第 1～4 天第一块总是姜枣茶
 // 每一格是到店时刻前后晃 1.5 秒打 24 次的平均（机器人的钱数对几百毫秒很敏感，只打一次会跳几十文）；
 // 星星后面的「稳 / 碰运气」：24 次都有这么多颗星，还是有时少一颗。
+import { PAVILION_DAYS, chapterDay } from '../src/data/ch2/pavilionDays.ts';
 import { BUSY, PRACTICE } from '../src/data/ch2/trialDays.ts';
 import { effectivePlan } from '../src/game/rules/upgrades.ts';
 import type { DayPlan } from '../src/game/rules/types.ts';
@@ -49,11 +51,12 @@ function row(name: string, runs: Ch2Run[], perfect: number): string {
 }
 
 const only = process.argv[2];
-for (const [label, base] of [['练手', PRACTICE], ['热闹', BUSY]] as [string, DayPlan][]) {
-  if (only && only !== label) continue;
+const chapter = Object.values(PAVILION_DAYS).map((plan): [string, DayPlan] => [String(chapterDay(plan.day)), plan]);
+for (const [label, base] of [...chapter, ['热闹', BUSY], ['练手', PRACTICE]] as [string, DayPlan][]) {
+  if (only ? only !== label : base === PRACTICE) continue;
   const perfect = ch2Perfect(base);
   const pct = base.targets.map((t) => `${Math.round((t / perfect) * 100)}%`).join(' / ');
-  console.log(`\n${label}：${base.customers.length} 位客人、${base.boats!.trips.length} 趟船，满分 ${perfect}，目标 ${base.targets.join(' / ')}（满分的 ${pct}）`);
+  console.log(`\n${/\d/.test(label) ? `第 ${label} 天` : label}：${base.customers.length} 位客人、${base.boats!.trips.length} 趟船，满分 ${perfect}，目标 ${base.targets.join(' / ')}（满分的 ${pct}）`);
   for (const four of [false, true]) {
     const plan = four ? effectivePlan(replayPlan(base), FOUR) : replayPlan(base);
     console.log(four ? ' 四样升级都带上：' : ' 没升级：');

@@ -4,6 +4,8 @@
 // 第 5 天小哥的那一套（DAY_LINES）也是小克写的（2026-12-21）。
 // 规矩：气泡里每句不超过 12 个字（标点也算）；同一种情况随机挑一句，连着两次不重复。
 import type { CustomerKind } from '../game/rules/types.ts';
+import { CH2_DAY_LINES } from './ch2/lines.ts';
+import { CH2_FIRST_DAY } from './ch2/pavilionDays.ts';
 
 export type LineSituation = 'enter' | 'impatient' | 'happy' | 'bye' | 'angry';
 
@@ -34,9 +36,9 @@ export const LINES: Record<CustomerKind, Record<LineSituation, string[]>> = {
   // 门口的耐心条要躲开最长的那一行（CustomerView 的 MAX_SPEECH_CHARS），再长第一章的排法就变了 ----
   // 挑担大叔：赶路的，话短、干脆
   porter: {
-    enter: ['歇个脚，喝完就走。', '担子放外头，不碍事。', '小满，来碗热的！', '走了一早上，坐会儿。'],
-    impatient: ['快些啊，还要赶路呢。', '担子还等着我呢。', '前头还有十里路呢。'],
-    happy: ['痛快！浑身有劲了！', '够热乎，值！', '行，手脚真利索！', '好，这下走得动了！'],
+    enter: ['歇个脚，喝完就走。', '担子放外头，不碍事。', '姑娘，来碗热的！', '走了一早上，坐会儿。'],
+    impatient: ['快些啊，还要赶路呢。', '好了没有？担子等着呢。', '前头远着呢，还有十里。'],
+    happy: ['痛快！浑身有劲了！', '够热乎，值！', '行，手脚真利索！', '舒坦，这下走得动了！'],
     bye: ['钱搁桌上，走了！', '谢了，回头见！', '下趟路过还来！', '挑上担子，走喽！'],
     angry: ['等不了了，得赶路。', '赶集要紧，先走了。', '下回吧，走了！'],
   },
@@ -75,34 +77,40 @@ export const DAY_LINES: Partial<Record<number, Partial<Record<CustomerKind, Part
   },
 };
 
-/** 第二章从第几天开始（docs/ch2_design.md；试玩的两天是 7 和 13） */
-export const PAVILION_FROM_DAY = 6;
+/** 第二章从第几天开始（内部编号，第二章第 1 天） */
+export const PAVILION_FROM_DAY = CH2_FIRST_DAY;
 
 /**
- * 老客人到了第二章的河边茶亭，进门、高兴时换一套话（没写的情况还用上面 LINES 里的）：四面敞开的亭子不说「店里」「门外」，
- * 茶亭不卖桂花糕，小哥有时只点糕、奶奶有时吃凉的糖藕，所以也不说「茶汤」「热乎」。学生妹妹每次都点糖藕。
+ * 老客人到了第二章的河边茶亭换一套话（没写的情况还用上面 LINES 里的；只在某一天说的在 ch2/lines.ts 的 CH2_DAY_LINES）。
+ * 四面敞开的亭子不说「店里」「门外」；要点什么都说得通：茶亭不卖桂花糕，小哥有时只点糕、奶奶有时吃凉的糖藕、
+ * 学生妹妹不一定每次都点糖藕，所以不说「茶汤」「热乎」「没喝上」「糖藕最好吃」。
  * 断成两行以后一行也不超过 8 个字（原因见 LINES 里第二章那一段）
  */
 export const PAVILION_LINES: Partial<Record<CustomerKind, Partial<Record<LineSituation, string[]>>>> = {
   grandma: {
     enter: ['小满，奶奶来坐坐。', '这亭子敞亮，蛮好蛮好。', '过了桥，进来歇歇脚。', '坐这儿看看河，真舒坦。'],
     happy: ['蛮好蛮好，真顺口。', '真香呀，奶奶喜欢！', '手艺真好，不输你外婆！', '谢谢囡囡，真舒坦。'],
+    angry: ['看你正忙，奶奶下回再来。', '家里快开饭了，改天再来。', '没关系，奶奶明天再过来。'],
   },
   worker: {
     enter: ['小满，我过桥来啦！', '老远就闻到香味啦！', '坐这儿看船，真不错！', '河边清爽，坐一会儿！'],
-    happy: ['哇，一端上来就香得很！', '小满，你手艺真好！', '来得正好，谢谢老板啦！', '真好吃，上班都有劲！'],
+    impatient: ['再不走，怕是要迟到啦。', '小满，快好了吧？', '一会儿要开会，有点赶呀。', '哎呀，看表都快到点啦！'],
+    happy: ['哇，一端上来就香得很！', '小满，你手艺真好！', '来得正好，谢谢老板啦！', '这下子，上班都有劲！'],
+    bye: ['钱放桌上了，不用找啦！', '多付了点，给小满捧个场！', '真舒坦，上班去啦！', '小满再见，明天还来！', '回头把同事也带来尝尝！'],
+    angry: ['要迟到了，我只能先走啦。', '可惜没赶上，明天早点来！', '小满，我得赶紧去上班了。', '快开会了，改天再来！', '今天太赶了，周末再来坐！'],
   },
   student: {
-    enter: ['小满姐姐，我来啦！', '过桥就看见你啦！', '今天有什么甜点呀？', '我来吃糖藕啦！'],
-    happy: ['哇，看着就好甜！', '糖藕最好吃啦！', '谢谢小满姐姐！', '一口下去好幸福呀！'],
+    enter: ['小满姐姐，我来啦！', '一过桥，就看见你啦！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'],
+    happy: ['哇，看着就好甜！', '甜甜的，最好吃啦！', '谢谢小满姐姐！', '一口下去好幸福呀！'],
   },
 };
 
 const lastPicked = new Map<string, number>();
 
-/** 随机挑一句，和这种情况上一次挑的不一样（day：这一天有自己的一套就用那一套，第二章用茶亭那一套） */
+/** 随机挑一句，和这种情况上一次挑的不一样（day：这一天有自己的一套就用那一套；第二章先看 CH2_DAY_LINES，再看茶亭那一套） */
 export function pickLine(kind: CustomerKind, situation: LineSituation, day = 0): string {
-  const own = DAY_LINES[day]?.[kind]?.[situation] ?? (day >= PAVILION_FROM_DAY ? PAVILION_LINES[kind]?.[situation] : undefined);
+  const pavilion = day >= PAVILION_FROM_DAY ? (CH2_DAY_LINES[day]?.[kind]?.[situation] ?? PAVILION_LINES[kind]?.[situation]) : undefined;
+  const own = DAY_LINES[day]?.[kind]?.[situation] ?? pavilion;
   const list = own ?? LINES[kind][situation];
   const key = `${own ? day : 0}:${kind}:${situation}`;
   const last = lastPicked.get(key) ?? -1;
@@ -115,7 +123,7 @@ export function pickLine(kind: CustomerKind, situation: LineSituation, day = 0):
 /** 开门前的小对话（第 1 天：开张第一天；第 2 天：蒸笼冒热气；第 3 天：桂花蜜飘香；第 4 天：放学吃甜点；第 5 天：庙会前夜）。每句不超过 24 个字。
  *  对话框左边站着正在说话的那个人（谁说话显示谁，见 panels.ts 的 storyDialog） */
 export interface StoryLine {
-  who: '奶奶' | '小满' | '学生妹妹';
+  who: '奶奶' | '小满' | '学生妹妹' | '外婆' | '船伯' | '阿舟' | '挑担大叔';
   text: string;
 }
 

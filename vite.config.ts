@@ -19,8 +19,8 @@ const SITE = '/afternoon-teahouse/';
  */
 function trialPage(): Plugin {
   const changes: [string, string][] = [
-    ['<title>午后茶馆</title>', '<title>挑船试玩</title>'],
-    ['<meta name="apple-mobile-web-app-title" content="午后茶馆">', '<meta name="apple-mobile-web-app-title" content="挑船试玩">'],
+    ['<title>午后茶馆</title>', '<title>第二章试玩</title>'],
+    ['<meta name="apple-mobile-web-app-title" content="午后茶馆">', '<meta name="apple-mobile-web-app-title" content="第二章试玩">'],
     ['<link rel="manifest" href="/manifest.webmanifest">\n', ''],
     ['href="/icons/icon-180.png"', `href="${SITE}icons/icon-180.png"`],
     ['href="/icons/icon-192.png"', `href="${SITE}icons/icon-192.png"`],

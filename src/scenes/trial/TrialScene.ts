@@ -1,10 +1,12 @@
-// 第二章「挑船」试玩版的第一页（只有试玩版有，见 src/env.ts 的 isTrial）：选「先练手」还是「热闹的一天」，
-// 小铺的四样升级带不带，还有设置。打过的那一天写上最好的星。
+// 第二章「河边茶亭」试玩版的第一页（只有试玩版有，见 src/env.ts 的 isTrial）：四天排成一排，挑一天进去；
+// 小铺的四样升级带不带，还有设置。打过的那一天写上最好的星和钱。
+// 四天一开始都能点，不用一天天解锁：试玩是给 Fumi 挑着看的。
 // 进来时把第一章、第二章的图都载进来：这时加载画面（index.html 的 #boot）还盖着，进度、「再试一次」都用它的，
 // 载齐了才收掉它；打完一天再回来时图都在，不用等。
 import Phaser from 'phaser';
 import frontUrl from '../../assets/loading/front.webp';
-import { BUSY, PRACTICE, TRIAL_ROUND } from '../../data/ch2/trialDays';
+import { PAVILION_DAYS, PAVILION_LABELS } from '../../data/ch2/pavilionDays';
+import { TRIAL_ROUND } from '../../data/ch2/trialDays';
 import { CH2_IMAGES, IMAGES, queueCh2Images, queueImages } from '../../game/images';
 import { services, setTrialOwned } from '../../game/services';
 import { bootAlive, bootArt, markBooted, setBootProgress, showBootError } from '../../ui/boot';
@@ -118,21 +120,18 @@ export class TrialScene extends Phaser.Scene {
     let y = inset + 4;
     const title = text(this, 0, y, '第二章试玩：河边茶亭', 28, { bold: true }).setOrigin(0.5, 0);
     y += title.height + 2;
-    const intro = text(this, 0, y, '图都是临时的，先看看挑船好不好玩', 18, { color: COLOR.dim }).setOrigin(0.5, 0);
+    const intro = text(this, 0, y, '前四天都能玩了，一天一天试试看', 18, { color: COLOR.dim }).setOrigin(0.5, 0);
     y += intro.height + 24;
     body.add([title, intro]);
 
-    // 两个大按钮，下面写这一天最好的星
+    // 四天一排（分两行的话 SE 上放不下）：大按钮，下面是这一天的名字、最好的星和钱
     const side = inset + 24;
-    const gap = 40;
-    const bw = (pw - 2 * side - gap) / 2;
+    const gap = 20;
+    const days = Object.values(PAVILION_DAYS);
+    const bw = (pw - 2 * side - gap * (days.length - 1)) / days.length;
     const bh = unitsForPt(64, canvas);
-    const bx = (bw + gap) / 2;
-    const under = Math.max(
-      this.dayButton(body, -bx, y, bw, bh, '先练手（约 2 分钟）', PRACTICE.day),
-      this.dayButton(body, bx, y, bw, bh, '热闹的一天（约 3 分钟）', BUSY.day),
-    );
-    y = under + 18;
+    const under = days.map((d, i) => this.dayColumn(body, (i - (days.length - 1) / 2) * (bw + gap), y, bw, bh, d.day));
+    y = Math.max(...under) + 18;
     body.add(this.add.rectangle(0, y, pw - 2 * side, 3, COLOR.inkN, 0.35));
     y += 20;
 
@@ -174,19 +173,23 @@ export class TrialScene extends Phaser.Scene {
     text(this, w - safe.right, safe.top, `试玩第 ${TRIAL_ROUND} 版`, 16, { color: COLOR.ink, stroke: COLOR.cream, strokePx: 5 }).setOrigin(1, 0);
   }
 
-  /** 一天的大按钮和下面的成绩；top 是按钮的上沿，返回这一列最下面到哪里 */
-  private dayButton(body: Phaser.GameObjects.Container, x: number, top: number, w: number, h: number, label: string, day: number): number {
-    const go = button(this, x, top + h / 2, { kind: 'wood', label, w, h, pt: 20, onTap: () => this.go(day) });
-    body.add(go);
+  /** 一天的一列：大按钮（写「第 1 天」）、名字、星星、成绩；top 是按钮的上沿，返回这一列最下面到哪里 */
+  private dayColumn(body: Phaser.GameObjects.Container, x: number, top: number, w: number, h: number, day: number): number {
+    // 只写章内的第几天（PAVILION_LABELS），day 是内部编号，不能出现在画面上
+    const { short, title } = PAVILION_LABELS[day];
+    const go = button(this, x, top + h / 2, { kind: 'wood', label: short, w, h, pt: 20, onTap: () => this.go(day) });
+    // 名字写在按钮下面：和「第 1 天」一起写在按钮上，SE 上放不下
+    const name = text(this, x, top + h + 6, title, 18, { bold: true }).setOrigin(0.5, 0);
+    body.add([go, name]);
     const rec = services.save.days[String(day)];
     // 拿到的是实心金星，没拿到的是空心的（和结算单同一套图）
-    const starH = 66;
-    const y = top + h + 14;
+    const starH = 49;
+    const y = name.y + name.height + 4;
     for (let i = 0; i < 3; i++) {
       const key = i < (rec?.bestStars ?? 0) ? 'star_full' : 'star_empty';
-      body.add(this.add.image(x + (i - 1) * 84, y + starH / 2, key).setDisplaySize(70, starH));
+      body.add(this.add.image(x + (i - 1) * 60, y + starH / 2, key).setDisplaySize(52, starH));
     }
-    const best = text(this, x, y + starH + 4, rec && rec.plays > 0 ? `最好的一次赚了 ${rec.bestTotal} 文` : '还没玩过', 16, { color: COLOR.dim }).setOrigin(0.5, 0);
+    const best = text(this, x, y + starH + 4, rec && rec.plays > 0 ? `最好 ${rec.bestTotal} 文` : '还没玩过', 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     body.add(best);
     return best.y + best.height;
   }

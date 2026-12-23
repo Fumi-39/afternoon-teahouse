@@ -1,0 +1,72 @@
+// 第二章的客人（2026-12-23）：图和 src/data/figures.ts 里写的大小对得上，换姿势时整张图不跳；换装看 figureOf。
+// 图在 src/assets/later/ch2/，由 tools/ch2_art.py 处理（还没挑中的是同样大小的临时图）。做法和 figures.test.ts 一样。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { BODY_H, KIND_SIZE, figureOf } from '../../src/data/figures.ts';
+import type { CustomerKind } from '../../src/game/rules/types.ts';
+
+/** 坐姿图连凳子的高度（奶奶、小哥的） */
+const SIT_IMG_H = 313;
+
+const fileOf = (name: string): URL => new URL(`../../src/assets/later/ch2/${name}.webp`, import.meta.url);
+
+/** 读 WebP 文件头里的宽和高（三种写法：VP8X、VP8L、VP8） */
+function webpSize(name: string): { w: number; h: number } {
+  const b = readFileSync(fileOf(name));
+  assert.equal(b.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(b.toString('ascii', 8, 12), 'WEBP');
+  const chunk = b.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') return { w: b.readUIntLE(24, 3) + 1, h: b.readUIntLE(27, 3) + 1 };
+  if (chunk === 'VP8L') {
+    const bits = b.readUInt32LE(21);
+    return { w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+  throw new Error(`${name}.webp：认不出的 WebP 写法 ${chunk}`);
+}
+
+const FIGURES: { figure: string; kind: CustomerKind }[] = [
+  { figure: 'porter', kind: 'porter' },
+  { figure: 'student_sweater', kind: 'student' },
+];
+
+for (const { figure, kind } of FIGURES) {
+  test(`${figure}：站着、坐着的图的高度和 KIND_SIZE 对得上（差不到 3%）`, () => {
+    const stand = webpSize(`${figure}_wait`).h / BODY_H;
+    const sit = webpSize(`${figure}_sit_wait`).h / SIT_IMG_H;
+    assert.ok(Math.abs(stand - KIND_SIZE[kind]) < 0.03, `站着的图是 ${(stand * 100).toFixed(1)}%，应该是 ${KIND_SIZE[kind] * 100}%`);
+    assert.ok(Math.abs(sit - KIND_SIZE[kind]) < 0.03, `坐着的图是 ${(sit * 100).toFixed(1)}%，应该是 ${KIND_SIZE[kind] * 100}%`);
+  });
+
+  test(`${figure}：站着的几种样子一样高，坐着的三种一样大（换图时整张图的位置不跳）`, () => {
+    const stand = ['walk', 'wait', 'impatient', 'angry'].map((p) => webpSize(`${figure}_${p}`).h);
+    assert.equal(new Set(stand).size, 1, `站着的高度不一样：${stand.join('、')}`);
+    const sit = ['wait', 'impatient', 'happy'].map((p) => webpSize(`${figure}_sit_${p}`));
+    assert.equal(new Set(sit.map((s) => `${s.w}x${s.h}`)).size, 1, `坐着的大小不一样：${sit.map((s) => `${s.w}×${s.h}`).join('、')}`);
+  });
+}
+
+test('大叔挑着担子的那张和空着手走的一样高（放下、挑起担子时人不会忽大忽小）', () => {
+  assert.equal(webpSize('porter_carry').h, webpSize('porter_walk').h);
+});
+
+test('埠头边的阿舟：三张一样大（换图时人不跳）', () => {
+  const sizes = ['azhou_far', 'azhou_far_basket', 'azhou_far_wave'].map((n) => webpSize(n));
+  assert.equal(new Set(sizes.map((s) => `${s.w}x${s.h}`)).size, 1, sizes.map((s) => `${s.w}×${s.h}`).join('、'));
+});
+
+test('换装：第一章照旧，第二章起学生妹妹穿毛衣，别人不变', () => {
+  for (const day of [1, 4, 5]) assert.equal(figureOf('student', day), 'student');
+  for (const day of [6, 9, 13]) assert.equal(figureOf('student', day), 'student_sweater');
+  for (const kind of ['grandma', 'worker', 'porter', 'painter', 'boatman'] as const) {
+    assert.equal(figureOf(kind, 1), kind);
+    assert.equal(figureOf(kind, 6), kind);
+  }
+});
+
+test('毛衣的每一种姿势都有图', () => {
+  for (const p of ['walk', 'wait', 'impatient', 'happy', 'angry', 'sit_wait', 'sit_impatient', 'sit_happy']) {
+    assert.ok(existsSync(fileOf(`student_sweater_${p}`)), `少了 student_sweater_${p}.webp`);
+  }
+});

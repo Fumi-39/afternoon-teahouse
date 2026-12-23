@@ -1,13 +1,14 @@
 // 全游戏共用的两样东西：存档、声音。游戏开始时 initServices() 建一次，各个画面直接用。
 import { isTrial } from '../env';
 import { applyDayOutcome, createSaveStore, defaultSave, markSeen } from '../systems/save/saveStore';
-import { storageNames } from '../systems/save/names';
+import { OLD_TRIAL_NAMES, storageNames } from '../systems/save/names';
 import { createAudioSystem } from '../systems/audio/audioSystem';
 import type { AudioSystem } from '../systems/audio/types';
 import type { DayOutcome, SaveData, SaveStore } from '../systems/save/types';
 import { SOUND_MANIFEST } from './sound';
 import type { ShopItem } from '../data/shop';
 import { buy, setOn } from './shop';
+import { fromOldTrial } from './trialSave';
 
 interface Services {
   audio: AudioSystem;
@@ -40,6 +41,11 @@ export function initServices(): void {
   // 第二章的试玩版和正式的游戏在同一个网站下面，存档只靠名字分开：试玩版用自己的一套，绝不碰妈妈的存档
   services.store = createSaveStore(undefined, undefined, storageNames(isTrial));
   services.save = services.store.load();
+  if (isTrial && services.store.lastLoad === 'fresh') {
+    // 第一次进这一版试玩：把前两版的设置和升级搬过来，马上存（存过以后就不再是第一次了）
+    services.save = fromOldTrial(createSaveStore(undefined, undefined, OLD_TRIAL_NAMES).load());
+    persist();
+  }
   const audio = createAudioSystem(SOUND_MANIFEST);
   services.audio = audio;
   audio.init();

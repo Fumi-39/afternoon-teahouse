@@ -17,10 +17,10 @@ export function queueImages(scene: Phaser.Scene): void {
   }
 }
 
-// 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp，文件名就是贴图名。现在是试玩版的临时图，
+// 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp，文件名就是贴图名。第二章还在试玩，
 // 所以只有试玩版里才有内容，正式的游戏里是空的，不会去载入。以后第二章进正式版时把 isTrial 去掉。
 // 注意：Vite 只要看到下面这个 glob 就会把图放进 dist（不管用没用到），所以正式版打包时 vite.config.ts 的 dropUnusedCh2
-// 会把没用到的拿掉，不然离线缓存会把临时图也下到妈妈手机上
+// 会把没用到的拿掉，不然离线缓存会把还用不到的图也下到妈妈手机上
 const ch2Files = import.meta.glob('../assets/later/ch2/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 export const CH2_IMAGES: Record<string, string> = isTrial

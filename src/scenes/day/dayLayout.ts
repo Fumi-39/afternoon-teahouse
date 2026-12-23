@@ -4,6 +4,7 @@
 // 第一章的老街茶馆是 computeLayout / layoutFor；第二章的河边茶亭是 computePavilionLayout / pavilionLayoutFor（最下面）：
 // 柜台那一排共用「挤一挤」的排法，客座区不一样（没有门，左下角多两块船牌）。
 import { safeAreaInGame, unitsForPt, type Insets } from '../../ui/layout.ts';
+import { riverPlace, type RiverPlace } from './riverPlace.ts';
 
 export const COUNTER_TOP = 585;
 /** 客人脚底的高度（站在茶桌后面，桌子挡住腿） */
@@ -91,12 +92,8 @@ const CARD_BOTTOM = 622;
 const CARD_AIR = 6;
 /** 船牌下面最高的茶罐（熏豆罐，照 canister_green 的大小）多高（不缩放时） */
 const CANISTER_TALL = 136;
-/** 船的吃水线（船身在这条线下面还有约 13） */
-const WATER_Y = 390;
-/** 船停在埠头时的中心离左边安全线多远 */
-const DOCK_IN = 150;
-/** 一条船一半多宽 */
-const BOAT_HALF = 118;
+/** 船的正中往右（船尾、摇橹的人和橹）最远伸出多少：往左划走时，这一头最后离开画面 */
+const BOAT_STERN = 165;
 
 export interface DayLayout {
   W: number;
@@ -144,13 +141,15 @@ export interface DayLayout {
   pavilion: null | {
     /** 船牌：两块上下叠着（cards[0] 在上）；只有一块牌时放 cards[1] 的位置。x、y 是左上角 */
     cards: { x: number; y: number; w: number; h: number }[];
-    /** 船的吃水线、画多大 */
+    /** 船停好时的吃水线、画多大（在河上别处看 riverPlace.ts 的 laneAt） */
     waterY: number;
     boatScale: number;
-    /** 船停在哪里（中心）、从哪里钻出来（桥洞中心）、赶去下一个埠头时划到哪里就出画面了（中心） */
+    /** 船停在哪里（中心）、从哪里钻出来（楼梯的斜栏杆）、赶去下一个埠头时划到哪里就出画面了（中心） */
     dockX: number;
     bridgeX: number;
     exitX: number;
+    /** 河、船的水道、阿舟、担子各在哪里（riverPlace.ts）；上面的 waterY、dockX、bridgeX 也是用它的 */
+    river: RiverPlace;
   };
   /** 出餐托盘上的茶缩放多少（三杯挨着放，比原图小一点才放得下） */
   serveScale: number;
@@ -479,15 +478,22 @@ export function layoutFor(W: number, H: number, safe: Insets, btnH: number, seal
   };
 }
 
-/** 第二章「河边茶亭」（docs/ch2_design.md 第 3、6 节）：三张桌子、右檐下排队一位、左下角两块船牌、一只蒸笼 */
-export function computePavilionLayout(W: number, H: number, canvas: HTMLCanvasElement): DayLayout {
-  return pavilionLayoutFor(W, H, safeAreaInGame(canvas), unitsForPt(48, canvas), unitsForPt(52, canvas));
+/**
+ * 第二章「河边茶亭」（docs/ch2_design.md 第 3、6 节）：三张桌子、右檐下排队一位、左下角两块船牌、一只蒸笼。
+ * lotus：这一天有没有案板和蜜罐，不写就是有（第 1～3 天还没有）
+ */
+export function computePavilionLayout(W: number, H: number, canvas: HTMLCanvasElement, opts?: { lotus?: boolean }): DayLayout {
+  return pavilionLayoutFor(W, H, safeAreaInGame(canvas), unitsForPt(48, canvas), unitsForPt(52, canvas), opts);
 }
 
 /** 茶亭的排法里不碰画面的部分（单元测试直接用） */
-export function pavilionLayoutFor(W: number, H: number, safe: Insets, btnH: number, seal: number): DayLayout {
+export function pavilionLayoutFor(W: number, H: number, safe: Insets, btnH: number, seal: number, opts?: { lotus?: boolean }): DayLayout {
   const { avail, center } = counterSpan(W, safe);
   const row = packedRow(avail, center, 1, true);
+  if (opts?.lotus === false) {
+    // 案板和蜜罐还没来：那一块空着，别的东西照样在第 4 天的位置，手记住的地方一直有用
+    row.boardX = row.honeyX = row.hit.board = row.hit.honey = null;
+  }
   const right = W - safe.right;
 
   // ---------- 客座区：从左到右是 第一位（下面左边是船牌）、第二位、第三位和他的气泡、排队的人 ----------
@@ -511,6 +517,7 @@ export function pavilionLayoutFor(W: number, H: number, safe: Insets, btnH: numb
   // ---------- 船 ----------
   // 人缩得比 SE 还小的屏（iPad）船才跟着缩：两种 iPhone 上示意图里船都是原大
   const boatScale = Math.min(1, ss / 0.93);
+  const river = riverPlace({ W, safeLeft: safe.left, seatX, ss, boatScale, queueX, cardTop: cards[0].y, cardRight: cards[0].x + cards[0].w });
 
   return {
     ...shared,
@@ -519,8 +526,8 @@ export function pavilionLayoutFor(W: number, H: number, safe: Insets, btnH: numb
     roomLeft: 0,
     door: {
       inX: queueX,
-      // 屏幕右边外面：人（门外缩成 0.86）整个看不见
-      outX: W + 110,
+      // 屏幕右边外面：人（门外缩成 0.86）整个看不见。挑着担子的大叔最宽，一半约 185，缩完 160
+      outX: W + 170,
       outY: FEET_Y - 24,
       coverX: W + 400,
       // 这里没有门板挡着：气泡往人的右边伸出约 50，收起的 0.16 秒里人还在走，早一点收，不被屏幕边切掉、不伸进刘海
@@ -529,13 +536,12 @@ export function pavilionLayoutFor(W: number, H: number, safe: Insets, btnH: numb
     },
     pavilion: {
       cards,
-      // 停着的船整个露在船牌上面（宽屏上船牌往上让了一点，水线也跟着让）
-      waterY: Math.min(WATER_Y, cards[0].y - 8),
+      waterY: river.dockY,
       boatScale,
-      dockX: safe.left + DOCK_IN,
-      // 桥洞在第三位客人的身子（右边约 79）和排队的人（左边约 80）正中间，船钻出来时两个人都不挡
-      bridgeX: (seatX[2] + queueX) / 2,
-      exitX: -(BOAT_HALF * boatScale + 12),
+      dockX: river.dockX,
+      bridgeX: river.bridgeX,
+      exitX: -(BOAT_STERN * boatScale + 12),
+      river,
     },
   };
 }

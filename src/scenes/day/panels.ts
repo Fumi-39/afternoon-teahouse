@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import type { DayPlan, DayResult } from '../../game/rules/types';
 import type { StoryLine } from '../../data/lines';
+import { figureOf } from '../../data/figures';
 import { services } from '../../game/services';
 import { safeAreaInGame, unitsForPt } from '../../ui/layout';
 import { COLOR, blocker, breakLines, button, paper, paperInset, popIn, text, viewRect } from '../../ui/widgets';
@@ -9,12 +10,17 @@ import { COLOR, blocker, breakLines, button, paper, paperInset, popIn, text, vie
 const MODAL = 900;
 
 /** 开门对话里谁说话，左边就站谁（第 4 天起；以前一直站着奶奶，小满说话时奶奶变淡）。
- * 奶奶、小满的图 310 高；学生妹妹小一号，280 高（src/data/figures.ts 的 KIND_SIZE），对话里她看起来也小一点 */
-const PORTRAIT: Record<StoryLine['who'], string> = { 奶奶: 'grandma_happy', 小满: 'xiaoman', 学生妹妹: 'student_wait' };
+ * 奶奶、小满的图 310 高；学生妹妹小一号，280 高（src/data/figures.ts 的 KIND_SIZE），对话里她看起来也小一点。
+ * 学生妹妹哪一天穿哪一套看 figureOf */
+const PORTRAIT: Record<Exclude<StoryLine['who'], '学生妹妹'>, string> = {
+  奶奶: 'grandma_happy', 小满: 'xiaoman', 外婆: 'waipo', 船伯: 'boatman_wait', 阿舟: 'azhou_wait', 挑担大叔: 'porter_wait',
+};
+const portraitOf = (who: StoryLine['who'], day: number): string => (who === '学生妹妹' ? `${figureOf('student', day)}_wait` : PORTRAIT[who]);
 
 // ---------------- 开门前的小对话 ----------------
 
-export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () => void): void {
+/** day：第几天（学生妹妹第二章换了衣服）；第一章不用传 */
+export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () => void, day = 0): void {
   const v = viewRect(scene);
   const W = v.w;
   const H = v.h;
@@ -39,7 +45,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
   const py = v.y + H - safe.bottom - ph / 2 - 6;
   // 说话的人站在对话框左边，整个人露出来（以前站在纸边上，右半边被纸挡住了一截：Fumi 2026-12-20）。
   // 对话框左边至少留出 200（见上面 pw、px 的算法），三张图 1.05 倍最宽约 170（奶奶 162 宽），放得下。换人时按新图的宽度重新靠到纸边
-  const speaker = scene.add.image(0, py + ph / 2 - 10, PORTRAIT[lines[0].who]).setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
+  const speaker = scene.add.image(0, py + ph / 2 - 10, portraitOf(lines[0].who, day)).setOrigin(0.5, 1).setScale(1.05).setDepth(MODAL + 1);
   const standY = speaker.y;
   const placeSpeaker = () => speaker.setX(px - pw / 2 - speaker.displayWidth / 2 - 12);
   placeSpeaker();
@@ -67,7 +73,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
     speaker.setY(standY).setAlpha(1);
     if (l.who !== shownWho) {
       shownWho = l.who;
-      speaker.setTexture(PORTRAIT[l.who]);
+      speaker.setTexture(portraitOf(l.who, day));
       placeSpeaker();
       scene.tweens.add({ targets: speaker, alpha: { from: 0.3, to: 1 }, duration: 200 });
     }
@@ -117,7 +123,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
 
 // ---------------- 今天的目标 ----------------
 
-/** label：第几天（不写是「第 N 天」；试玩版写「练手」「热闹」） */
+/** label：第几天（不写是「第 N 天」；第二章写章内的第几天，不写内部编号） */
 export function openPanel(scene: Phaser.Scene, plan: DayPlan, subtitle: string, onOpen: () => void, label = `第 ${plan.day} 天`): void {
   const v = viewRect(scene);
   const W = v.w;
@@ -326,7 +332,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
     ['连击奖励', r.comboBonus],
   ];
   // 有船的一天多一行（docs/rules.md 12.4：赏钱单独记，船上东西的价钱算在茶钱里）
-  if (r.boats) rows.push(['渡船赏钱', r.boats.reward]);
+  if (r.boats) rows.push(['船家赏钱', r.boats.reward]);
   // 账单从标题下面空一行开始
   let y = -ph / 2 + inset + 112;
   for (const [label, value] of rows) {
