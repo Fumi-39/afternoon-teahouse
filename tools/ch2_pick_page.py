@@ -63,7 +63,7 @@ class Item:
 
 
 SECTIONS: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
-    ("redo", "重新画的", "Fumi 说阿舟拎着提篮那张姿势有点奇怪，所以重画了：人站直，篮子直直地往下坠。三种站法，每种两张。", (), [
+    ("redo", "重新画的", "Fumi 说阿舟拎着提篮那张姿势有点奇怪，所以重画了：人站直，篮子直直地往下坠。三种站法，每种两张。Fumi 选了 4 号。", (), [
         Item("e2-53", "阿舟拎着提篮", "和他空着手站着的样子几乎一样。接了船，只是手里多了一只篮子，人不会跳一下。",
              where="接下船以后，站在埠头边等着装满。大图里他朝右；游戏里船在左边，所以翻过来朝左。", tex="azhou_far_basket", k=AZHOU,
              note="从 4 号开始，是因为 1～3 号是原来斜着身子、张开手的那种，不用了。",
@@ -457,7 +457,7 @@ def page() -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>第二章的图 · 请 Fumi 挑</title>
+<title>第二章的图 · 对照页</title>
 <link rel="icon" href="../../../icons/icon-192.png">
 <!-- 这一页是 tools/ch2_pick_page.py 生成的，要改去改那里 -->
 <style>{STYLE}</style>
@@ -465,11 +465,11 @@ def page() -> str:
 <body>
 <main>
 
-<h1>第二章的图 · 请 Fumi 挑</h1>
-<p class="sub">前四天新画的东西，一共 {count} 样 · 2026-12-23 · 小克整理</p>
+<h1>第二章的图 · 对照页</h1>
+<p class="sub">前四天新画的东西，一共 {count} 样 · 2026-12-24 · 小克整理</p>
 
 <div class="card pick">
-  <p><strong>这次只要挑一样：阿舟拎着提篮</strong>，就在下面第一栏。别的 {count - 1} 样 Fumi 看过，说都没问题，就用红框的那张，留在后面当记录。想改也可以再点。</p>
+  <p><strong>{count} 样都定了</strong>，就用红框的那张。阿舟拎着提篮 Fumi 选了 4 号。这一页留着当记录，想改也可以再点。</p>
 </div>
 
 <div class="card">
