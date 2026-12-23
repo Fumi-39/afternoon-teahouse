@@ -191,7 +191,7 @@ export function createAudioSystem(manifest: SoundManifest, deps: AudioDeps = {})
     return node;
   }
 
-  function startBusiness(session: Playback, tracks: SongTrack[], buffers: AudioBuffer[]): void {
+  function startInTurns(session: Playback, tracks: SongTrack[], buffers: AudioBuffer[]): void {
     const [a, c] = tracks;
     const stepA = nextSongStart(0, a, c);
     const stepC = nextSongStart(0, c, a);
@@ -253,18 +253,18 @@ export function createAudioSystem(manifest: SoundManifest, deps: AudioDeps = {})
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.setValueAtTime(0, start);
       gain.gain.linearRampToValueAtTime(1, start + fadeInSeconds);
-      if (request.id === 'business') {
-        const [a, c] = tracks;
-        if (a?.mode !== 'song' || c?.mode !== 'song') throw new Error('营业曲需要两首单曲');
-        startBusiness(session, [a, c], buffers);
-      } else {
-        const track = tracks[0];
-        if (track?.mode !== 'loop') throw new Error('标题曲和休息曲需要循环段');
+      // 看清单里有什么，不看名字：老店和河边的营业曲都是两首轮流放
+      const [first, second] = tracks;
+      if (tracks.length === 2 && first.mode === 'song' && second.mode === 'song') {
+        startInTurns(session, [first, second], buffers);
+      } else if (tracks.length === 1 && first.mode === 'loop') {
         const node = musicSource(session, buffers[0], Infinity);
         node.loop = true;
-        node.loopStart = track.loopStart;
-        node.loopEnd = track.loopEnd;
+        node.loopStart = first.loopStart;
+        node.loopEnd = first.loopEnd;
         node.start(start, 0);
+      } else {
+        throw new Error('背景音乐要么是两首单曲（轮流放），要么是一首循环的');
       }
     } catch {
       stopMusic(0);

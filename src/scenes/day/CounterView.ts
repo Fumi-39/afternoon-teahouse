@@ -77,6 +77,8 @@ export interface CounterOpts {
   pot?: PotPlan;
   /** 切糖藕的案板（第二章，L.boardX 有数时才画） */
   board?: BoardPlan;
+  /** 好炭（茶亭的小铺）：陶壶炉口的火画大一点、亮一点（空壳：还没画） */
+  goodCoal?: boolean;
 }
 /** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
 export const COLD_TINT = 0xa2b2c4;
@@ -1140,6 +1142,9 @@ export class CounterView {
     });
     return img;
   }
+
+  /** 天气给柜台上的炉子、茶罐、案板染的颜色；null 不染。做好的吃的不能染：凉了的已经在用 COLD_TINT，再染就分不出来了。空壳：不染 */
+  setShade(_color: number | null): void {}
 
   /** 一缕热气往上飘；big：大小（蒸笼的热气大一点）；alpha：浓淡（快凉了淡一点） */
   steam(x: number, y: number, big = 1, alpha = 1): void {

@@ -40,6 +40,17 @@ export interface Ch2RobotOptions {
   boatRank?: number;
   /** sharp：船的先后往后（正数）或往前（负数）挪多少毫秒，用来试「船放最后」「船总是先装」 */
   boatShiftMs?: number;
+  /**
+   * 雾里有一块牌没写出来时（docs/rules.md 12.10）怎么挑，只管 pick 是 look 的时候：
+   * - now：先接看得见的那块；wait：等写出来再挑；
+   * - smart（不写时）：看得见的那块，手边几乎凑得齐，或者桌上没人在要同样的东西，就先接；不然等；
+   * - 'nwn' 这样的字：一趟一趟分开写（n 是 now，w 是 wait）
+   */
+  fog?: 'now' | 'wait' | 'smart' | (string & {});
+  /** 买了「阿舟看火」（12.11）：他在炉子边时，空了的蒸笼、陶壶留给他续，自己不点 */
+  leaveStove?: boolean;
+  /** 囤货：手上没事时，红茶、熏豆茶各泡好一杯放到出餐台 */
+  stock?: boolean;
   /** 最长玩多久（防止卡住，默认 15 分钟） */
   limitMs?: number;
 }
@@ -227,9 +238,28 @@ class Robot {
     return cost;
   }
 
-  private pickCard(st: DayState, boat: BoatState): number | null {
+  /** 雾里看得见的那块好不好装：手边差不多都有（顶多差一样要泡、要切的），或者不和桌上抢、也差得不多 */
+  private easyNow(st: DayState, items: ItemId[]): boolean {
+    const cost = this.cardCost(st, items);
+    const wanted = st.customers.filter((c) => c.phase === 'waiting').flatMap((c) => missing(c).map(base));
+    const clash = items.map(base).some((x) => wanted.includes(x));
+    return cost <= 1 || (!clash && cost <= 4);
+  }
+
+  /** 接哪一块；null 是这一趟不接，'later' 是牌还没写出来、再等等 */
+  private pickCard(st: DayState, boat: BoatState): number | null | 'later' {
     const pick = this.opt.pick ?? 'look';
     const last = boat.cards.length - 1;
+    const hidden = boat.cards.findIndex((c) => c.hidden);
+    if (hidden >= 0 && pick !== 'none') {
+      const want = pick === 'first' ? 0 : pick === 'last' ? last : pick === 'look' ? null : pick[boat.trip] === 'a' ? 0 : pick[boat.trip] === 'b' ? last : null;
+      if (pick !== 'look') return want === hidden ? 'later' : want;
+      const seen = boat.cards.findIndex((c) => !c.hidden);
+      const say = this.opt.fog ?? 'smart';
+      const fog = /^[nw]+$/.test(say) ? (say[boat.trip] === 'n' ? 'now' : 'wait') : say;
+      if (fog === 'now' || (fog === 'smart' && this.easyNow(st, boat.cards[seen].items))) return seen;
+      return 'later';
+    }
     if (pick === 'none') return null;
     if (pick === 'first') return 0;
     if (pick === 'last') return last;
@@ -250,7 +280,9 @@ class Robot {
     if (this.choice?.trip !== boat.trip) {
       const shownFor = boat.phase === 'coming' ? boat.approachMs - boat.approachLeftMs : Infinity;
       if (shownFor < (this.opt.thinkMs ?? 0)) return null;
-      this.choice = { trip: boat.trip, card: this.pickCard(st, boat) };
+      const card = this.pickCard(st, boat);
+      if (card === 'later') return null;
+      this.choice = { trip: boat.trip, card };
     }
     const card = this.choice.card;
     if (card === null) return null;
@@ -341,7 +373,8 @@ class Robot {
       this.dumpCold(st) ??
       this.startStove(st, clients) ??
       this.brewTea(st, clients, free) ??
-      (free ? null : this.makeRoom(st, clients))
+      (free ? null : this.makeRoom(st, clients)) ??
+      (this.opt.stock ? this.stockUp(st) : null)
     );
   }
 
@@ -438,6 +471,7 @@ class Robot {
     const short = this.shortage(st, clients, true);
     const have = this.stock(st);
     for (const s of this.stoves(st)) {
+      if (this.opt.leaveStove && st.azhou === 'stove' && s.phase === 'idle' && s.spot.at !== 'board') continue;
       const ahead = this.ahead && !(have.get(s.item) ?? 0);
       if ((s.phase === 'idle' && (short(s.item) > 0 || ahead)) || (s.canAdd && short(s.item) > 0)) {
         this.events.push(...this.tapStove(s));
@@ -445,6 +479,22 @@ class Robot {
       }
     }
     return null;
+  }
+
+  /** 没事做：两种茶各备一杯，泡好的挪到出餐台（至少留一格空着） */
+  private stockUp(st: DayState): Omit<Act, 'atMs'> | null {
+    const room = st.serve.filter((x) => x === null).length;
+    const ready = st.brew.findIndex((b, i) => b.phase === 'ready' && !st.heat.brew[i].cold);
+    if (ready >= 0 && room >= 2) {
+      this.events.push(...this.sim.moveToCounter(ready).events);
+      return { taps: 1, what: '囤：茶 → 出餐台' };
+    }
+    if (room < 2 || !st.brew.some((b) => b.phase === 'empty')) return null;
+    const have = this.stock(st);
+    const tea = (['smokedBean', 'red'] as const).find((t) => !(have.get(t) ?? 0));
+    if (!tea) return null;
+    this.events.push(...this.sim.tapCanister(tea));
+    return { taps: 1, what: `囤：放茶叶 ${tea}` };
   }
 
   private brewTea(st: DayState, clients: Client[], free: boolean): Omit<Act, 'atMs'> | null {

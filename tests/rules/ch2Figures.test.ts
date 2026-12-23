@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { CH2_DAY_LINES } from '../../src/data/ch2/lines.ts';
+import { PAVILION_WEATHER } from '../../src/data/ch2/pavilionDays.ts';
 import { BODY_H, KIND_SIZE, figureOf } from '../../src/data/figures.ts';
 import type { CustomerKind } from '../../src/game/rules/types.ts';
 
@@ -56,13 +58,24 @@ test('埠头边的阿舟：三张一样大（换图时人不跳）', () => {
   assert.equal(new Set(sizes.map((s) => `${s.w}x${s.h}`)).size, 1, sizes.map((s) => `${s.w}×${s.h}`).join('、'));
 });
 
-test('换装：第一章照旧，第二章起学生妹妹穿毛衣，别人不变', () => {
-  for (const day of [1, 4, 5]) assert.equal(figureOf('student', day), 'student');
-  for (const day of [6, 9, 13]) assert.equal(figureOf('student', day), 'student_sweater');
+test('换装：第一章照旧，第二章起学生妹妹穿毛衣，冷的那三天穿大衣，别人不变', () => {
+  for (const day of [1, 2, 3, 4, 5]) assert.equal(figureOf('student', day), 'student');
+  for (const day of [6, 7, 8, 9, 11]) assert.equal(figureOf('student', day), 'student_sweater');
+  for (const day of [10, 12, 13]) assert.equal(figureOf('student', day), 'student_coat');
+  // 就是大雾、雨刚停、晚上那三天：天气换了哪天，衣服也要跟着想一想
+  const cold = Object.entries(PAVILION_WEATHER).filter(([, w]) => ['fog', 'afterRain', 'dusk'].includes(w));
+  assert.deepEqual(cold.map(([day]) => Number(day)), [10, 12, 13]);
   for (const kind of ['grandma', 'worker', 'porter', 'painter', 'boatman'] as const) {
-    assert.equal(figureOf(kind, 1), kind);
-    assert.equal(figureOf(kind, 6), kind);
+    for (const day of [1, 6, 10, 13]) assert.equal(figureOf(kind, day), kind);
   }
+});
+
+test('学生妹妹说「看我新围巾」「看我新大衣」的那两天，身上真的是毛衣配围巾、大衣', () => {
+  const says = (day: number, words: string) => CH2_DAY_LINES[day]!.student!.enter!.some((s) => s.includes(words));
+  assert.ok(says(9, '新围巾'));
+  assert.equal(figureOf('student', 9), 'student_sweater');
+  assert.ok(says(10, '新大衣'));
+  assert.equal(figureOf('student', 10), 'student_coat');
 });
 
 test('毛衣的每一种姿势都有图', () => {

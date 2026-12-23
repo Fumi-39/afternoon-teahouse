@@ -5,9 +5,14 @@ function isLaterAsset(path: string) {
   return /(?:^|\/)src\/assets\/later\//.test(path.replaceAll('\\', '/'));
 }
 
-/** 第二章的图（正式的游戏里算后台素材；试玩版一打开就要用） */
+/** 第二章的图、插图和音乐（later/ch2/ 下面全部） */
 function isCh2Asset(path: string) {
   return /(?:^|\/)src\/assets\/later\/ch2\//.test(path.replaceAll('\\', '/'));
+}
+
+/** 第二章里营业、地图要用的图：只有 later/ch2/ 这一层。子文件夹 story/（插图）、music/ 不算，试玩版里也在后台下 */
+function isCh2FirstAsset(path: string) {
+  return /(?:^|\/)src\/assets\/later\/ch2\/[^/]+$/.test(path.replaceAll('\\', '/'));
 }
 
 const SITE = '/afternoon-teahouse/';
@@ -42,9 +47,9 @@ function trialPage(): Plugin {
 }
 
 /**
- * 没有代码用到的第二章的图，不放进打包结果。
- * src/game/images.ts 里只要写了那个 glob，Vite 就会把图都带上，不管用没用到；正式的游戏现在不用它们
- * （isTrial 是 false，那几行打包时就去掉了），带上的话会进离线缓存，把临时图也下到妈妈手机上。
+ * 没有代码用到的第二章的图和音乐，不放进打包结果。
+ * src/game/images.ts、sound.ts 里只要写了那几个 glob，Vite 就会把文件都带上，不管用没用到；正式的游戏现在不用它们
+ * （src/env.ts 的 ch2Open 是 false，那几行打包时就去掉了），带上的话会进离线缓存，把临时图也下到妈妈手机上。
  * 以后第二章进了正式的游戏，代码里用到了，就自然会带上，这里不用改
  */
 function dropUnusedCh2(): Plugin {
@@ -84,8 +89,9 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           assetFileNames({ originalFileNames }) {
-            // 试玩版一打开就要用第二章的图：不放进 later/，加载画面才会把它们一起下好、算进百分比
-            const later = originalFileNames.some((name) => isLaterAsset(name) && !(trial && isCh2Asset(name)));
+            // 试玩版一打开就要用第二章的图：不放进 later/，加载画面才会把它们一起下好、算进百分比。
+            // 插图和音乐不在此列（isCh2FirstAsset），和正式的游戏一样在后台慢慢下
+            const later = originalFileNames.some((name) => isLaterAsset(name) && !(trial && isCh2FirstAsset(name)));
             return later ? 'assets/later/[name]-[hash].[ext]' : 'assets/[name]-[hash].[ext]';
           },
           manualChunks(id: string) {

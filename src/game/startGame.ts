@@ -30,8 +30,8 @@ export function startGame(): Phaser.Game {
     // 声音不用 Phaser 的，用自己的 audioSystem（指定 48kHz、iPhone 解锁、营业曲 A/C 轮流接）
     audio: { noAudio: true },
     banner: false,
-    // 第二章的试玩版只有试玩页和营业画面，没有标题、地图、剧情（docs/ch2_design.md 第 13 节）
-    scene: isTrial ? [TrialScene, DayScene] : [TitleScene, MapScene, DayScene, StoryScene],
+    // 第二章的试玩版没有标题画面，从试玩页进来（docs/ch2_design.md 第 13 节）
+    scene: isTrial ? [TrialScene, MapScene, DayScene, StoryScene] : [TitleScene, MapScene, DayScene, StoryScene],
   });
 
   const fit = () => {

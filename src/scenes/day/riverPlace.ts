@@ -6,6 +6,13 @@
 // 埠头和一长排栏杆（river_rail）跟着左边走；栏杆的横栏处处一样高，挪开以后在 join 那里接得上。
 import type { DayLayout } from './dayLayout.ts';
 
+/** 担子放的一个地方：x、y 是筐底正中，k 是大小 */
+export interface LoadSpot {
+  x: number;
+  y: number;
+  k: number;
+}
+
 export interface RiverPlace {
   /** 河的三层图左边放在哪里；栏杆和楼梯在 join 接上（左边用 river_rail，右边用 river_stairs） */
   backX: number;
@@ -24,8 +31,8 @@ export interface RiverPlace {
   dockY: number;
   /** 阿舟的脚 */
   azhou: { x: number; y: number };
-  /** 担子放的地方，最多三副，k 是大小 */
-  loads: { x: number; y: number; k: number }[];
+  /** 担子放的地方，最多三副 */
+  loads: LoadSpot[];
 }
 
 /** 画在原图 1864 宽的格子里的东西：楼梯那层的左边、船从哪里出来、整条藏好、划到哪里起是原大 */
@@ -114,6 +121,16 @@ export function riverPlace(o: { W: number; safeLeft: number; seatX: readonly num
       { x: loadX - 34 * ss, y: LOAD_Y - 30, k: 0.92 * ss },
     ],
   };
+}
+
+/**
+ * 阿舟看火的一天（小铺的「阿舟看火」）担子放哪里：原来的地方要给他站。seated：坐着的大叔的；queue：在檐下排队的那一位的。
+ * 空壳：还是原来的地方
+ */
+export function tendLoads(L: Pick<DayLayout, 'pavilion'>): { seated: LoadSpot[]; queue: LoadSpot } {
+  if (!L.pavilion) throw new Error('tendLoads 要用第二章的排法（pavilionLayoutFor）');
+  const { loads } = L.pavilion.river;
+  return { seated: loads, queue: loads[0] };
 }
 
 /** 船在 x 时的吃水线和大小（1 = 原大，不含 boatScale）：刚出来时远一点、小一点，划到河中间是原大，快到埠头往里靠 */

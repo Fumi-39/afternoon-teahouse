@@ -64,10 +64,10 @@ export const PRACTICE: DayPlan = {
   ],
 };
 
-/** 热闹的一天：糕、茶、茶、糕四阵，每一阵第 2 位点了单就挂牌；最后来船伯 */
+/** 热闹的一天：糕、茶、茶、糕四阵，每一阵第 2 位点了单就挂牌；最后来船伯。编号 90：只给测试对照用，画面上打不开（13 是第 8 天） */
 export const BUSY: DayPlan = {
   ...PAVILION,
-  day: 13,
+  day: 90,
   // 满分 1252。两星：1.2 秒一下、看着挑船稳拿，闭着眼总接一种要碰运气，一条都不接不够。
   // 三星少 82 文：少 52 文的话，不带小铺升级几乎要 0.6 秒点对一下才够（小克 2026-12-23 放宽）
   targets: [430, 700, 1170],
@@ -110,8 +110,8 @@ export const BUSY: DayPlan = {
   ],
 };
 
-/** 试玩版的第几版，写在试玩页右上角（和正式游戏的版本号分开，看得出打开的是新的还是旧的）。每更新一次试玩版就加 1 */
-export const TRIAL_ROUND = 3;
+/** 试玩版的第几版，写在画面右上角（和正式游戏的版本号分开，看得出打开的是新的还是旧的）。每更新一次试玩版就加 1 */
+export const TRIAL_ROUND = 4;
 
 export const TRIAL_DAYS: Record<number, DayPlan> = { [PRACTICE.day]: PRACTICE, [BUSY.day]: BUSY };
 

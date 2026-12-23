@@ -41,6 +41,11 @@ export interface PavilionArt {
   blinds: { x: number; w: number }[];
   /** 檐下的小铜铃（没有这张图是 null）。画好就看得见，第 1 天由 DayScene 先藏起来 */
   bell: Phaser.GameObjects.Image | null;
+  /** 台基的边沿石（没铺是 null）、屋檐、四根柱子；posts：柱子的正中，和 pillars 一一对应 */
+  edge: Phaser.GameObjects.Image | null;
+  eave: Phaser.GameObjects.Image;
+  pillars: Phaser.GameObjects.Image[];
+  posts: number[];
 }
 
 /** 画一次，之后不用管（场景重来时 Phaser 会一起收走） */
@@ -71,13 +76,14 @@ export function placePavilion(scene: Phaser.Scene, L: DayLayout): PavilionArt {
     // 图宽和屏幕宽一单一双时会差半格：对齐到整数，画面不发虚
     return img.setX(Math.round(L.W / 2 - img.width / 2) + img.width / 2);
   };
-  if (EDGE_STONE) centered('pavilion_edge', EDGE_Y, DEPTH.edge);
-  centered('pavilion_eave', 0, DEPTH.eave);
+  const edge = EDGE_STONE ? centered('pavilion_edge', EDGE_Y, DEPTH.edge) : null;
+  const eave = centered('pavilion_eave', 0, DEPTH.eave);
   // 四根柱子等距；最外面两根站在安全线外一点，不占客座的地方
   const left = Math.max(4, L.safe.left - 22);
   const right = L.W - Math.max(4, L.safe.right - 22);
   const pitch = (right - left) / 3;
-  for (let i = 0; i < 4; i++) put('pavilion_pillar', Math.round(left + pitch * i), BEAM_BOTTOM, DEPTH.pillar).setOrigin(0.5, 0);
+  const posts = [0, 1, 2, 3].map((i) => Math.round(left + pitch * i));
+  const pillars = posts.map((x) => put('pavilion_pillar', x, BEAM_BOTTOM, DEPTH.pillar).setOrigin(0.5, 0));
 
   // 竹帘：柱子中间三卷，最外面两根柱子的外侧各一卷。外侧不挂的话，开门前左右两头会先露出河来
   const blinds = [-1, 0, 1, 2, 3].map((i) => ({ x: left + pitch * (i + 0.5), w: pitch - BLIND_GAP * 2 }));
@@ -89,5 +95,5 @@ export function placePavilion(scene: Phaser.Scene, L: DayLayout): PavilionArt {
     if (Math.abs(bellX - post) < BELL_AIR) bellX = post + (bellX > post ? BELL_AIR : -BELL_AIR);
   }
   const bell = scene.textures.exists('eave_bell') ? put('eave_bell', bellX, BELL_Y, DEPTH.bell).setOrigin(0.5, 0).setScale(L.ss) : null;
-  return { back, river: [back, rail, stairs], blinds, bell };
+  return { back, river: [back, rail, stairs], blinds, bell, edge, eave, pillars, posts };
 }

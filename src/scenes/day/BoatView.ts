@@ -15,11 +15,15 @@ const DEPTH_FAR = 3.9;
 /** 船家喊的话在柱子（7.5）、竹帘（8）、铜铃（8.2）前面，在客人（凳子 9）后面 */
 const DEPTH_WORDS = 8.5;
 
+type Pt = { x: number; y: number };
+/** boat_a_empty：船伯上岸以后的空船，和 boat_a 一样大、原点一样 */
+type BoatTex = 'boat_a' | 'boat_b' | 'boat_a_empty';
+
 /**
  * 两条船的图（tools/ch2_art.py）。origin：船身正中、吃水线在图里的哪里（0～1）；
  * water：船底下的倒影、暗影、水纹那张图；basket：船头放提篮的地方（离船身正中、吃水线多远）
  */
-const BOATS = [
+const BOATS: { key: BoatTex; origin: Pt; water: string; basket: Pt }[] = [
   { key: 'boat_a', origin: { x: 165.2 / 355, y: 99.4 / 124 }, water: 'boat_water_a', basket: { x: -70, y: -15 } },
   { key: 'boat_b', origin: { x: 163.4 / 348, y: 97.2 / 121 }, water: 'boat_water_b', basket: { x: -62, y: -12 } },
 ];
@@ -97,6 +101,29 @@ interface Boat {
   goAside: boolean;
   /** 挥手（船身晃一晃）还剩多久 */
   wave: number;
+}
+
+/** 河上的一条船现在在哪里：第几块牌的、船身正中和吃水线、画多大。雾团、船灯跟着它走（skyFx.ts、duskFx.ts） */
+export interface BoatPose {
+  card: number;
+  x: number;
+  y: number;
+  scale: number;
+}
+
+/**
+ * 一条船：root 是船身正中和吃水线（位置、大小都动它），hull 是跟着浪浮的船身，水里的影子不浮。
+ * 船伯的空船（GuestBoat.ts）也用它。图还没进来的不画，不出现缺图的绿方块
+ */
+export function boatParts(scene: Phaser.Scene, tex: BoatTex): { root: Phaser.GameObjects.Container; hull: Phaser.GameObjects.Container } {
+  const art = BOATS[tex === 'boat_b' ? 1 : 0];
+  const has = (key: string) => scene.textures.exists(key);
+  const hull = scene.add.container(0, 0);
+  if (has(tex)) hull.add(scene.add.image(0, 0, tex).setOrigin(art.origin.x, art.origin.y));
+  const root = scene.add.container(0, 0).setDepth(DEPTH);
+  if (has(art.water)) root.add(scene.add.image(0, 0, art.water).setOrigin(WATER_ORIGIN.x, WATER_ORIGIN.y));
+  root.add(hull);
+  return { root, hull };
 }
 
 /** 河上的人喊的话：宣纸色的小框。tail：小尾巴从哪里伸出去、尖在哪里（离框的正中） */
@@ -219,6 +246,14 @@ export class BoatView {
     const { basket } = BOATS[card] ?? BOATS[0];
     return { x: b.root.x + basket.x * b.root.scaleX, y: b.root.y + basket.y * b.root.scaleY };
   }
+
+  /** 河上看得见的船（正在划走的也算）现在在哪里 */
+  poses(): BoatPose[] {
+    return this.boats.map(({ card, root }) => ({ card, x: root.x, y: root.y, scale: root.scaleX }));
+  }
+
+  /** 天气给船染的颜色；null 不染。后来才出来的船也要染。空壳：不染 */
+  setShade(_color: number | null): void {}
 
   /**
    * 有船家正在 x 左右 320 以内说话（马上就要开口的也算）：阿舟看这个，等船家说完再说。
@@ -351,15 +386,9 @@ export class BoatView {
   private make(trip: number, card: number): Boat {
     const { scene } = this;
     const art = BOATS[card] ?? BOATS[0];
-    // 图还没进来的不画，不出现缺图的绿方块
-    const has = (key: string) => scene.textures.exists(key);
-    const hull = scene.add.container(0, 0);
-    if (has(art.key)) hull.add(scene.add.image(0, 0, art.key).setOrigin(art.origin.x, art.origin.y));
-    const basket = has('boat_basket') ? scene.add.image(art.basket.x, art.basket.y, 'boat_basket').setOrigin(0.5, 1).setScale(BASKET_K).setVisible(false) : null;
+    const { root, hull } = boatParts(scene, art.key);
+    const basket = scene.textures.exists('boat_basket') ? scene.add.image(art.basket.x, art.basket.y, 'boat_basket').setOrigin(0.5, 1).setScale(BASKET_K).setVisible(false) : null;
     if (basket) hull.add(basket);
-    const root = scene.add.container(0, 0).setDepth(DEPTH);
-    if (has(art.water)) root.add(scene.add.image(0, 0, art.water).setOrigin(WATER_ORIGIN.x, WATER_ORIGIN.y));
-    root.add(hull);
     const b: Boat = {
       trip, card, root, hull, basket, basketIn: null, shout: null, behind: card * FOLLOW * this.P.boatScale,
       dip: 0, quiet: false, leaving: false, speed: LEAVE_FROM, aside: 0, goAside: false, wave: 0,

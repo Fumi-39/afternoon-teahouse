@@ -11,6 +11,7 @@ import { TRIAL_DAYS, TRIAL_LABELS } from '../../src/data/ch2/trialDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { DaySim } from '../../src/game/rules/daySim.ts';
 import type { Catalog, DayEvent, DayPlan, DayResult, DayState, ItemId, Spot, TeaId } from '../../src/game/rules/types.ts';
+import { effectivePlan } from '../../src/game/rules/upgrades.ts';
 import { playDay, replayPlan } from './robot.ts';
 
 type Act =
@@ -292,10 +293,13 @@ test('第一章的收入没变：1.2 秒一下照常玩和 8.6 写的一样', ()
 // 手快的三份、手慢的一份（船更容易没装满、没接就走）
 const SEEDS: [number, number][] = [[11, 700], [12, 1200], [13, 1800], [14, 4000]];
 const met = new Set<string>();
-// 试玩的两天和第 1～4 天。「慢慢喝」「再点一样」只有画画姑娘会，前四天没有，要靠试玩的两天才碰得到
+/** 小铺里的升级全买齐了：阿舟看火会自己动手，也不能跟着步长变 */
+const EVERYTHING = ['dish', 'kettle', 'fire', 'layers', 'charcoal', 'bench', 'cover', 'helper'];
+// 试玩的两天、第 1～8 天；第 5、8 天再比一遍买齐了的
 const CH2_DAYS: [string, DayPlan][] = [
   ...Object.values(TRIAL_DAYS).map((plan): [string, DayPlan] => [TRIAL_LABELS[plan.day].short, plan]),
   ...Object.values(PAVILION_DAYS).map((plan): [string, DayPlan] => [PAVILION_LABELS[plan.day].short, plan]),
+  ...[10, 13].map((day): [string, DayPlan] => [`${PAVILION_LABELS[day].short}，买齐了`, effectivePlan(PAVILION_DAYS[day], EVERYTHING)]),
 ];
 
 for (const [name, plan] of CH2_DAYS) {
@@ -313,6 +317,7 @@ test('上面几局合起来，第二章的每一种事件都碰到过（没碰�
   const need = [
     'potStart', 'potReady', 'potToCounter', 'boardStart', 'boardBusy', 'boardReady', 'boardToCounter', 'boardCounterFull', 'drizzled', 'drinking', 'orderMore',
     'boatsShown', 'boatAccepted', 'boatLoaded', 'boatPaid', 'boatDocked', 'boatsLeft full', 'boatsLeft partial', 'boatsLeft skipped',
+    'boatRevealed', 'guestBoatComing', 'guestBoatDocked',
     'steamReady', 'teaReady', 'cooled', 'paid', 'angry', 'customerQueue', 'customerSeat',
   ];
   assert.deepEqual(need.filter((t) => !met.has(t)), []);

@@ -9,15 +9,19 @@ const a: SongTrack = { mode: 'song', url: 'A.mp3', duration: 9.4, leadIn: 1, han
 const c: SongTrack = { mode: 'song', url: 'C.mp3', duration: 13.1, leadIn: 2, handoff: 14 };
 const title = { mode: 'loop', url: 'title.mp3', duration: 30, loopStart: 4.5, loopEnd: 29.75 } as const;
 const rest = { mode: 'loop', url: 'rest.mp3', duration: 40, loopStart: 12.25, loopEnd: 39.5 } as const;
+// 第二章的三首
+const riverA: SongTrack = { mode: 'song', url: 'river_a.mp3', duration: 8, leadIn: 0.5, handoff: 9 };
+const riverB: SongTrack = { mode: 'song', url: 'river_b.mp3', duration: 12, leadIn: 1.5, handoff: 13 };
+const lanterns = { mode: 'loop', url: 'lanterns.mp3', duration: 50, loopStart: 6.5, loopEnd: 48.25 } as const;
 const sfxIds = [
   'tap', 'button', 'canister', 'pour', 'ready', 'place', 'serve', 'coin', 'happy', 'angry',
   'combo', 'bucket', 'wrong', 'open', 'close', 'star', 'jingleOpen', 'jingleClear', 'jingleThree',
 ] as const;
 const manifest: SoundManifest = {
-  music: { title: [title], rest: [rest], business: [a, c] },
+  music: { title: [title], rest: [rest], business: [a, c], riverside: [riverA, riverB], lanterns: [lanterns] },
   sfx: Object.fromEntries(sfxIds.map(id => [id, { url: id + '.wav', volume: id === 'tap' ? 0.6 : undefined }])) as SoundManifest['sfx'],
 };
-const sounds = [a, c, title, rest, ...sfxIds.map(id => ({ url: id + '.wav', duration: 2 }))];
+const sounds = [a, c, title, rest, riverA, riverB, lanterns, ...sfxIds.map(id => ({ url: id + '.wav', duration: 2 }))];
 
 // 正文的一个字节标识文件。解码会移交底层内存，重复使用同一份正文会失败。
 function response(url: string) {
@@ -645,4 +649,32 @@ test('音乐和音效的总增益独立平滑且夹到零至一，压低期间�
   system.setDucked(false);
   near(musicBus.gain.value, 0.25);
   near(sfxBus.gain.value, 0.7);
+});
+
+test('河边的营业曲也是两首轮流放，用它们自己的参数；和老店的营业曲来回换，各放各的', async () => {
+  const { system, ctx, timers, unlock } = setup();
+  await unlock();
+  system.playMusic('riverside');
+  await nextTurn();
+  const origin = ctx.played()[0].started!.when;
+  await timers.pass(22_000);
+  const sequence = ctx.played().map(node => node.started!);
+  assert.deepEqual(sequence.map(item => item.url), [riverA.url, riverB.url, riverA.url, riverB.url]);
+  // 9 − 1.5 = 7.5 接 B，再过 13 − 0.5 = 12.5 接 A
+  [0, 7.5, 20, 27.5].forEach((delta, i) => near(sequence[i].when, origin + delta));
+  system.playMusic('business');
+  await nextTurn();
+  assert.deepEqual(ctx.played().slice(4).map(node => node.started!.url), [a.url, c.url]);
+});
+
+test('满河船灯是一首循环的曲子，放到循环终点跳回循环起点', async () => {
+  const { system, ctx, timers, unlock } = setup();
+  await unlock();
+  system.playMusic('lanterns');
+  await nextTurn();
+  await timers.pass(120_000);
+  const [node, ...others] = ctx.played();
+  assert.deepEqual(others, []);
+  assert.deepEqual([node.started!.url, node.loop, node.loopStart, node.loopEnd], [lanterns.url, true, 6.5, 48.25]);
+  assert.equal(node.ended, false);
 });

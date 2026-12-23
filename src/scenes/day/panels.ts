@@ -13,7 +13,7 @@ const MODAL = 900;
  * 奶奶、小满的图 310 高；学生妹妹小一号，280 高（src/data/figures.ts 的 KIND_SIZE），对话里她看起来也小一点。
  * 学生妹妹哪一天穿哪一套看 figureOf */
 const PORTRAIT: Record<Exclude<StoryLine['who'], '学生妹妹'>, string> = {
-  奶奶: 'grandma_happy', 小满: 'xiaoman', 外婆: 'waipo', 船伯: 'boatman_wait', 阿舟: 'azhou_wait', 挑担大叔: 'porter_wait',
+  奶奶: 'grandma_happy', 小满: 'xiaoman', 外婆: 'waipo', 船伯: 'boatman_wait', 阿舟: 'azhou_wait', 挑担大叔: 'porter_wait', 画画姑娘: 'painter_wait',
 };
 const portraitOf = (who: StoryLine['who'], day: number): string => (who === '学生妹妹' ? `${figureOf('student', day)}_wait` : PORTRAIT[who]);
 

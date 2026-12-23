@@ -1,8 +1,11 @@
 // 声音底层的接口（小克定，Astra 实现；实现时不许改这里的签名，要改先报告小克）
 // 声音全部用 Web Audio 自己放（不用 Phaser 的声音系统，Phaser 那边一直是 noAudio）。
 
-/** 背景音乐：标题曲、营业曲（A、C 轮流放）、休息曲（结算时） */
-export type MusicId = 'title' | 'business' | 'rest';
+/**
+ * 背景音乐：标题曲、营业曲（A、C 轮流放）、休息曲（结算时）。
+ * 第二章：riverside 河边的营业曲（两首轮流放），lanterns 满河船灯（最后一天和结尾的剧情）
+ */
+export type MusicId = 'title' | 'business' | 'rest' | 'riverside' | 'lanterns';
 
 /** 音效 */
 export type SfxId =
@@ -27,7 +30,7 @@ export type SfxId =
   | 'jingleClear' // 打烊过关的小段音乐（约 3 秒）
   | 'jingleThree'; // 拿到三颗星的小段音乐（约 3 秒）
 
-/** 一首「放一遍就完」的歌（营业曲 A、C）：换歌的时刻用 leadIn 和 handoff 算 */
+/** 一首「放一遍就完」的歌（营业曲 A、C，河边的两首）：换歌的时刻用 leadIn 和 handoff 算 */
 export interface SongTrack {
   mode: 'song';
   url: string;
@@ -39,7 +42,7 @@ export interface SongTrack {
   handoff: number;
 }
 
-/** 一首循环的曲子（标题曲、休息曲）：放到 loopEnd 跳回 loopStart */
+/** 一首循环的曲子（标题曲、休息曲、满河船灯）：放到 loopEnd 跳回 loopStart */
 export interface LoopTrack {
   mode: 'loop';
   url: string;
@@ -50,9 +53,11 @@ export interface LoopTrack {
 
 export interface SoundManifest {
   /**
-   * title、rest：一首 LoopTrack。
-   * business：两首 SongTrack，按顺序轮流放（第一首放完接第二首，第二首放完接第一首……）。
+   * 怎么放看清单里有什么，不看名字：
+   * 一首 LoopTrack：循环（title、rest、lanterns）。
+   * 两首 SongTrack：按顺序轮流放，第一首放完接第二首，第二首放完接第一首……（business、riverside）。
    * 下一首开始的时刻 = 上一首开始的时刻 + 上一首的 handoff − 下一首的 leadIn（和样张页的播放器一样）。
+   * 别的凑法都不认，那个名字就没有声音；所以文件还没到的也不留空的，填老店的曲子（见 game/sound.ts）。
    */
   music: Record<MusicId, Array<SongTrack | LoopTrack>>;
   sfx: Record<SfxId, { url: string; /** 这个音效自己的音量（0～1），默认 1 */ volume?: number }>;

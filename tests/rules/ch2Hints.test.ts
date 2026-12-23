@@ -1,19 +1,20 @@
 // 第二章茶亭里的提示和气泡里的话：
 // - 第一次的提示怎么排队、什么时候说、什么时候收（src/scenes/day/hintQueue.ts，docs/rules.md 12.9）
 // - 提示一行不超过 21 个字；老客人在茶亭里不说第一章店里的话；只在某一天说的话（CH2_DAY_LINES）
+// - 大雾天船家喊的话（FOG_CALLS）、画画姑娘边吃边说的话（PAINTER_EAT）
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CH2_HINTS, LEARNED_BY, PAVILION_WORDS } from '../../src/data/ch2/hints.ts';
-import { CH2_DAY_LINES } from '../../src/data/ch2/lines.ts';
+import { CH2_DAY_LINES, FOG_CALLS, PAINTER_EAT, fogCall } from '../../src/data/ch2/lines.ts';
 import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
 import { TRIAL_DAYS } from '../../src/data/ch2/trialDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { LINES, PAVILION_LINES, pickLine, type LineSituation } from '../../src/data/lines.ts';
 import { GAP_MS, HintQueue, READ_MS, type HintJob } from '../../src/scenes/day/hintQueue.ts';
-import type { CustomerKind } from '../../src/game/rules/types.ts';
+import type { CustomerKind, ItemId } from '../../src/game/rules/types.ts';
 
-/** 在茶亭里的每一天：试玩的两天、第 1～4 天（练手和第 2 天都是 7，所以摊成一串，不合成一张表） */
+/** 在茶亭里的每一天：练手、热闹、第 1～8 天（练手和第 2 天都是 7，所以摊成一串，不合成一张表） */
 const PLANS = [...Object.values(TRIAL_DAYS), ...Object.values(PAVILION_DAYS)];
 
 const FRAME = 50;
@@ -188,6 +189,45 @@ test('第 1～4 天新加的提示都有：慢慢装、船什么时候开走、�
   for (const plan of PLANS) assert.deepEqual(plan.steamers?.map((s) => s.item), ['dingsheng']);
 });
 
+test('后四天新加的提示都有；算不算会了要看是哪一趟船、哪位客人，不能写进「学会了」的表，免得前四天就记成看过', () => {
+  const fresh = ['fogCard', 'fogShown', 'moreNow', 'tendOn', 'tendAway', 'boatman'] as const;
+  const table = Object.values(LEARNED_BY).flat();
+  for (const key of fresh) {
+    assert.ok(CH2_HINTS[key]);
+    assert.ok(!table.includes(`ch2-${key}`), key);
+  }
+  // 装船不成的 foggy 说这一句
+  assert.match(CH2_HINTS.fogNotYet, /还没听清/);
+  // 第 8 天船伯还没到，不能说客人都走了
+  assert.doesNotMatch(CH2_HINTS.lastCallBoatman, /客人/);
+});
+
+test('大雾天空着的每一块牌，船家都有话喊；喊的和牌上写的一样，不超过 7 个字', () => {
+  const NAMES: Partial<Record<ItemId, string>> = { gingerTea: '姜枣茶', dingsheng: '糕', smokedBean: '熏豆', lotus: '藕', lotusHoney: '蜜藕' };
+  const COUNT = ['', '一', '两', '三'];
+  for (const { items, say } of FOG_CALLS) {
+    assert.ok([...say].length <= 7, `「${say}」太长`);
+    for (const item of new Set(items)) {
+      const n = COUNT[items.filter((x) => x === item).length];
+      assert.match(say, new RegExp(`${n}[^一两三]*${NAMES[item]}`), `「${say}」里没有说清 ${n} 份 ${item}`);
+    }
+    // 糖藕有没有淋蜜，要听得出来
+    if (items.includes('lotus')) assert.doesNotMatch(say, /蜜/);
+  }
+  assert.equal(new Set(FOG_CALLS.map((c) => c.say)).size, FOG_CALLS.length);
+  let foggy = 0;
+  for (const plan of PLANS) {
+    for (const trip of plan.boats?.trips ?? []) {
+      if (!trip.fog) continue;
+      foggy++;
+      const items = trip.cards[trip.fog.card];
+      assert.ok(fogCall(items), `内部编号 ${plan.day} 的牌 ${items.join('、')} 没有话`);
+    }
+  }
+  assert.ok(foggy > 0);
+  assert.equal(fogCall(['red']), undefined);
+});
+
 /** 气泡里的话断成两行的办法：直接用 src/ui/widgets.ts 里那一段（整个文件要用 Phaser，测试里引不进来） */
 const breakLines: (str: string, lines: number) => string = (() => {
   const code = /export (function breakLines[\s\S]*?\n\})\n/.exec(readFileSync(new URL('../../src/ui/widgets.ts', import.meta.url), 'utf8'))![1];
@@ -198,6 +238,18 @@ test('茶亭里换的话断成两行，一行不超过 8 个字：再长，第�
   for (const table of [PAVILION_LINES, ...Object.values(CH2_DAY_LINES)]) {
     for (const s of Object.values(table!).flatMap((bySituation) => Object.values(bySituation).flat())) {
       for (const row of breakLines(s, 2).split('\n')) assert.ok([...row].length <= 8, `「${s}」断出来有一行「${row}」`);
+    }
+  }
+});
+
+test('画画姑娘边吃边说的话：和别的气泡一样，每句不超过 12 个字，断成两行一行不超过 8 个字', () => {
+  for (const list of Object.values(PAINTER_EAT)) {
+    assert.ok(list.length >= 2);
+    for (const s of list) {
+      assert.ok([...s].length <= 12, s);
+      for (const row of breakLines(s, 2).split('\n')) assert.ok([...row].length <= 8, `「${s}」断出来有一行「${row}」`);
+      // 她续的不一定是红茶
+      assert.doesNotMatch(s, /红茶/);
     }
   }
 });
@@ -250,5 +302,18 @@ test('老客人在茶亭里换一套话：每句不超过 12 个字，不说第�
   }
   // 没换的情况照旧
   assert.ok(LINES.grandma.bye.includes(pickLine('grandma', 'bye', 7)));
-  assert.ok(LINES.porter.enter.includes(pickLine('porter', 'enter', 13)));
+  assert.ok(LINES.porter.enter.includes(pickLine('porter', 'enter', 7)));
+  // 第 8 天是晚上，大叔、船伯都有自己的一套
+  assert.ok(CH2_DAY_LINES[13]!.porter!.enter!.includes(pickLine('porter', 'enter', 13)));
+  assert.ok(CH2_DAY_LINES[13]!.boatman!.bye!.includes(pickLine('boatman', 'bye', 13)));
+});
+
+test('第 8 天是晚上：来的每一种客人都不说早上、上班、迟到、买菜这些白天的话', () => {
+  for (const kind of new Set(PAVILION_DAYS[13].customers.map((c) => c.kind))) {
+    for (const situation of Object.keys(LINES.grandma) as LineSituation[]) {
+      if (kind === 'boatman' && situation === 'angry') continue; // 他不会生气走
+      const list = CH2_DAY_LINES[13]?.[kind]?.[situation] ?? PAVILION_LINES[kind]?.[situation] ?? LINES[kind][situation];
+      for (const s of list) assert.doesNotMatch(s, /早上|上班|迟到|开会|买菜|赶集去|光线|太阳/, `${kind} ${situation}`);
+    }
+  }
 });

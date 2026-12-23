@@ -1,4 +1,4 @@
-// 第二章「河边茶亭」会动的景：开门时卷起来的竹帘、早上的雾、中午的光带、飘叶。
+// 第二章「河边茶亭」会动的景：开门时卷起来的竹帘、早上的雾、中午的光带、飘叶；大雾、斜阳、雨后在 skyFx.ts，傍晚在 duskFx.ts。
 // 三个新效果（这里、AzhouView、PorterLoad）守同一套规矩：
 // - 只用 sync 传进来的毫秒推进，不用 tween、不用 time.delayedCall：暂停时那些不会停；
 // - 不 setInteractive：DayScene.onPointer 看到手指下面有能点的对象就不处理了；
@@ -7,10 +7,14 @@
 // 还有一条：这些加起来不超过半个画面的面积，不加铺满全屏的半透明层（冷暖用 setTint，不花钱）。手机上真卡，先关近处的雾，再关光带。
 import Phaser from 'phaser';
 import type { Weather } from '../../data/ch2/pavilionDays';
+import type { DayPlan } from '../../game/rules/types';
 import { slice9 } from '../../ui/widgets';
+import type { BoatPose } from './BoatView';
 import type { DayLayout } from './dayLayout';
+import { DuskFx } from './duskFx';
 import type { PavilionArt } from './pavilion';
 import { smooth } from './riverPlace';
+import { NO_SHADE, skyFx, type Shade, type SkyFx } from './skyFx';
 
 /** 从后到前：远处的雾在船后面，近处的雾在栏杆前面；叶子、光带在柱子（7.5）后面；竹帘盖住外面的一切，在客人后面 */
 const DEPTH = { mistFar: 1, mistNear: 5.5, leaf: 6.8, beam: 6.9, blind: 8 };
@@ -100,13 +104,16 @@ export class PavilionFx {
   private misty = false;
   private beam: Phaser.GameObjects.Image | null = null;
   private leaves: Leaf[] = [];
+  /** 后四天的天气 */
+  private readonly sky: SkyFx | null;
   /** 开门了没有；开门以后走了多久（营业时间，暂停不算） */
   private opened = false;
   private ms = 0;
   private nextLeaf = 700;
   private leafN = 0;
 
-  constructor(scene: Phaser.Scene, L: DayLayout, art: PavilionArt, weather: Weather) {
+  /** opts 只有傍晚用：天黑多快照计划表算（plan），檐下买了的风灯跟着点亮（lamps） */
+  constructor(scene: Phaser.Scene, L: DayLayout, art: PavilionArt, weather: Weather, opts: { plan?: DayPlan; lamps?: readonly Phaser.GameObjects.Image[] } = {}) {
     this.W = L.W;
     this.river = art.river;
     // 图还没进来的先不画，不报错
@@ -148,6 +155,7 @@ export class PavilionFx {
         }));
       }
     }
+    this.sky = weather === 'dusk' && opts.plan ? new DuskFx(scene, L, art, opts.plan, opts.lamps ?? []) : skyFx(scene, L, art, weather);
   }
 
   /** 点了「开门营业」：竹帘开始往上卷。叫第二次不算 */
@@ -155,14 +163,25 @@ export class PavilionFx {
     this.opened = true;
   }
 
-  /** 每帧。ranMs：这一帧营业时间走了多少，暂停是 0 */
-  sync(ranMs: number): void {
+  /** 每帧，在 BoatView.sync 之后。ranMs：这一帧营业时间走了多少，暂停是 0；boats：河上的船现在在哪里 */
+  sync(ranMs: number, boats: readonly BoatPose[] = []): void {
     if (!this.opened || ranMs <= 0) return;
     this.ms += ranMs;
     this.rollBlinds();
     this.clearMist();
     if (this.beam) this.beam.setAlpha((BEAM.low + BEAM.high) / 2 + ((BEAM.high - BEAM.low) / 2) * Math.sin(this.ms / 2300));
     this.dropLeaves(ranMs);
+    this.sky?.sync(ranMs, boats);
+  }
+
+  /** 天气现在要给船、人、柜台、桌凳染什么颜色（RiverStage 去分）；河景、亭子自己染，不在这里 */
+  shade(): Shade {
+    return this.sky?.shade() ?? NO_SHADE;
+  }
+
+  /** 船伯的船出来了：傍晚马上赶到天全黑 */
+  finish(): void {
+    this.sky?.finish?.();
   }
 
   /** 给浏览器测试看暂停时动没动：会动的东西现在的位置、透明度，排成一串数 */
@@ -172,6 +191,7 @@ export class PavilionFx {
       ...this.mists.flatMap((m) => [m.img.x, m.img.alpha]),
       ...(this.beam ? [this.beam.alpha] : []),
       ...this.leaves.flatMap((l) => (l.age === null ? [] : [l.img.x, l.img.y, l.img.angle, l.img.alpha])),
+      ...(this.sky?.debugState() ?? []),
     ];
   }
 

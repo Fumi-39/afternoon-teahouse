@@ -78,3 +78,53 @@ test('真实 Vite 构建把后台小音乐独立输出，普通素材和小图�
   t.diagnostic('首次可玩清单 ' + firstPlay);
   t.diagnostic(sizes.split(/\r?\n/).filter(line => /^(游戏总计|第一次能玩的下载量)/.test(line)).join('\n'));
 });
+
+test('第二章的图、插图、音乐：正式的游戏里一个都不带；试玩版里图一打开就下，插图和音乐在后台下', (t) => {
+  const fixture = mkdtempSync(join(process.env.TEAHOUSE_C2B_FIXTURES ?? tmpdir(), 'teahouse-ch2-vite-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  const later = join(fixture, 'src', 'assets', 'later');
+  for (const folder of ['story', 'ch2/story', 'ch2/music']) mkdirSync(join(later, folder), { recursive: true });
+  mkdirSync(join(fixture, 'public'));
+  writeFileSync(join(later, 'story', 'scene.webp'), 'ch1-story');
+  writeFileSync(join(later, 'ch2', 'river.webp'), 'ch2-image');
+  writeFileSync(join(later, 'ch2', 'story', 'c2_bridge.webp'), 'ch2-story');
+  writeFileSync(join(later, 'ch2', 'music', 'river_a.mp3'), 'ch2-music');
+  // 试玩版的首页要改这几处（vite.config.ts 的 trialPage）
+  writeFileSync(join(fixture, 'index.html'), [
+    '<!doctype html><html><head>',
+    '<title>午后茶馆</title>',
+    '<meta name="apple-mobile-web-app-title" content="午后茶馆">',
+    '<link rel="manifest" href="/manifest.webmanifest">',
+    '<link rel="apple-touch-icon" href="/icons/icon-180.png">',
+    '<link rel="icon" href="/icons/icon-192.png">',
+    '</head><body><script type="module" src="/src/main.ts"></script></body></html>',
+  ].join('\n'));
+  writeFileSync(join(fixture, 'public', 'manifest.webmanifest'), '{}');
+  mkdirSync(join(fixture, 'public', 'icons'));
+  for (const size of [180, 192]) writeFileSync(join(fixture, 'public', 'icons', `icon-${size}.png`), 'icon');
+  // 和真的一样：开关在另一个文件里转了一手（src/env.ts），几个 glob 有的套在条件里、有的在外面（src/game/images.ts、sound.ts）
+  writeFileSync(join(fixture, 'src', 'env.ts'), [
+    "export const isTrial = import.meta.env.MODE.startsWith('trial');",
+    'export const ch2Open = isTrial;',
+  ].join('\n'));
+  const glob = (pattern: string) => `import.meta.glob('./assets/later/${pattern}', { eager: true, query: '?url', import: 'default' })`;
+  writeFileSync(join(fixture, 'src', 'main.ts'), [
+    "import { ch2Open } from './env';",
+    `const first = ${glob('story/*.webp')};`,
+    `const images = ${glob('ch2/*.webp')};`,
+    `const story = ch2Open ? ${glob('ch2/story/c2_*.webp')} : {};`,
+    `const music = ch2Open ? ${glob('ch2/music/*.mp3')} : {};`,
+    'export const all = { ...first, ...(ch2Open ? Object.fromEntries(Object.entries(images)) : {}), ...story, ...music };',
+    'document.title = JSON.stringify(all);',
+  ].join('\n'));
+
+  const built = (mode: string) => {
+    run(join(project, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', fixture, '--mode', mode, '--outDir', `dist-${mode}`,
+      '--config', join(project, 'vite.config.ts'), '--configLoader', 'native');
+    const names = readdirSync(join(fixture, `dist-${mode}`, 'assets'), { recursive: true, encoding: 'utf8' })
+      .map((name) => name.replaceAll('\\', '/').replace(/-[A-Za-z0-9_-]{8}(?=\.\w+$)/, ''));
+    return names.filter((name) => /\.(webp|mp3)$/.test(name)).sort();
+  };
+  assert.deepEqual(built('release'), ['later/scene.webp']);
+  assert.deepEqual(built('trial'), ['later/c2_bridge.webp', 'later/river_a.mp3', 'later/scene.webp', 'river.webp']);
+});

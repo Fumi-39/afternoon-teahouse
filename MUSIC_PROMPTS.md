@@ -115,3 +115,45 @@ Chinese traditional instrumental, solo guzheng with soft piano and dizi bamboo f
 ```
 Chinese lounge instrumental, pipa and guzheng duet, soft hand percussion, relaxed and happy, pentatonic, cozy, 90 BPM, light and airy, steady tempo
 ```
+
+---
+
+## 5. 第二章「河边茶亭」的三首（2026-12-24）
+
+生成的办法和第 3 节一样：Custom → 打开 Instrumental → 贴 Style → Exclude 用第 4 节那一段 → 模型选 **v6** → Create。
+每首点 **2 次**（出 4 首），挑最喜欢的 1 首下载 WAV，放进 `audio_inbox/`。拿不准就下两首，小克剪好以后并排给你听。
+
+**怎么挑**：第一章你选的是安静、耐听的，「太热闹」的那首换掉了，这次也照这个口味。营业的两首要能一直循环着放，所以别挑忽快忽慢、中间突然停下来、或者结尾特别隆重的。
+
+### M4　河边营业曲，早晨和白天放
+
+- Title：`河边茶亭·营业A`
+- 想要的感觉：晨雾刚散，竹笛在水面上飘，船慢慢划过来。比老店那首更清、更空一点。
+
+```
+Chinese traditional instrumental, dizi bamboo flute lead over flowing guzheng arpeggios, soft pipa plucks, light woodblock, gentle bass, pentatonic, riverside tea pavilion on a misty autumn morning, clear airy and calm, warm, 94 BPM, steady groove, consistent arrangement, game background music
+```
+
+### M5　河边营业曲，和 M4 轮流放
+
+- Title：`河边茶亭·营业B`
+- 想要的感觉：像坐在船上轻轻地晃，三弦和琵琶一问一答，有一点江南评弹的味道，但是不唱。
+
+```
+Jiangnan silk and bamboo instrumental, pipa and sanxian in gentle call and response, soft xiao flute, pizzicato strings, small hand drum, swaying rhythm like a slow rowing boat, pentatonic, cozy water-town, light-hearted but relaxed, 98 BPM, steady tempo, consistent arrangement, background loop
+```
+
+### M6　满河船灯（最后一天傍晚，还有结尾的剧情）
+
+- Title：`河边茶亭·船灯`
+- 想要的感觉：天慢慢黑下来，河上的灯一盏一盏亮了。有点舍不得，但心里是暖的。这一首要有一句好记的旋律。
+
+```
+Chinese cinematic folk instrumental, tender erhu and dizi melody with soft piano, guzheng, warm strings, lantern-lit river at dusk, nostalgic and heartwarming, pentatonic, memorable theme, 80 BPM, gentle build, steady tempo, no percussion solo
+```
+
+| 曲子 | 放在哪里 |
+|---|---|
+| 营业 A、营业 B | 第 1～7 天，两首轮流放（和老店的 A、C 一样） |
+| 船灯 | 第 8 天傍晚，还有结尾剧情 |
+| 标题、小憩 | 不用重做，第二章的地图和小铺接着用「小憩」 |

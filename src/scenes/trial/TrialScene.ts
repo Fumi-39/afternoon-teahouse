@@ -1,25 +1,19 @@
 // 第二章「河边茶亭」试玩版的第一页（只有试玩版有，见 src/env.ts 的 isTrial）：四天排成一排，挑一天进去；
 // 小铺的四样升级带不带，还有设置。打过的那一天写上最好的星和钱。
 // 四天一开始都能点，不用一天天解锁：试玩是给 Fumi 挑着看的。
-// 进来时把第一章、第二章的图都载进来：这时加载画面（index.html 的 #boot）还盖着，进度、「再试一次」都用它的，
-// 载齐了才收掉它；打完一天再回来时图都在，不用等。
+// 进来时先把第一章、第二章的图都载齐（imageGate.ts），才收掉加载画面；打完一天再回来时图都在，不用等。
 import Phaser from 'phaser';
-import frontUrl from '../../assets/loading/front.webp';
 import { PAVILION_DAYS, PAVILION_LABELS } from '../../data/ch2/pavilionDays';
 import { TRIAL_ROUND } from '../../data/ch2/trialDays';
-import { CH2_IMAGES, IMAGES, queueCh2Images, queueImages } from '../../game/images';
 import { services, setTrialOwned } from '../../game/services';
-import { bootAlive, bootArt, markBooted, setBootProgress, showBootError } from '../../ui/boot';
+import { markBooted } from '../../ui/boot';
 import { safeAreaInGame, unitsForPt } from '../../ui/layout';
 import { COLOR, button, fitText, paper, paperInset, text } from '../../ui/widgets';
+import { imageGate } from '../imageGate';
 import { openSettings, type SettingsPanel } from '../settingsPanel';
 
 /** 小铺里带到第二章来的四样升级（src/data/shop.ts 的编号）：铜壶、旺火、双层蒸笼、瓜子小碟 */
 const UPGRADES = ['kettle', 'fire', 'layers', 'dish'] as const;
-
-/** 进到这里时加载画面走到 95%（src/main.ts），剩下的一小段给载入图片用 */
-const BOOT_FROM = 0.95;
-const BOOT_TO = 0.99;
 
 const FADE = { r: 0x3b, g: 0x26, b: 0x18 };
 
@@ -35,51 +29,12 @@ export class TrialScene extends Phaser.Scene {
     // Phaser 会重复用同一个场景对象：每次进来都要把上一次的东西清掉
     this.leaving = false;
     this.settings = undefined;
-    // 背景和加载画面是同一张图，它已经下载好了就直接拿来用
-    if (!this.textures.exists('front')) {
-      const img = bootArt();
-      if (img) this.textures.addImage('front', img);
-    }
-    this.load.on('progress', this.onProgress, this);
     this.events.once('shutdown', () => {
-      this.load.off('progress', this.onProgress, this);
-      this.load.off('complete', this.onLoaded, this);
       this.scale.off('resize', this.rebuild, this);
       // 设置开着就离开了（不该发生，保险起见）：音乐别一直压低
       if (this.settings?.isOpen()) services.audio.setDucked(false);
     });
-    this.loadImages();
-  }
-
-  // ---------------- 载入图片 ----------------
-
-  /** 还没载进来的图 */
-  private missing(): string[] {
-    return [...Object.keys(IMAGES), ...Object.keys(CH2_IMAGES)].filter((key) => !this.textures.exists(key));
-  }
-
-  private loadImages(): void {
-    if (this.missing().length === 0) {
-      this.show();
-      return;
-    }
-    queueImages(this);
-    queueCh2Images(this);
-    if (!this.textures.exists('front')) this.load.image('front', frontUrl);
-    this.load.once('complete', this.onLoaded, this);
-    this.load.start();
-  }
-
-  private onProgress(value: number): void {
-    // 有图到了就不算卡住（加载画面 15 秒没动静会说「网络有点慢」）
-    bootAlive();
-    setBootProgress(BOOT_FROM + (BOOT_TO - BOOT_FROM) * value);
-  }
-
-  private onLoaded(): void {
-    // 背景图没有也能用（只是没有背景），别的缺一张都不行：少了图，营业画面上会出现黑块
-    if (this.missing().length > 0) showBootError('有几张图没下载下来，请检查一下网络', () => this.loadImages());
-    else this.show();
+    imageGate(this, () => this.show());
   }
 
   // ---------------- 画面 ----------------

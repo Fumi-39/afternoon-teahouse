@@ -2,8 +2,8 @@
 // 下面是「买下」（钱不够写「还差 N 文」，还没上架写「过了第 N 天上架」）；买过的升级写「✓ 已经用上了」，
 // 买过的装修可以「收起来」「摆出来」。买东西当场扣钱、存档。
 import Phaser from 'phaser';
-import { SHOP, DECOR_TIP, type ShopItem, type ShopKind } from '../../data/shop';
-import { shopStatus } from '../../game/shop';
+import { DECOR_TIP, type ShopItem, type ShopKind } from '../../data/shop';
+import { shopList, shopStatus } from '../../game/shop';
 import { services, shopBuy, shopSetOn } from '../../game/services';
 import { unitsForPt } from '../../ui/layout';
 import { openModal, newBadge } from '../../ui/modal';
@@ -12,11 +12,14 @@ import { safeAreaInGame } from '../../ui/layout';
 import { petals } from '../day/panels';
 import { STEAMER_STACK_PX } from '../day/CounterView';
 
+/** 哪一页。carried：茶亭才有的「老四样」，从老店带过去的（空壳：还没有这一页） */
+export type ShopTab = ShopKind | 'carried';
+
 export interface ShopPanel {
   close(): void;
   isOpen(): boolean;
   /** 现在在哪一页（转屏重排以后接着开这一页） */
-  tab(): ShopKind;
+  tab(): ShopTab;
 }
 
 /** 卡片底色（比纸深一点的米色）和边 */
@@ -86,16 +89,17 @@ export function shopIcon(scene: Phaser.Scene, item: ShopItem, maxW: number, maxH
 }
 
 /** 一页里有没有买得起的（页签上的「新」） */
-function hasBuyable(kind: ShopKind): boolean {
-  return SHOP.some((it) => it.kind === kind && shopStatus(it, services.save).state === 'buyable');
+function hasBuyable(kind: ShopTab, pavilion: boolean): boolean {
+  return shopList(pavilion).some((it) => it.kind === kind && shopStatus(it, services.save).state === 'buyable');
 }
 
 /** 点「小铺」先开哪一页：升级页没有买得起的、装修页有，就先开装修页（不用自己找页签上的「新」） */
-export function shopStartTab(): ShopKind {
-  return !hasBuyable('upgrade') && hasBuyable('decor') ? 'decor' : 'upgrade';
+export function shopStartTab(pavilion = false): ShopTab {
+  return !hasBuyable('upgrade', pavilion) && hasBuyable('decor', pavilion) ? 'decor' : 'upgrade';
 }
 
-export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: ShopKind = 'upgrade', sound = true): ShopPanel {
+/** pavilion：开的是茶亭那一套（第二章） */
+export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: ShopTab = 'upgrade', sound = true, pavilion = false): ShopPanel {
   const canvas = scene.game.canvas;
   const v = viewRect(scene);
   const safe = safeAreaInGame(canvas);
@@ -105,7 +109,7 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
   const panel = modal.panel;
   const inset = paperInset();
   const bh = unitsForPt(48, canvas);
-  let tab: ShopKind = startTab;
+  let tab: ShopTab = startTab;
 
   // ---- 第一行：左边「小铺」和钱包，中间两个页签，右边「关上」 ----
   const rowY = -ph / 2 + inset + bh / 2 + 4;
@@ -154,7 +158,7 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
         },
       });
       const c = scene.add.container(0, 0, [b]);
-      if (hasBuyable(k)) c.add(newBadge(scene, x + tabW / 2 - 10, rowY - bh / 2 + 6));
+      if (hasBuyable(k, pavilion)) c.add(newBadge(scene, x + tabW / 2 - 10, rowY - bh / 2 + 6));
       panel.add(c);
       return c;
     });
@@ -164,7 +168,7 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
     body?.destroy();
     body = scene.add.container(0, 0);
     panel.add(body);
-    const items = SHOP.filter((it) => it.kind === tab);
+    const items = shopList(pavilion).filter((it) => it.kind === tab);
     let y = rowY + bh / 2 + 18;
     const note = tab === 'upgrade'
       ? '买下以后一直都在，用得上的日子里自己就用上了'

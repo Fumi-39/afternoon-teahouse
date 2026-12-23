@@ -11,6 +11,13 @@ export function latestOpenDay(days: Record<string, DayRecord>, lastDay: number):
   return n;
 }
 
+/** 和 latestOpenDay 一样，只是从 first 数起（内部编号）：一章一张地图，第二章从 6 数到 13 */
+export function newestDay(days: Record<string, DayRecord>, first: number, last: number): number {
+  let n = first;
+  while (n < last && dayCleared(days, n)) n++;
+  return n;
+}
+
 /** 这一天拿到过星星没有 */
 export function dayCleared(days: Record<string, DayRecord>, day: number): boolean {
   return (days[String(day)]?.bestStars ?? 0) >= 1;

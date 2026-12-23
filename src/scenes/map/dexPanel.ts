@@ -1,6 +1,7 @@
 // 茶点图鉴（docs/rules.md 第 11 节）：左边 3×2 六格（还没开的画成剪影、写「第 N 天」），右边是点中的那一页：
 // 大图、名字、一两句介绍。新开的、还没看过的那一格右上角有「新」，点开看过就记下（seen 里的 dex-<编号>）。
 import Phaser from 'phaser';
+import { dayNo } from '../../data/chapters';
 import { DEX, type DexEntry } from '../../data/dex';
 import { dexOpen } from '../../game/progress';
 import { hasSeen, rememberSeen, services } from '../../game/services';
@@ -24,8 +25,8 @@ export function dexEntryOpen(e: DexEntry): boolean {
 }
 
 /** 开了、还没看过的页有几页（地图上「图鉴」按钮的「新」字） */
-export function dexNewCount(): number {
-  return DEX.filter((e) => dexEntryOpen(e) && !hasSeen(`dex-${e.id}`)).length;
+export function dexNewCount(list: readonly DexEntry[] = DEX): number {
+  return list.filter((e) => dexEntryOpen(e) && !hasSeen(`dex-${e.id}`)).length;
 }
 
 /** 一张图放进 maxW×maxH 的框里（中心 0,0）；dark：还没开，画成剪影 */
@@ -37,7 +38,8 @@ function dexImage(scene: Phaser.Scene, e: DexEntry, maxW: number, maxH: number, 
   return img;
 }
 
-export function openDex(scene: Phaser.Scene, onChange: () => void, startId: string | null = null, sound = true): DexPanel {
+/** list：这本图鉴里有哪几页（一章一本） */
+export function openDex(scene: Phaser.Scene, onChange: () => void, startId: string | null = null, sound = true, list: readonly DexEntry[] = DEX): DexPanel {
   const canvas = scene.game.canvas;
   const v = viewRect(scene);
   const safe = safeAreaInGame(canvas);
@@ -51,8 +53,8 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
   // 第一行：左边「茶点图鉴」和收集了几样，右边「关上」
   const rowY = -ph / 2 + inset + bh / 2 + 4;
   const title = text(scene, -pw / 2 + inset + 24, rowY, '茶点图鉴', 26, { bold: true }).setOrigin(0, 0.5);
-  const opened = DEX.filter(dexEntryOpen).length;
-  const count = text(scene, title.x + title.width + 30, rowY, `收集了 ${opened} / ${DEX.length} 样`, 18, { color: COLOR.dim }).setOrigin(0, 0.5);
+  const opened = list.filter(dexEntryOpen).length;
+  const count = text(scene, title.x + title.width + 30, rowY, `收集了 ${opened} / ${list.length} 样`, 18, { color: COLOR.dim }).setOrigin(0, 0.5);
   const closeBtn = button(scene, pw / 2 - inset - 24 - bh * 1.1, rowY, {
     kind: 'paper', label: '关上', w: bh * 2.2, h: bh, pt: 18, onTap: () => modal.close(),
   });
@@ -62,7 +64,7 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
   const top = rowY + bh / 2 + 24;
   const bottom = ph / 2 - inset - 10;
   const cols = 3;
-  const rows = Math.ceil(DEX.length / cols);
+  const rows = Math.ceil(list.length / cols);
   const gap = 18;
   const tile = Math.min(230, (bottom - top - gap * (rows - 1)) / rows, (pw * 0.5 - inset - gap * (cols - 1)) / cols);
   const gridW = tile * cols + gap * (cols - 1);
@@ -99,7 +101,7 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
     // 先排文字（名字、第几天、两句介绍），量出要多高；剩下的高度才给大图（图最多 250、最少 90）。
     // 字不缩小：屏幕再矮也是图让位（2026-12-21 浏览器里看到第二句被挤成了很小的字）
     const name = text(scene, 0, 0, e.name, 28, { bold: true }).setOrigin(0.5, 0);
-    const day = text(scene, 0, 0, `第 ${e.day} 天的菜单上有它`, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
+    const day = text(scene, 0, 0, `第 ${dayNo(e.day)} 天的菜单上有它`, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     // 介绍：一句一段，按宽度断行（18pt 每个字约 36 单位宽）
     const perLine = Math.max(6, Math.floor(detailW / 36));
     const paras = e.lines.map((line) => text(scene, 0, 0, breakLines(line, Math.ceil(line.length / perLine)), 18, { lineSpacing: 8 }).setOrigin(0.5, 0));
@@ -123,7 +125,7 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
     }
   };
 
-  DEX.forEach((e, i) => {
+  list.forEach((e, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     const x = gridLeft + tile / 2 + col * (tile + gap);
@@ -134,7 +136,7 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
     drawFrame(frame, false);
     const img = dexImage(scene, e, tile * 0.72, tile * 0.55, !open);
     img.setY(-tile * 0.1);
-    const label = text(scene, 0, tile / 2 - 10, open ? e.name : `第 ${e.day} 天`, 16, { bold: open, color: open ? COLOR.ink : COLOR.dim }).setOrigin(0.5, 1);
+    const label = text(scene, 0, tile / 2 - 10, open ? e.name : `第 ${dayNo(e.day)} 天`, 16, { bold: open, color: open ? COLOR.ink : COLOR.dim }).setOrigin(0.5, 1);
     fitText(label, tile - 16, 50);
     c.add([frame, img, label]);
     let badge: Phaser.GameObjects.Container | undefined;
@@ -162,9 +164,9 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
 
   // 一开始看哪一页：指定的 → 新开的第一页 → 开了的第一页
   const first =
-    DEX.find((e) => e.id === startId && dexEntryOpen(e)) ??
-    DEX.find((e) => dexEntryOpen(e) && !hasSeen(`dex-${e.id}`)) ??
-    DEX.find(dexEntryOpen);
+    list.find((e) => e.id === startId && dexEntryOpen(e)) ??
+    list.find((e) => dexEntryOpen(e) && !hasSeen(`dex-${e.id}`)) ??
+    list.find(dexEntryOpen);
   if (first) show(first);
   else {
     detail = scene.add.container(detailCx, 0);

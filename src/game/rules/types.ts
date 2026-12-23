@@ -64,6 +64,12 @@ export interface PlannedCustomer {
   then?: ItemId[];
   /** 等多久都不会生气走掉：耐心最少剩一个小茶杯（船伯，docs/rules.md 12.5） */
   staysCalm?: boolean;
+  /**
+   * 自己划船来的客人（船伯，docs/rules.md 12.12），只能写在到店表的最后一位：前面的船都走了，他的船才从桥洞出来，
+   * 划 sailMs 毫秒靠岸，有空桌、檐下没人排队了他才进门；船一直停在埠头，到打烊。
+   * restMs：前面那条船走了以后，至少隔多久他的船才出来（不写就是船的 gapMs），免得刚开走又回来
+   */
+  byBoat?: { sailMs: number; restMs?: number };
 }
 
 /** 泥炉上的陶壶（docs/rules.md 12.2） */
@@ -83,6 +89,8 @@ export interface BoatTrip {
   cards: ItemId[][];
   /** 船一直等着（教学用）：和轻松模式一样，靠岸以后不倒数 */
   waits?: boolean;
+  /** 雾里的牌（docs/rules.md 12.10）：第 card 块牌挂出来时是空的，过 revealMs 毫秒（最晚靠岸那一刻）才写上要什么 */
+  fog?: { card: number; revealMs: number };
 }
 
 /** 船的规矩（docs/rules.md 12.4） */
@@ -98,6 +106,8 @@ export interface BoatRules {
   lateReward: number;
   /** 一直等着的船（轻松模式、教学船）：客人都走光以后再等多久（毫秒） */
   graceMs: number;
+  /** 靠岸以后这么久以内装满，也照 earlyReward 给（毫秒；不写是 0）。小铺的「埠头长凳」（docs/rules.md 12.11） */
+  earlyDockMs?: number;
 }
 
 /** 一天的设定 */
@@ -145,6 +155,11 @@ export interface DayPlan {
   patiencePct?: number;
   /** 每位付钱的客人另外多给几文小费（docs/rules.md 第 5、10 节；不写是 0）。小铺的装修：摆出来一件 +1 */
   tipBonus?: number;
+  /** 出餐台上的凉得慢几倍（不写是 1；只能是 1、2）。小铺的「棉罩子」是 2；茶盘上的茶不受影响（docs/rules.md 12.11） */
+  counterCoolSlowdown?: number;
+  /** 阿舟看火（小铺的升级，docs/rules.md 12.11）：蒸笼、陶壶空着 delayMs 毫秒以后，他自动续上。不写就没有。
+   * backMs：船走以后他挥手、走回来要多久，这一段还不算在炉子边（不写是 0） */
+  tend?: { delayMs: number; backMs?: number };
   /** 泥炉上的陶壶（第二章，docs/rules.md 12.2）；不写就没有 */
   pot?: PotPlan;
   /** 切糖藕的案板（第二章，docs/rules.md 12.3）；不写就没有 */
@@ -232,6 +247,10 @@ export interface BoatCard {
   items: ItemId[];
   /** 每一样装上了没有（和 items 一一对应） */
   loaded: boolean[];
+  /** 雾里还没写出来（docs/rules.md 12.10）：这时 items、loaded 都是空的，也不能装。写出来以后就没有这两项了 */
+  hidden?: true;
+  /** 还有多久才写出来（毫秒） */
+  revealLeftMs?: number;
 }
 
 /** 现在这一趟船（docs/rules.md 12.4） */
@@ -256,6 +275,17 @@ export interface BoatState {
    * 水线照样不缩，画面另外说一句（docs/rules.md 12.4）
    */
   waits: boolean;
+}
+
+/** 自己划船来的客人的那条船（docs/rules.md 12.12） */
+export interface GuestBoatState {
+  /** coming：正划过来；docked：停在埠头，一直停到打烊 */
+  phase: 'coming' | 'docked';
+  /** 他还在船上：划着的时候，还有靠了岸、等着有空桌的时候。进门（customerArrive）那一毫秒变成 false，画面照它换成空船 */
+  aboard: boolean;
+  /** 离靠岸还有多久、一共多久（毫秒） */
+  leftMs: number;
+  sailMs: number;
 }
 
 /** 一样做好的东西还热不热（docs/rules.md 3.8） */
@@ -319,6 +349,10 @@ export interface DayState {
   board?: BoardState;
   /** 现在这一趟船；没有船在是 null（没有船的一天没有这一项） */
   boat?: BoatState | null;
+  /** 阿舟在哪里（只有 plan.tend 的一天才有）：stove 在炉子边看火；boat 接了船，顾不上（docs/rules.md 12.11） */
+  azhou?: 'stove' | 'boat';
+  /** 船伯自己的船（只有到店表上有 byBoat 客人的一天才有）；还没来是 null（docs/rules.md 12.12） */
+  guestBoat?: GuestBoatState | null;
   combo: number;
   bestCombo: number;
   servedCount: number;
@@ -354,7 +388,8 @@ export type DayEvent =
   | { type: 'customerQueue'; id: number; kind: CustomerKind; walkMs: number }
   | { type: 'customerQueued'; id: number }
   | { type: 'customerSeat'; id: number; seat: number; walkMs: number }
-  | { type: 'steamStart'; steamer: number; item: SnackId }
+  /** auto：阿舟放的，不是玩家点的（docs/rules.md 12.11；potStart 也一样）。玩家点的没有这一项 */
+  | { type: 'steamStart'; steamer: number; item: SnackId; auto?: true }
   | { type: 'steamBusy'; steamer: number }
   /** 双层蒸笼蒸着的时候又点了一下：多放一笼（count 是现在蒸着几笼），和下面那一笼一起蒸好 */
   | { type: 'steamAddLayer'; steamer: number; item: SnackId; count: number }
@@ -366,7 +401,7 @@ export type DayEvent =
   /** 出餐台第 slot 格的原味桂花糕淋上了蜜（docs/rules.md 3.7） */
   | { type: 'drizzled'; slot: number; item?: 'osmanthusHoney' | 'lotusHoney' }
   // ---- 第二章（docs/rules.md 第 12 节）----
-  | { type: 'potStart'; item: PotItemId }
+  | { type: 'potStart'; item: PotItemId; auto?: true }
   | { type: 'potBusy' }
   | { type: 'potReady'; item: PotItemId; bowls: number }
   /** 倒了一碗到出餐台第 to 格，壶里还剩 left 碗 */
@@ -382,8 +417,10 @@ export type DayEvent =
   | { type: 'drinking'; id: number; ms: number }
   /** 喝完了，续点这几样 */
   | { type: 'orderMore'; id: number; order: ItemId[] }
-  /** 挂出船牌 */
-  | { type: 'boatsShown'; trip: number; cards: ItemId[][] }
+  /** 挂出船牌。hidden：雾里还没写出来的是第几块（那一块的 cards 是空的）；没有雾就没有这一项 */
+  | { type: 'boatsShown'; trip: number; cards: ItemId[][]; hidden?: number }
+  /** 船近了，船家喊了一声：第 card 块牌写出来了（docs/rules.md 12.10） */
+  | { type: 'boatRevealed'; trip: number; card: number; items: ItemId[] }
   /** 装进了第一样：接下了第 card 块牌（另一条船走了） */
   | { type: 'boatAccepted'; trip: number; card: number }
   /** 装上了一样：slot 是牌上第几样 */
@@ -393,16 +430,19 @@ export type DayEvent =
   | { type: 'boatPaid'; trip: number; card: number; price: number; reward: number; early: boolean; comboBonus: number; combo: number }
   | { type: 'boatDocked'; trip: number }
   /** 这一趟走了。full：装满了；partial：接了没装满（price 是装上的那几样的钱，可能是 0）；skipped：没接 */
-  | { type: 'boatsLeft'; trip: number; card: number | null; how: 'full' | 'partial' | 'skipped'; price: number };
+  | { type: 'boatsLeft'; trip: number; card: number | null; how: 'full' | 'partial' | 'skipped'; price: number }
+  /** 船伯自己的船从桥洞出来了，划 ms 毫秒靠岸；靠岸了，有空桌他就进门（customerArrive），没有就坐在船里等（docs/rules.md 12.12） */
+  | { type: 'guestBoatComing'; ms: number }
+  | { type: 'guestBoatDocked' };
 
 export type ServeResult =
   | { ok: true; events: DayEvent[] }
   | { ok: false; reason: ServeFailReason; events: DayEvent[] };
 
 /**
- * 装船不成的原因（docs/rules.md 12.4 的顺序）。otherBoat：已经接了另一条
+ * 装船不成的原因（docs/rules.md 12.4 的顺序）。otherBoat：已经接了另一条；foggy：这块牌还没写出来（12.10）
  */
-export type LoadFailReason = 'empty' | 'notReady' | 'noBoat' | 'otherBoat' | 'cold' | 'notWanted';
+export type LoadFailReason = 'empty' | 'notReady' | 'noBoat' | 'otherBoat' | 'foggy' | 'cold' | 'notWanted';
 
 export type LoadResult =
   | { ok: true; events: DayEvent[] }

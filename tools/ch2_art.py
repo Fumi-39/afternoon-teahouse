@@ -3,13 +3,14 @@
 
 最要紧的是下面的 PICKS：挑中哪一张，就填它的号（例如 "e2-20": 1 就是 e2-20_canister_bean_v1.png），再跑一遍。
 还没挑中的（None）先放临时图（tools/ch2_placeholder.py 画的），大小、锚点和正式图一样，换图时代码不用改。
+原图还没画好的不会报错：跳过，最后说一声少了哪几张；那几个名字留着临时图。
 第一章的图不归这里管（tools/day1_art.py），这里一张也不碰；art_inbox/、art_ref/ 里的原图只读。
 
 用法：python tools/ch2_art.py                 # 全部重做：挑中的出正式图，没挑中的出临时图
-      python tools/ch2_art.py river boats     # 只做这几组（river、boats、fx、pavilion、items、people）；没挑中的跳过
+      python tools/ch2_art.py river boats     # 只做这几组（river、sky、map、boats、fx、pavilion、items、decor、people、story）；没挑中的跳过
       python tools/ch2_art.py stand-in        # 只补临时图（已经有正式图的不动）
       python tools/ch2_art.py measure         # 量一量：换了图以后，代码里要跟着改的数
-      python tools/ch2_art.py list            # 每个号现在用的哪一张
+      python tools/ch2_art.py list            # 每个号现在用的哪一张，哪些还是临时图
       试一张、不动游戏里的图：python tools/ch2_art.py items --pick e2-20=2 --out F:/teahouse-tools/scratch/试
 """
 from __future__ import annotations
@@ -23,7 +24,9 @@ from PIL import Image, ImageChops, ImageDraw
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ch2_map as cm  # noqa: E402
 import ch2_river as rv  # noqa: E402
+import ch2_sky as sky  # noqa: E402
 import day1_art as d1  # noqa: E402  只借用里面的做法；它往哪里存，下面 main 里改掉
 import style_draft as sd  # noqa: E402
 
@@ -77,6 +80,43 @@ PICKS: dict[str, int | None] = {
     "e2-54": 3,
     "e2-55": 2,
     "e2-56": 1,
+    # 后四天（2026-12-24，还没挑，先都填 1）
+    # 小铺和亭子里的、空船、地图。e3-7 照 e2-55 改的；e3-8 换号要跟着改 ch2_map.py 的 SPOTS、src/data/ch2/map.ts 的印章
+    "e3-1": 1,  # v1、v2 画成了整座亭子，要从 v3、v4 里挑
+    "e3-2": 1,
+    "e3-3": 1,
+    "e3-4": 1,
+    "e3-5": 1,
+    "e3-6": 1,
+    "e3-7": 1,
+    "e3-8": 1,
+    # 人
+    "e3-20": 1,
+    "e3-21": 1,
+    "e3-22": 1,
+    "e3-23": 1,
+    "e3-24": 1,
+    "e3-25": 1,
+    "e3-26": 1,
+    "e3-27": 1,
+    "e3-28": 1,
+    "e3-29": 1,
+    "e3-30": 1,
+    "e3-31": 1,
+    "e3-32": 1,
+    "e3-33": 1,
+    # e3-35 一个号里画了两种样子，各挑一张：a 蹲着扇火（v1、v2），b 看着火（v3、v4）
+    "e3-35a": 1,
+    "e3-35b": 3,
+    "e3-36": 1,
+    # 剧情插图
+    "e3-60": 1,
+    "e3-61": 1,
+    "e3-62": 1,
+    "e3-63": 1,
+    "e3-64": 1,
+    "e3-65": 1,
+    "e3-66": 1,
 }
 
 # 每个号的原图叫什么（后面接 _v几.png）
@@ -88,7 +128,13 @@ FILES = {
     "e2-40": "porter_wait", "e2-41": "azhou_wait", "e2-42": "boatman_wait", "e2-43": "porter_walk", "e2-44": "porter_happy", "e2-45": "porter_impatient",
     "e2-46": "porter_angry", "e2-47": "porter_sit", "e2-48": "student_sweater_walk", "e2-49": "student_sweater_happy",
     "e2-50": "student_sweater_impatient", "e2-51": "student_sweater_angry", "e2-52": "student_sweater_sit", "e2-53": "azhou_basket",
-    "e2-54": "azhou_wave", "e2-55": "boat_red_old", "e2-56": "porter_carry",
+"e2-54": "azhou_wave", "e2-55": "boat_red_old", "e2-56": "porter_carry",
+    "e3-1": "valance", "e3-2": "reed_urn", "e3-3": "wind_lamp", "e3-4": "dock_bench", "e3-5": "warm_cover", "e3-6": "good_charcoal",
+    "e3-7": "boat_red_empty", "e3-8": "map2",
+    "e3-20": "painter_wait", "e3-21": "painter_walk", "e3-22": "painter_happy", "e3-23": "painter_impatient", "e3-24": "painter_angry", "e3-25": "painter_sit",
+    "e3-26": "student_coat_walk", "e3-27": "student_coat_happy", "e3-28": "student_coat_impatient", "e3-29": "student_coat_angry", "e3-30": "student_coat_sit",
+    "e3-31": "boatman_walk", "e3-32": "boatman_sit", "e3-33": "boatman_happy", "e3-35a": "azhou_fire", "e3-35b": "azhou_fire", "e3-36": "azhou_walk",
+    "e3-60": "story_bridge", "e3-61": "story_bell", "e3-62": "story_note", "e3-63": "story_refill", "e3-64": "story_know", "e3-65": "story_bells", "e3-66": "story_lights",
 }
 
 # 头顶和脚底在原图的第几行（不写就自动找：最上面、最下面不透明的一行；手举得比头高、扁担比头高时按头顶算）。
@@ -104,12 +150,17 @@ NEW_KINDS = {
 }
 
 
+def stem(no: str) -> str:
+    """原图文件名里 _v几 前面那一段（e3-35a、e3-35b 是同一个号的两种样子，文件名里没有 a、b）"""
+    return f"{no.rstrip('ab')}_{FILES[no]}"
+
+
 def pick_path(no: str) -> Path | None:
     """挑中的那张原图；没挑、或者文件还没画好就是 None"""
     n = PICKS[no]
     if n is None:
         return None
-    p = INBOX / f"{no}_{FILES[no]}_v{n}.png"
+    p = INBOX / f"{stem(no)}_v{n}.png"
     return p if p.exists() else None
 
 
@@ -794,6 +845,124 @@ def trio(no: str, names: list[str], height: int):
     return lambda: d1.process_trio(pick_path(no).name, names, height)
 
 
+STOVE_SIDE = 140  # 阿舟在炉边看火，左右只有这么宽（场景稿第 5 节量的）
+
+
+def by_stove(no: str, name: str) -> None:
+    person(no, name, center="feet")
+    b = box_of(Image.open(d1.OUT / f"{name}.webp").convert("RGBA"))
+    if b[2] - b[0] > STOVE_SIDE:
+        print(f"注意：{name} 看得见的有 {b[2] - b[0]} 宽，炉边只放得下 {STOVE_SIDE}：换一张，或者场景里挪位置")
+
+
+# ---------------- 小铺和亭子里的（后四天） ----------------
+
+def one_more(cut: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """檐帘：模型画的六片布不够长（原图 7.5:1，亭子一格要 9.3:1）。从正中那条缝把一片布再接几遍，不用把花拉扁"""
+    w, h = cut.size
+    shade = lum(cut)[int(h * 0.3): int(h * 0.8)].mean(0)
+    flat = shade - shade.mean()
+    # 一片布多宽：和自己错开比，最像的那个距离
+    one = max(range(int(w * 0.12), int(w * 0.22)), key=lambda d: float((flat[:-d] * flat[d:]).mean()))
+    more = round((size[0] / size[1] * h - w) / one)
+    if more < 1:
+        return cut
+    if more > 3:
+        print("注意：这张不像一条檐帘，没有接长：换一张候选")
+        return cut
+    near = ndimage.uniform_filter1d(shade, 5)[(a := round(w / 2 - one * 0.15)): round(w / 2 + one * 0.15)]
+    slit = a + int(np.argmin(near))  # 正中的缝：那一带最暗的一列
+    out = Image.new("RGBA", (w + one * more, h))
+    for i in range(more + 1):  # 从左往右一段压一段：每一段都从缝开始，接的地方还是缝
+        out.paste(cut.crop((slit, 0, w, h)) if i else cut, (slit + one * i if i else 0, 0))
+    print(f"檐帘：一片布 {one} 宽，从第 {slit} 列的缝多接了 {more} 片")
+    return out
+
+
+def place(no: str, name: str, size: tuple[int, int], px: float, up: str = "bottom", center: str = "box", stretch: float = 0.0, fix=None) -> None:
+    """放进正好 size 大的画布：场景里按这个大小和锚点摆的，换哪一张候选都不用改代码。
+    up：贴着上沿（挂着的）、下沿（站着的）还是居中；center：图的正中对着什么，"box" 左右的正中、"top" 挂钩、"foot" 底座；
+    stretch：为了填满，最多把哪一边拉长几成；fix：缩小以前先改一改"""
+    path = pick_path(no)
+    img = load(path)
+    full = sd.stylize(img, False)
+    cut = full.crop(box_of(img))
+    if fix:
+        cut = fix(cut, size)
+    o = int(np.ceil(px))
+    w, h = size[0] - 2 * o, size[1] - 2 * o
+    cx = cut.width / 2
+    if center != "box":
+        rows = np.asarray(cut)[..., 3] > 128
+        band = max(3, cut.height // 20)
+        xs = np.where((rows[:band] if center == "top" else rows[-band:]).any(0))[0]
+        cx = (xs.min() + xs.max() + 1) / 2
+    wide = max(cx, cut.width - cx) * 2
+    s = min(w / wide, h / cut.height)
+    sx, sy = min(w / wide, s * (1 + stretch)), min(h / cut.height, s * (1 + stretch))
+    small = finish(resized(cut, round(cut.width * sx), round(cut.height * sy)), px)
+    top = {"top": 0, "middle": (size[1] - small.height) / 2, "bottom": size[1] - small.height}[up]
+    out = _shift(small, *size, size[0] / 2 - cx * sx - o, top)
+    pull = max(sx, sy) / min(sx, sy) - 1
+    save(out, name, 90, f"东西本身 {small.width}×{small.height}" + (f"，拉长了 {pull:.0%}" if pull > 0.005 else ""))
+    if small.width * small.height < size[0] * size[1] * 0.55:
+        print(f"注意：{name} 的形状和 {size[0]}×{size[1]} 差得多，放进去偏小：换一张候选，或者跟着改场景里的大小")
+    review(name, path, full, out, name)
+
+
+# ---------------- 空的红旗船 ----------------
+
+STERN = 1425  # 从这一列往右是船尾（篷子右沿的外面），原图里的像素；船伯那一块也是从这里开始（rv.OLD_MAN）
+
+
+def ship_like_a(img: Image.Image) -> Image.Image:
+    """照 rv.boat 里红旗船的做法出图：同样的缩放、描边、吃水线，所以和 boat_a 一样大、同一个原点，两张可以直接换。
+    船动的时候只画水上那一截，倒影还用 boat_water_a"""
+    b = rv.BOATS["a"]
+    s = rv.BOAT_LEN / (b["hull"][1] - b["hull"][0])
+    img = rv.main_shape(img)
+    small = sd.sharpen(resized(sd.stylize(img, False), round(img.width * s), round(img.height * s)))
+    big = sd.add_outline(small, rv.BOAT_OUTLINE, True)
+    pad = (big.width - small.width) // 2
+    ox, oy = (b["hull"][0] + b["hull"][1]) / 2 * s + pad, b["wl"] * s + pad
+    a = np.asarray(big).astype(np.float32).copy()
+    yy, xx = np.mgrid[0:big.height, 0:big.width].astype(np.float32)
+    a[..., 3] *= np.clip((rv._wave(xx, ox, oy) + 0.8 - yy) / 1.6 + 0.5, 0, 1)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+def empty_boat() -> None:
+    """E3-7：模型照原图改的，没让它动的地方也会挪一点点。所以只把船尾那一块拼回原来的船（和 rv.with_old_man 一个道理），
+    船头、旗子、篷子和 boat_a 一个像素不差，换图的那一刻只有船尾变"""
+    path = pick_path("e3-7")
+    old = rv.boat_source("a", pick_path("e2-55"))
+    new = rv.main_shape(Image.open(path).convert("RGBA").resize(old.size, Image.LANCZOS))
+    a, b = (np.asarray(i).astype(np.float32) for i in (old, new))
+    ref = [(STERN - 330, 250, STERN - 20, 560), (STERN - 120, 525, STERN + 300, 595)]  # 篷子的右半边；船尾的船身
+
+    def cost(dx: int, dy: int) -> float:
+        return sum(float(np.abs(a[t:d, l:r, :3] - b[t + dy:d + dy, l + dx:r + dx, :3]).mean()) for l, t, r, d in ref) / len(ref)
+
+    dx, dy = min(((x, y) for x in range(-16, 17) for y in range(-16, 17)), key=lambda q: cost(*q))
+    print(f"空船和原来的船比：挪了（{dx}，{dy}）像素，对齐以后平均差 {cost(dx, dy):.1f}")
+    if max(abs(dx), abs(dy)) > 12:
+        print("注意：挪得太多，拼缝会错位，换一张候选")
+    b = np.roll(b, (-dy, -dx), axis=(0, 1))
+    k = np.clip((np.arange(a.shape[1]) - STERN) / 6, 0, 1)[None, :, None]
+    pa, pb = a[..., 3:] / 255 * (1 - k), b[..., 3:] / 255 * k
+    al = pa + pb
+    rgb = (a[..., :3] * pa + b[..., :3] * pb) / np.maximum(al, 1e-4)
+    full = Image.fromarray(np.clip(np.dstack([rgb, al * 255]), 0, 255).astype(np.uint8), "RGBA")
+    out = ship_like_a(full)
+    save(out, "boat_a_empty", 90, "和 boat_a 同一个原点")
+    review("boat_a_empty", path, full, out, "空船")
+
+
+def scene(no: str, page: str) -> None:
+    """剧情插图：和第一章的一样大（940 高）、一样的调色，放在 story/ 里（后台下载）"""
+    d1.process_scene(pick_path(no).name, f"c2_{page}", d1.OUT / "story", d1.STORY_H)
+
+
 # ---------------- 名单 ----------------
 
 # 船牌的水线左头那根系船的木桩：从栏杆那一层的埠头上抠（桩子连着绳子的外沿，river_rail 里的坐标），缩到 24×28 以内的两倍
@@ -832,6 +1001,7 @@ def _boats() -> None:
 
 
 SIT = ["sit_wait", "sit_impatient", "sit_happy"]
+PAGES = {"e3-60": "bridge", "e3-61": "bell", "e3-62": "note", "e3-63": "refill", "e3-64": "know", "e3-65": "bells", "e3-66": "lights"}
 XLB = INBOX / "d6b-1_steamer_xlb_v1.png"
 
 # （组、出哪几张、要先挑好哪几个号、怎么做）
@@ -880,8 +1050,52 @@ WORK: list[tuple[str, list[str], list[str], object]] = [
     ("people", ["azhou_far_basket"], ["e2-53", "e2-41"], lambda: azhou_far("e2-53", "azhou_far_basket")),
     ("people", ["azhou_far_wave"], ["e2-54", "e2-41"], lambda: azhou_far("e2-54", "azhou_far_wave")),
     ("people", ["porter_carry"], ["e2-56"], lambda: person("e2-56", "porter_carry", center="feet")),
+    # 后四天
+    ("sky", ["fx_fog", "fx_long_shadow", "river_street_wet", "fx_drop", "fx_splash", "fx_lamp_water", "red_lantern"], [], lambda: sky.make(d1.OUT)),
+    ("map", ["map2", "map2_line", *[f"map2_zone_{n}" for n in cm.SPOTS]], ["e3-8"], lambda: cm.make(pick_path("e3-8"), d1.OUT)),
+    ("boats", ["boat_a_empty"], ["e3-7", "e2-55"], empty_boat),
+    ("decor", ["valance"], ["e3-1"], lambda: place("e3-1", "valance", (520, 56), 1.2, "top", stretch=0.1, fix=one_more)),
+    ("decor", ["reed_urn"], ["e3-2"], lambda: place("e3-2", "reed_urn", (120, 236), 2, center="foot")),
+    ("decor", ["wind_lamp"], ["e3-3"], lambda: place("e3-3", "wind_lamp", (68, 104), 2.4, "top", center="top")),
+    ("decor", ["dock_bench"], ["e3-4"], lambda: place("e3-4", "dock_bench", (208, 80), 2.4)),
+    ("decor", ["warm_cover"], ["e3-5"], lambda: place("e3-5", "warm_cover", (400, 92), 2, stretch=0.1)),
+    ("decor", ["good_charcoal"], ["e3-6"], lambda: place("e3-6", "good_charcoal", (200, 150), 2, "middle")),
+    ("people", ["painter_wait"], ["e3-20"], lambda: person("e3-20", "painter_wait", center="feet")),
+    ("people", ["painter_walk"], ["e3-21"], lambda: person("e3-21", "painter_walk", center="feet")),
+    ("people", ["painter_happy"], ["e3-22"], lambda: person("e3-22", "painter_happy", center="feet")),
+    ("people", ["painter_impatient"], ["e3-23"], lambda: person("e3-23", "painter_impatient", center="feet")),
+    ("people", ["painter_angry"], ["e3-24"], lambda: person("e3-24", "painter_angry", center="feet")),
+    ("people", [f"painter_{p}" for p in SIT], ["e3-25"], trio("e3-25", [f"painter_{p}" for p in SIT], 300)),
+    ("people", ["student_coat_wait"], [], lambda: person("coat", "student_coat_wait", CHILD, path=REF / "student_coat.png")),
+    ("people", ["student_coat_walk"], ["e3-26"], lambda: person("e3-26", "student_coat_walk", CHILD)),
+    ("people", ["student_coat_happy"], ["e3-27"], lambda: person("e3-27", "student_coat_happy", CHILD)),
+    ("people", ["student_coat_impatient"], ["e3-28"], lambda: person("e3-28", "student_coat_impatient", CHILD)),
+    ("people", ["student_coat_angry"], ["e3-29"], lambda: person("e3-29", "student_coat_angry", CHILD)),
+    ("people", [f"student_coat_{p}" for p in SIT], ["e3-30"], trio("e3-30", [f"student_coat_{p}" for p in SIT], 270)),
+    ("people", ["boatman_walk"], ["e3-31"], lambda: person("e3-31", "boatman_walk", HATTED, center="feet")),
+    ("people", ["boatman_happy"], ["e3-33"], lambda: person("e3-33", "boatman_happy", HATTED, center="feet")),
+    # 船伯坐着一排四个：第四个捧着碗慢慢喝
+    ("people", [f"boatman_{p}" for p in [*SIT, "sit_sip"]], ["e3-32"], trio("e3-32", [f"boatman_{p}" for p in [*SIT, "sit_sip"]], 335)),
+    ("people", ["azhou_fire"], ["e3-35a"], lambda: by_stove("e3-35a", "azhou_fire")),
+    ("people", ["azhou_stove"], ["e3-35b"], lambda: by_stove("e3-35b", "azhou_stove")),
+    ("people", ["azhou_walk"], ["e3-36"], lambda: person("e3-36", "azhou_walk", center="feet")),
+    ("people", ["azhou_far_walk"], ["e3-36"], lambda: azhou_far("e3-36", "azhou_far_walk")),
+    *[("story", [f"story/c2_{page}"], [no], lambda n=no, p=page: scene(n, p)) for no, page in PAGES.items()],
 ]
 GROUPS = list(dict.fromkeys(g for g, *_ in WORK))
+
+
+def temporary(name: str) -> bool:
+    """现在的成品是不是临时图"""
+    import ch2_placeholder as ph  # 在这里才引：那边也要引这个文件
+
+    p = d1.OUT / f"{name}.webp"
+    return p.exists() and ph.is_stand_in(p)
+
+
+def missing(needs: list[str]) -> str:
+    """少了哪几张原图"""
+    return "、".join(f"{stem(n)}_v{PICKS[n]}.png" if PICKS[n] else f"{n}（还没挑）" for n in needs if pick_path(n) is None)
 
 
 def ready(needs: list[str]) -> bool:
@@ -894,10 +1108,11 @@ def final_names() -> set[str]:
 
 
 def kept_names() -> set[str]:
-    """号已经挑好、成品也在，只是这台电脑上找不到原图的：留着现在的成品，别拿临时图盖掉"""
+    """号已经挑好、成品也在，只是这台电脑上找不到原图的：留着现在的成品，别拿临时图盖掉。
+    成品本身就是临时图的不算（后四天的号先都填着 1，原图还没画好）"""
     done = final_names()
     kept = {n for _, names, needs, _ in WORK if needs and all(PICKS[x] for x in needs)
-            for n in names if n not in done and (d1.OUT / f"{n}.webp").exists()}
+            for n in names if n not in done and (d1.OUT / f"{n}.webp").exists() and not temporary(n)}
     for n in sorted(kept):
         print(f"注意：{n} 挑好了，但 art_inbox 里找不到原图：留着现在的成品，没有重做")
     return kept
@@ -991,13 +1206,16 @@ def measure() -> None:
         s = rv.BOAT_LEN / (bb["hull"][1] - bb["hull"][0])
         ox, oy = (bb["hull"][0] + bb["hull"][1]) / 2 * s + 4, bb["wl"] * s + 4
         print(f"boat_{w_}: {i.width}×{i.height}，原点（{ox:.1f} / {i.width}，{oy:.1f} / {i.height}）")
+    print(f"boat_a_empty: {tex('boat_a_empty').size}，要和 boat_a 一样大")
     print(f"boat_water_a、b: {rv.WATER_SIZE[0]}×{rv.WATER_SIZE[1]}，原点（{rv.WATER_ORIGIN[0]} / {rv.WATER_SIZE[0]}，{rv.WATER_ORIGIN[1]} / {rv.WATER_SIZE[1]}）")
 
 
 def show_list() -> None:
     for no, n in PICKS.items():
-        have = sorted(p.name for p in INBOX.glob(f"{no}_{FILES[no]}_v*.png"))
+        have = sorted(p.name for p in INBOX.glob(f"{stem(no)}_v*.png"))
         print(f"{no:6} {'用 ' + str(n) + ' 号' if n else '还没挑'}  {'、'.join(have) or '（还没画好）'}")
+    names = dict.fromkeys(n for _, group, _, _ in WORK for n in group)
+    print(f"现在还是临时图的：{'、'.join(n for n in names if temporary(n)) or '没有'}")
 
 
 def main() -> None:
@@ -1025,15 +1243,18 @@ def main() -> None:
     if "measure" in args.what:
         return measure()
     everything = "all" in args.what
+    skipped = []
     for group, names, needs, make in WORK:
         if not (everything or group in args.what or any(n in args.what for n in names)):
             continue
         if ready(needs):
             make()
-        elif not everything:
-            print(f"跳过 {'、'.join(names)}：{'、'.join(n for n in needs if pick_path(n) is None)} 还没挑，或者原图还没画好")
+        else:
+            skipped.append(f"  {'、'.join(names)}：少 {missing(needs)}")
     if everything or "stand-in" in args.what:
         stand_in()
+    if skipped:  # 放在最后说，不会被前面的一大串盖掉
+        print("\n".join([f"跳过了 {len(skipped)} 样（没挑，或者原图还没画好），游戏里留着原来的图或者临时图：", *skipped]))
 
 
 if __name__ == "__main__":

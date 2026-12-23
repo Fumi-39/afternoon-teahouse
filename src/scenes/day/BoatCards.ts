@@ -330,8 +330,11 @@ export class BoatCards {
     this.scene.add.image(x, top, 'card_rack').setOrigin(0, 0).setScale(w / RACK_TEX.w, scaleY).setDepth(RACK_DEPTH);
   }
 
-  /** 挂出这一趟的牌。只有一块时放在下面那一块的位置（离手近） */
-  show(cards: ItemId[][]): void {
+  /**
+   * 挂出这一趟的牌。只有一块时放在下面那一块的位置（离手近）。
+   * _hidden：雾里还没写出来的是第几块，那一块的 cards 是空的（空壳：现在就是一块空白的牌）
+   */
+  show(cards: ItemId[][], _hidden?: number): void {
     const slots = this.L.pavilion?.cards ?? [];
     if (slots.length === 0) return;
     this.clear();
@@ -343,6 +346,9 @@ export class BoatCards {
       return c;
     });
   }
+
+  /** 雾里那块牌写出来了：掀开，要的几样冒出来。空壳：什么都不做 */
+  reveal(_card: number, _items: ItemId[]): void {}
 
   /** 点在哪块牌上（整块都算，包括盖在柜台上的那一截）；没有就是 null */
   cardAt(x: number, y: number): number | null {
@@ -420,8 +426,11 @@ export class BoatCards {
     for (const c of this.cards) c?.pulse(item);
   }
 
-  /** 每帧：照规则的状态画水线。收走途中的牌不再动（停在最后的样子） */
-  sync(boat: BoatState | null): void {
+  /**
+   * 每帧：照规则的状态画水线。收走途中的牌不再动（停在最后的样子）。
+   * _ranMs：这一帧营业时间走了多少，暂停是 0（掀开那一下照它推进，不用 tween：暂停时要停住）
+   */
+  sync(boat: BoatState | null, _ranMs = 0): void {
     if (!boat) return;
     for (const c of this.cards) c?.drawLine(boat, this.scene.time.now);
   }

@@ -29,6 +29,7 @@ import type {
   DayState,
   DrizzleFailReason,
   DrizzleResult,
+  GuestBoatState,
   Heat,
   ItemId,
   ItemInfo,
@@ -70,8 +71,12 @@ const PU = 8;
 const RELAXED_FLOOR = PU;
 /** 进门走到门口站好、从门口走出去：走路基准的多少（docs/rules.md 4.6） */
 const QUEUE_WALK = 0.4;
-/** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走 1 格，凉得慢一半） */
-const COOL_UNIT = 2;
+/** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走一半；出餐台盖了棉罩子再慢一半，最慢走 1 格） */
+const COOL_UNIT = 4;
+/** 阿舟续了一样以后，至少隔多久才续另一样（一双手，先蒸笼、再陶壶；docs/rules.md 12.11） */
+export const TEND_GAP_MS = 1000;
+/** 阿舟刚续上的这一小会儿，玩家也点了同一只炉子：当成是一起点的，不算「还在蒸」，也不多放一笼 */
+export const TEND_SAME_MS = 500;
 
 /** 时长都用整数毫秒算（timeToNext 只认 1 毫秒以上的）：设定里写了小数、负数也不会卡住 */
 const wholeMs = (ms: number): number => Math.max(0, Math.round(ms));
@@ -127,6 +132,13 @@ interface Steam extends SteamSlot {
   cookMs: number;
   /** 这一批蒸好了却走不到出餐台，已经报过 steamCounterFull */
   fullNotified: boolean;
+  tend: Tended;
+}
+
+/** 阿舟看着的一只炉子（蒸笼或陶壶）：空着、他又在旁边，过了多久；这一批是他什么时刻放的（不是他放的是 null） */
+interface Tended {
+  idleMs: number;
+  startedAt: number | null;
 }
 
 /** 陶壶（docs/rules.md 12.2） */
@@ -134,6 +146,7 @@ interface Pot extends PotState {
   cookMs: number;
   /** 一壶煮好有几碗 */
   perPot: number;
+  tend: Tended;
 }
 
 /** 要切一会儿的案板（docs/rules.md 12.3） */
@@ -144,8 +157,12 @@ interface Board extends BoardState {
 /** 现在这一趟船（docs/rules.md 12.4）；等不等（waits）是现算的，因为轻松模式随时会切换 */
 interface Boat extends Omit<BoatState, 'waits' | 'approachMs' | 'dockMs'> {
   tripWaits: boolean;
+  /** 靠岸以后过了多久（教学停住时不走）；「刚靠岸也算赶早」用（埠头长凳，docs/rules.md 12.11） */
+  dockedMs: number;
   /** 一直等着的船：客人都走光以后还等多久 */
   graceLeftMs: number;
+  /** 雾里还没写出来的那块牌：第几块、要什么、还有多久写出来；没有雾、写出来了、接了另一条是 null（docs/rules.md 12.10） */
+  fog: { card: number; items: ItemId[]; leftMs: number } | null;
 }
 
 export class DaySim {
@@ -205,6 +222,20 @@ export class DaySim {
   private boatReward = 0;
   private fullTrips = 0;
 
+  /** 出餐台自己的变凉时钟：没有棉罩子时和 coolClock 走得一样 */
+  private counterClock = 0;
+  private readonly counterSlowdown: number;
+  /** 阿舟看火：炉子空着多久他才续；没买是 null（docs/rules.md 12.11） */
+  private readonly tendDelay: number | null;
+  private lastTendAt: number | null = null;
+  /** 船走以后他挥挥手、走回来，还有多久才回到炉子边（毫秒） */
+  private azhouBackLeft = 0;
+  /** 自己划船来的那位（最后一位）的船；还没来、这一天没有是 null（docs/rules.md 12.12） */
+  private guestBoat: Omit<GuestBoatState, 'aboard'> | null = null;
+  private readonly guestSail: number | null;
+  /** 前面的船走了以后，还要隔多久他的船才出来 */
+  private guestRestLeft = 0;
+
   constructor(plan: DayPlan, options: DaySimOptions) {
     this.plan = plan;
     this.catalog = options.catalog ?? CATALOG;
@@ -226,6 +257,7 @@ export class DaySim {
       readyAtMs: 0,
       count: 0,
       fullNotified: false,
+      tend: { idleMs: 0, startedAt: null },
     }));
     this.serveSlots = Array.from({ length: plan.serveSlots }, () => null);
     this.serveMade = Array.from({ length: plan.serveSlots }, () => ({ madeAt: 0, coldSent: false }));
@@ -247,6 +279,7 @@ export class DaySim {
           bowls: 0,
           cookMs: wholeMs(plan.pot.cookMs),
           perPot: Math.max(1, Math.floor(plan.pot.bowls)),
+          tend: { idleMs: 0, startedAt: null },
         }
       : null;
     this.board = plan.board?.cutMs === undefined
@@ -258,6 +291,11 @@ export class DaySim {
       ? { ...br, approachMs: wholeMs(br.approachMs), dockMs: wholeMs(br.dockMs), gapMs: wholeMs(br.gapMs), graceMs: wholeMs(br.graceMs) }
       : null;
     this.trips = plan.boats?.trips ?? [];
+    this.counterSlowdown = plan.counterCoolSlowdown === 2 ? 2 : 1;
+    this.tendDelay = plan.tend ? wholeMs(plan.tend.delayMs) : null;
+    const own = plan.customers.findIndex((c) => c.byBoat);
+    if (own >= 0 && own !== plan.customers.length - 1) throw new Error('自己划船来的客人（byBoat）只能写在到店表的最后一位');
+    this.guestSail = own >= 0 ? wholeMs(plan.customers[own].byBoat!.sailMs) : null;
     this.checkCatalog();
   }
 
@@ -354,12 +392,16 @@ export class DaySim {
     const cr = this.coolRate();
     if (cr > 0 && this.coolLimit !== Infinity) {
       for (const m of this.madeItems()) {
-        if (!m.made.coldSent) consider(Math.ceil((m.made.madeAt + this.coolLimit - this.coolClock) / cr));
+        const rate = m.at.at === 'serve' ? cr / this.counterSlowdown : cr;
+        if (!m.made.coldSent) consider(Math.ceil((m.made.madeAt + this.coolLimit - this.clockAt(m.at)) / rate));
       }
     }
+    for (const s of this.tendable()) consider(this.tendWait(s.tend));
+    if (this.azhouBackLeft > 0) consider(this.azhouBackLeft);
+    consider(this.guestBoatWait());
 
     const next = this.plan.customers[this.nextPlanned];
-    if (next && this.canEnter()) {
+    if (next && this.canEnter() && this.ashore(next)) {
       const tArrive = this.held ? (this.arrivalClock >= next.atMs ? 0 : Infinity) : next.atMs - this.arrivalClock;
       const tGap = this.lastArrivalAt === null ? 0 : this.lastArrivalAt + ARRIVAL_GAP_MS - this.now;
       const wait = Math.max(tArrive, tGap);
@@ -392,6 +434,7 @@ export class DaySim {
     this.now += step;
     if (!this.held) this.arrivalClock += step;
     this.coolClock += step * this.coolRate();
+    this.counterClock += (step * this.coolRate()) / this.counterSlowdown;
     for (const c of this.custs) {
       if (c.phase === 'waiting' || c.phase === 'queued') {
         const r = this.rate(c);
@@ -414,7 +457,14 @@ export class DaySim {
     if (pot?.phase === 'cooking') pot.elapsedMs = Math.min(pot.cookMs, pot.elapsedMs + step);
     const board = this.board;
     if (board?.phase === 'cutting') board.elapsedMs = Math.min(board.cutMs, board.elapsedMs + step);
-    if (!this.held) this.boatClock()?.spend(step);
+    if (!this.held) {
+      this.boatClock()?.spend(step);
+      if (this.boat?.phase === 'docked') this.boat.dockedMs += step;
+      this.guestRestLeft = Math.max(0, this.guestRestLeft - step);
+      if (this.guestBoat) this.guestBoat.leftMs = Math.max(0, this.guestBoat.leftMs - step);
+    }
+    for (const s of this.tendable()) s.tend.idleMs += step;
+    this.azhouBackLeft = Math.max(0, this.azhouBackLeft - step);
   }
 
   /** 把「现在」到点的事都处理掉；一轮处理完又有新的事，就再来一轮 */
@@ -432,6 +482,8 @@ export class DaySim {
       changed = this.processCool(events) || changed;
       if (this.plan.autoToCounter) changed = this.processCounter(events) || changed;
       changed = this.processBoats(events) || changed;
+      changed = this.processGuestBoat(events) || changed;
+      changed = this.processTend(events) || changed;
       if (!changed && events.length === before) return;
     }
   }
@@ -488,7 +540,7 @@ export class DaySim {
       this.arrivalClock = next.atMs - EMPTY_SKIP_MS;
       changed = true;
     }
-    if (this.arrivalClock < next.atMs) return changed;
+    if (this.arrivalClock < next.atMs || !this.ashore(next)) return changed;
     if (this.lastArrivalAt !== null && this.now - this.lastArrivalAt < ARRIVAL_GAP_MS) return changed;
     const queued = this.queueCount();
     const seat = queued === 0 ? this.freeSeat() : null;
@@ -709,8 +761,13 @@ export class DaySim {
     return out;
   }
 
-  private isCold(m: Made): boolean {
-    return this.coolClock - m.madeAt >= this.coolLimit;
+  /** 这个位子上的东西照哪一只变凉时钟算：出餐台有自己的一只 */
+  private clockAt(at: Spot): number {
+    return at.at === 'serve' ? this.counterClock : this.coolClock;
+  }
+
+  private isCold(m: Made, clock: number): boolean {
+    return clock - m.madeAt >= this.coolLimit;
   }
 
   /** 到时间的变凉：每样东西只报一次 cooled（凉了的茶挪到出餐台以后不再报；点心只会在出餐台上报） */
@@ -718,7 +775,7 @@ export class DaySim {
     if (this.coolLimit === Infinity) return false;
     let changed = false;
     for (const m of this.madeItems()) {
-      if (m.made.coldSent || !this.isCold(m.made)) continue;
+      if (m.made.coldSent || !this.isCold(m.made, this.clockAt(m.at))) continue;
       m.made.coldSent = true;
       events.push({ type: 'cooled', at: { ...m.at }, item: m.item });
       changed = true;
@@ -728,24 +785,24 @@ export class DaySim {
 
   /** 这一格里做好的东西凉了没有（不是做好的东西：没凉） */
   private coldAt(spot: Spot): boolean {
-    return this.madeItems().some((m) => m.at.at === spot.at && m.at.index === spot.index && this.isCold(m.made));
+    return this.madeItems().some((m) => m.at.at === spot.at && m.at.index === spot.index && this.isCold(m.made, this.clockAt(m.at)));
   }
 
-  private heatOf(m: Made | null): Heat {
+  private heatOf(m: Made | null, clock = this.coolClock): Heat {
     if (!m || this.coolLimit === Infinity) return { warmth: 1, cold: false };
-    const cold = this.isCold(m);
-    const warmth = this.coolLimit === 0 ? 0 : Math.max(0, 1 - (this.coolClock - m.madeAt) / this.coolLimit);
+    const cold = this.isCold(m, clock);
+    const warmth = this.coolLimit === 0 ? 0 : Math.max(0, 1 - (clock - m.madeAt) / this.coolLimit);
     return { warmth: cold ? 0 : warmth, cold };
   }
 
-  /** 茶挪到出餐台第 to 格：开始变凉的时刻跟着走 */
+  /** 茶挪到出餐台第 to 格：已经凉掉的那几成跟着走，换成出餐台那只时钟接着算 */
   private carryMade(to: number, from: Made): void {
-    this.serveMade[to] = { madeAt: from.madeAt, coldSent: from.coldSent };
+    this.serveMade[to] = { madeAt: this.counterClock - (this.coolClock - from.madeAt), coldSent: from.coldSent };
   }
 
   /** 蒸好的点心、煮好的姜枣茶离开炉子、放到出餐台第 to 格：从这一刻开始变凉（热度是满的） */
   private startCooling(to: number): void {
-    this.serveMade[to] = { madeAt: this.coolClock, coldSent: false };
+    this.serveMade[to] = { madeAt: this.counterClock, coldSent: false };
   }
 
   /** 做好的茶和点心自己走到出餐台（只在 plan.autoToCounter 时） */
@@ -806,6 +863,7 @@ export class DaySim {
     pot.phase = 'idle';
     pot.elapsedMs = 0;
     pot.readyAtMs = 0;
+    pot.tend = { idleMs: 0, startedAt: null };
   }
 
   /** 案板上切好的一碟拿走了：回到空着，才能再切 */
@@ -823,6 +881,7 @@ export class DaySim {
     s.elapsedMs = 0;
     s.readyAtMs = 0;
     s.fullNotified = false;
+    s.tend = { idleMs: 0, startedAt: null };
   }
 
   private clearSlot(s: Slot): void {
@@ -840,6 +899,13 @@ export class DaySim {
   /** 到店表的客人全部走了（船可能还在） */
   private get guestsGone(): boolean {
     return this.nextPlanned >= this.plan.customers.length && this.custs.length === 0;
+  }
+
+  /** 船用的「客人都走光了」：自己划船来的那位（最后一位）要等船都走了才来，来没来都不算他（docs/rules.md 12.12） */
+  private get tableGuestsGone(): boolean {
+    const last = this.plan.customers.length;
+    if (this.guestSail === null) return this.guestsGone;
+    return this.nextPlanned >= last - 1 && this.custs.every((c) => c.id === last);
   }
 
   /** 接了船、还没装满 */
@@ -863,46 +929,65 @@ export class DaySim {
       return { left: this.boatGapLeft, spend: (step) => (this.boatGapLeft = Math.max(0, this.boatGapLeft - step)) };
     }
     if (boat.phase === 'coming') {
-      return { left: boat.approachLeftMs, spend: (step) => (boat.approachLeftMs = Math.max(0, boat.approachLeftMs - step)) };
+      const { fog } = boat;
+      return {
+        // 雾里的牌写出来在靠岸以前（最晚同一刻）
+        left: fog && fog.leftMs > 0 ? Math.min(fog.leftMs, boat.approachLeftMs) : boat.approachLeftMs,
+        spend: (step) => {
+          boat.approachLeftMs = Math.max(0, boat.approachLeftMs - step);
+          if (fog) fog.leftMs = Math.max(0, fog.leftMs - step);
+        },
+      };
     }
     if (!this.boatWaits(boat)) {
       return { left: boat.dockLeftMs, spend: (step) => (boat.dockLeftMs = Math.max(0, boat.dockLeftMs - step)) };
     }
-    if (!this.guestsGone) return null;
+    if (!this.tableGuestsGone) return null;
     return { left: boat.graceLeftMs, spend: (step) => (boat.graceLeftMs = Math.max(0, boat.graceLeftMs - step)) };
   }
 
-  /** 靠岸 → 到时间走 → 挂下一趟 */
+  /** 雾里的牌写出来 → 靠岸 → 到时间走 → 挂下一趟 */
   private processBoats(events: DayEvent[]): boolean {
     if (!this.boatRules) return false;
     let changed = false;
     const boat = this.boat;
+    if (boat?.fog && boat.fog.leftMs <= 0) {
+      const { card, items } = boat.fog;
+      boat.fog = null;
+      boat.cards[card] = { items: [...items], loaded: items.map(() => false) };
+      events.push({ type: 'boatRevealed', trip: boat.trip, card, items: [...items] });
+      changed = true;
+    }
     if (boat && boat.phase === 'coming' && boat.approachLeftMs <= 0) {
       boat.phase = 'docked';
       events.push({ type: 'boatDocked', trip: boat.trip });
       changed = true;
     }
     if (boat && boat.phase === 'docked') {
-      const timeUp = this.boatWaits(boat) ? this.guestsGone && boat.graceLeftMs <= 0 : boat.dockLeftMs <= 0;
+      const timeUp = this.boatWaits(boat) ? this.tableGuestsGone && boat.graceLeftMs <= 0 : boat.dockLeftMs <= 0;
       if (boat.full || timeUp) {
         this.boatLeaves(boat, events);
         changed = true;
       }
     }
     const next = this.trips[this.nextTrip];
-    if (next && !this.boat && this.boatGapLeft <= 0 && !this.guestsGone && this.settledGuests.has(next.afterGuest)) {
+    if (next && !this.boat && this.boatGapLeft <= 0 && !this.tableGuestsGone && this.settledGuests.has(next.afterGuest)) {
+      const foggy = next.fog && next.cards[next.fog.card] ? next.fog : null;
+      const shown = next.cards.map((items, i) => (i === foggy?.card ? [] : [...items]));
       this.boat = {
         trip: this.nextTrip++,
         phase: 'coming',
-        cards: next.cards.map((items) => ({ items: [...items], loaded: items.map(() => false) })),
+        cards: shown.map((items, i) => ({ items, loaded: items.map(() => false), ...(i === foggy?.card ? { hidden: true as const } : {}) })),
         accepted: null,
         full: false,
         approachLeftMs: this.boatRules.approachMs,
         dockLeftMs: this.boatRules.dockMs,
         graceLeftMs: this.boatRules.graceMs,
         tripWaits: next.waits === true,
+        dockedMs: 0,
+        fog: foggy ? { card: foggy.card, items: [...next.cards[foggy.card]], leftMs: Math.min(wholeMs(foggy.revealMs), this.boatRules.approachMs) } : null,
       };
-      events.push({ type: 'boatsShown', trip: this.boat.trip, cards: next.cards.map((items) => [...items]) });
+      events.push({ type: 'boatsShown', trip: this.boat.trip, cards: shown.map((items) => [...items]), ...(foggy ? { hidden: foggy.card } : {}) });
       changed = true;
     }
     return changed;
@@ -920,8 +1005,10 @@ export class DaySim {
       price = this.sumPrice(card.items.filter((_, i) => card.loaded[i]));
       this.income += price;
     }
+    if (this.plan.tend && boat.accepted !== null) this.azhouBackLeft = wholeMs(this.plan.tend.backMs ?? 0);
     this.boat = null;
     this.boatGapLeft = this.boatRules?.gapMs ?? 0;
+    this.guestRestLeft = wholeMs(this.plan.customers[this.plan.customers.length - 1]?.byBoat?.restMs ?? 0);
     events.push({ type: 'boatsLeft', trip: boat.trip, card: boat.accepted, how, price });
   }
 
@@ -930,12 +1017,108 @@ export class DaySim {
     boat.full = true;
     this.fullTrips++;
     const early = boat.phase === 'coming';
-    const reward = early ? rules.earlyReward : rules.lateReward;
+    // 买了埠头长凳：刚靠岸的头几秒装满，也给赶早的赏钱。事件里的 early 照旧只说「靠岸前」，画面照它排字
+    const reward = early || boat.dockedMs < (rules.earlyDockMs ?? 0) ? rules.earlyReward : rules.lateReward;
     const price = this.sumPrice(card.items);
     const comboBonus = this.addCombo();
     this.income += price;
     this.boatReward += reward;
     events.push({ type: 'boatPaid', trip: boat.trip, card: boat.cards.indexOf(card), price, reward, early, comboBonus, combo: this.combo });
+  }
+
+  // ---------------- 自己划船来的客人（docs/rules.md 12.12） ----------------
+
+  /** 这位客人能进门了：走路来的随时行。自己划船来的要等船靠岸，还要有空桌、檐下没人排队，不然先坐在船里等（免得一上岸又穿过整条街去排队） */
+  private ashore(c: { byBoat?: unknown }): boolean {
+    if (!c.byBoat) return true;
+    return this.guestBoat?.phase === 'docked' && this.queueCount() === 0 && this.freeSeat() !== null;
+  }
+
+  /** 他的船能出来了：轮到他了，前面的船都走了、也不会再有船来 */
+  private get riverClear(): boolean {
+    if (this.guestSail === null || this.guestBoat || this.nextPlanned !== this.plan.customers.length - 1) return false;
+    return !this.boat && this.boatGapLeft <= 0 && (!this.trips[this.nextTrip] || this.tableGuestsGone);
+  }
+
+  /** 离他的船出来、靠岸还有多久；没有在等的是无穷大 */
+  private guestBoatWait(): number {
+    if (this.held || this.guestSail === null) return Infinity;
+    if (this.guestBoat) return this.guestBoat.phase === 'coming' ? this.guestBoat.leftMs : Infinity;
+    if (!this.riverClear) return Infinity;
+    return Math.max(this.plan.customers[this.nextPlanned].atMs - this.guestSail - this.arrivalClock, this.guestRestLeft);
+  }
+
+  /** 到他的时刻以前 sailMs 毫秒，船就出来，正好那时候靠岸；前面的船走得晚就跟着晚 */
+  private processGuestBoat(events: DayEvent[]): boolean {
+    const sailMs = this.guestSail;
+    if (sailMs === null) return false;
+    const mine = this.guestBoat;
+    if (mine) {
+      if (mine.phase === 'docked' || mine.leftMs > 0) return false;
+      mine.phase = 'docked';
+      events.push({ type: 'guestBoatDocked' });
+      return true;
+    }
+    if (!this.riverClear || this.guestRestLeft > 0 || this.arrivalClock < this.plan.customers[this.nextPlanned].atMs - sailMs) return false;
+    this.guestBoat = { phase: 'coming', leftMs: sailMs, sailMs };
+    events.push({ type: 'guestBoatComing', ms: sailMs });
+    return true;
+  }
+
+  // ---------------- 阿舟看火（docs/rules.md 12.11） ----------------
+
+  /** 接了船，到船走、他走回来之前，都顾不上炉子。爷爷（船伯）的船一出来，他也去埠头接，一直待到打烊 */
+  private get azhouAway(): boolean {
+    return this.azhouBackLeft > 0 || this.guestBoat !== null || (this.boat !== null && this.boat.accepted !== null);
+  }
+
+  /** 他现在会去续的炉子：空着、他在旁边、还会有人要。先蒸笼，再陶壶 */
+  private tendable(): (Steam | Pot)[] {
+    if (this.tendDelay === null || this.held || this.azhouAway) return [];
+    const list: (Steam | Pot)[] = [...this.steamers, ...(this.pot ? [this.pot] : [])];
+    return list.filter((s) => s.phase === 'idle' && this.stillWanted(s.item));
+  }
+
+  private tendWait(t: Tended): number {
+    const gap = this.lastTendAt === null ? 0 : this.lastTendAt + TEND_GAP_MS - this.now;
+    return Math.max((this.tendDelay ?? Infinity) - t.idleMs, gap);
+  }
+
+  /** 这一样以后还会有人要：还有人没点单（没进门、没坐下、等着续点），还有船要来，或者桌上、船牌上还缺着 */
+  private stillWanted(item: ItemId): boolean {
+    if (this.nextPlanned < this.plan.customers.length) return true;
+    if (this.custs.some((c) => !this.settledGuests.has(c.id) || c.then !== null)) return true;
+    if (this.trips[this.nextTrip] && !this.tableGuestsGone) return true;
+    const need = (order: ItemId[], done: number) => order.filter((x) => x === item).length > done;
+    if (this.custs.some((c) => c.phase === 'waiting' && need(c.order, c.served.filter((x) => x === item).length))) return true;
+    const boat = this.boat;
+    return boat !== null && !boat.full && boat.cards.some((c) => c.hidden || need(c.items, 0));
+  }
+
+  private processTend(events: DayEvent[]): boolean {
+    // 他一去埠头，炉子空了多久就重新数：回来以后再过 delayMs 才续
+    if (this.tendDelay !== null && this.azhouAway) for (const s of [...this.steamers, ...(this.pot ? [this.pot] : [])]) s.tend.idleMs = 0;
+    for (const s of this.tendable()) {
+      if (this.tendWait(s.tend) > 0) continue;
+      this.lastTendAt = this.now;
+      s.tend = { idleMs: 0, startedAt: this.now };
+      s.elapsedMs = 0;
+      if ('count' in s) {
+        s.phase = 'steaming';
+        s.count = 1;
+        events.push({ type: 'steamStart', steamer: this.steamers.indexOf(s), item: s.item, auto: true });
+      } else {
+        s.phase = 'cooking';
+        events.push({ type: 'potStart', item: s.item, auto: true });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** 阿舟刚续上，玩家的手指也正好点下来：当成一起点的，什么都不变 */
+  private sameTap(t: Tended): boolean {
+    return t.startedAt !== null && this.now - t.startedAt < TEND_SAME_MS;
   }
 
   // ---------------- 玩家的操作 ----------------
@@ -1012,6 +1195,8 @@ export class DaySim {
       s.count = 1;
       events.push({ type: 'steamStart', steamer: index, item: s.item });
       ok = true;
+    } else if (s.phase === 'steaming' && this.sameTap(s.tend)) {
+      ok = true;
     } else if (s.phase === 'steaming' && s.count < this.layers) {
       // 双层蒸笼（v0.4.3）：蒸着的时候再点一下，多放一笼，和下面那一笼一起蒸好（不重新计时）。
       // 以前是一开始就蒸两笼：没人要的那一笼放凉了要倒掉，还占着蒸笼，机器人试玩时买了反而少赚（复查发现的）。
@@ -1052,6 +1237,8 @@ export class DaySim {
       pot.phase = 'cooking';
       pot.elapsedMs = 0;
       events.push({ type: 'potStart', item: pot.item });
+      ok = true;
+    } else if (pot.phase === 'cooking' && this.sameTap(pot.tend)) {
       ok = true;
     } else if (pot.phase === 'cooking') {
       events.push({ type: 'potBusy' });
@@ -1179,7 +1366,7 @@ export class DaySim {
 
   /**
    * 装船（docs/rules.md 12.4）：把 spot 里的东西装进第 card 块牌，第一样装进去就算接了这块牌。
-   * 不成的原因按这个顺序报第一条：empty、notReady、noBoat、otherBoat、cold、notWanted
+   * 不成的原因按这个顺序报第一条：empty、notReady、noBoat、otherBoat、foggy、cold、notWanted
    */
   load(spot: Spot, card: number): LoadResult {
     const events: DayEvent[] = [];
@@ -1192,6 +1379,7 @@ export class DaySim {
     const target = boat?.cards[card];
     if (!rules || !boat || !target || boat.full) return fail('noBoat');
     if (boat.accepted !== null && boat.accepted !== card) return fail('otherBoat');
+    if (target.hidden) return fail('foggy');
     if (this.coldAt(spot)) return fail('cold');
     const slot = target.items.findIndex((want, i) => want === item && !target.loaded[i]);
     if (slot < 0) {
@@ -1202,6 +1390,8 @@ export class DaySim {
     this.takeFrom(spot);
     if (boat.accepted === null) {
       boat.accepted = card;
+      // 雾里那条船走了，牌不会再写出来
+      boat.fog = null;
       events.push({ type: 'boatAccepted', trip: boat.trip, card });
     }
     target.loaded[slot] = true;
@@ -1325,7 +1515,11 @@ export class DaySim {
     return {
       trip: boat.trip,
       phase: boat.phase,
-      cards: boat.cards.map((c) => ({ items: [...c.items], loaded: [...c.loaded] })),
+      cards: boat.cards.map((c) => ({
+        items: [...c.items],
+        loaded: [...c.loaded],
+        ...(c.hidden ? { hidden: true as const, ...(boat.fog ? { revealLeftMs: boat.fog.leftMs } : {}) } : {}),
+      })),
       accepted: boat.accepted,
       full: boat.full,
       approachLeftMs: boat.approachLeftMs,
@@ -1361,7 +1555,7 @@ export class DaySim {
         brew: this.brew.map((s) => this.heatOf(s.phase === 'ready' && s.tea && this.canCool(s.tea) ? s : null)),
         // 蒸笼里的一直是热的（v0.4.5 起）
         steam: this.steamers.map(() => this.heatOf(null)),
-        serve: this.serveSlots.map((item, i) => this.heatOf(item && this.canCool(item) ? this.serveMade[i] : null)),
+        serve: this.serveSlots.map((item, i) => this.heatOf(item && this.canCool(item) ? this.serveMade[i] : null, this.counterClock)),
       },
       customers,
       waitingToArrive: this.plan.customers.length - this.nextPlanned,
@@ -1389,6 +1583,8 @@ export class DaySim {
         ? { board: { phase: this.board.phase, item: this.board.item, elapsedMs: this.board.elapsedMs, readyAtMs: this.board.readyAtMs } }
         : {}),
       ...(this.boatRules ? { boat: this.boatState() } : {}),
+      ...(this.tendDelay !== null ? { azhou: this.azhouAway ? ('boat' as const) : ('stove' as const) } : {}),
+      ...(this.guestSail !== null ? { guestBoat: this.guestBoat ? { ...this.guestBoat, aboard: this.nextPlanned < this.plan.customers.length } : null } : {}),
       combo: this.combo,
       bestCombo: this.bestCombo,
       servedCount: this.servedCount,

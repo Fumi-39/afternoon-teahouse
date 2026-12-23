@@ -2083,3 +2083,1119 @@ Everything else must stay exactly the same and in exactly the same place: the hu
 | 大叔的担子 | 只有 E2-56 挑着，别的五张都空着手 | 檐外地上的那副（E2-9）：同一副筐、柿子、芋头、扁担 |
 
 大叔走的时候「把担子挑走」：加了 E2-56，建议画。小克要是不想画，去掉那一条就行，代码会让地上的担子渐显、渐隐，他自己照 E2-43 空着手走。
+
+## 22. E3：第二章后四天的图（2026-12-24 起，第二章第 ③ 步）
+
+写稿的是三位帮手，另一位挑过错，小克改过再发。每条真正发出去的整段英文，都是用脚本从这一节拼好的。
+比稿子改了的：风灯画不亮的（白天也挂着，亮光由代码加）；地图草图里乌桕站到岸上；四张剧情图写明埠头那里栏杆有开口；E3-9（傍晚另画一张）和 E3-34 没发。
+
+### 22.1　场景、地图、小铺（E3-1～E3-9）
+
+> 每条都是拼好的整段，直接复制。公共段（REFERENCE、OBJECT RULES、MAP RULES、STYLE）是用脚本从 `ART_PROMPTS.md` 原样取的。
+> E3-20 起是画人物那位用的号，这里不碰。
+> 位置、大小在 `layout.md`；游戏里的样子见同一个文件夹里的 png。
+
+#### 0. 总表
+
+| 编号 | 画什么 | 贴图名 | 游戏里多大 | 参考图 | 比例 | 张数 | 等什么 |
+|---|---|---|---|---|---|---|---|
+| E3-1 | 蓝印花布檐帘 | `valance` | 520×56（一格一幅；宽跟着柱距走，高不变） | `art_inbox/d9-4e_ending_pavilion_v3.png`、`art_ref/bg_teahouse.png` | 3:1 横 | 2 | 不用等 |
+| E3-2 | 芦花陶瓮 | `reed_urn` | 120×236（瓮身 76×80） | `art_inbox/d9-4e_ending_pavilion_v3.png`、`art_inbox/e1-3_river_empty_v1.png` | 2:3 竖 | 2 | 不用等 |
+| E3-3 | 风灯（一盏） | `wind_lamp` | 34×52 画出来，贴图留两倍大（68×104），小铺里直接用 | `art_inbox/d9-4e_ending_pavilion_v3.png`、`art_ref/bg_teahouse.png` | 2:3 竖 | 2 | 不用等 |
+| E3-4 | 埠头长凳 | `dock_bench` | 104×40 画出来，贴图留两倍大（208×80） | `art_inbox/c6a-9_tea_table_v3.png`、`art_inbox/e1-3_river_empty_v1.png` | 3:2 横 | 2 | 不用等 |
+| E3-5 | 棉罩子（掀开的样子） | `warm_cover` | 400×92（乘柜台缩放，立在出餐台托盘后面） | `art_ref/counter_angle.png`、`art_ref/bg_teahouse.png` | 3:1 横 | 2 | 不用等 |
+| E3-6 | 好炭（小铺里的图） | `good_charcoal` | 约 200×150，只在小铺里 | `art_ref/counter_angle.png`、`art_ref/xiaolongbao.png` | 1:1 | 2 | 不用等 |
+| E3-7 | 空的红旗船（改图，去掉船伯） | `boat_a_empty` | 355×124，和 `boat_a` 一模一样大 | `art_inbox/e2-55_boat_red_old_v2.png`（只放这一张） | 和参考图一样 | 2 | 不用等 |
+| E3-8 | 第二章的地图（甲、乙两种光，各 2 张） | `map2` | 1774×887，铺满整个屏幕 | 见下面 | 2:1 横，**不透明** | 4 | 不用等 |
+| E3-9 | 傍晚的河（**备用，先不发**） | — | — | 见下面 | 3:1 横，不透明 | 2 | 代码染色 Fumi 不满意才画 |
+
+要发的一共 **18 张**：物件 14 张、地图 4 张。除了地图全部透明背景（`transparent_background=true`）；不收品红底的。可以分两张卡同时发：
+
+| 卡 | 画什么 | 次数 |
+|---|---|---|
+| 景甲 | E3-1～E3-7 | 14 |
+| 景乙 | E3-8 | 4 |
+
+**不用画的**（用现成的图或者代码）：
+
+| 东西 | 从哪里来 |
+|---|---|
+| 「阿舟看火」的小铺图 | 人物那边的 E3-35（扇火），取上半身：`setCrop` 到腰 |
+| 傍晚：亮的窗、门、灯笼 | `river_back` 自己那几块不染色盖上去 |
+| 光晕 | 现成的 `glow`（代码画的） |
+| 水里的灯影、雾、长影子、水滴、水花 | 代码生成的小图，一共约 25 KB |
+| 湿石板 | 从 `river_street` 那一条改颜色，约 29 KB |
+| 船灯 | `wind_lamp` 缩小 |
+| 地图的铅笔线稿、八块遮罩 | 从 E3-8 用脚本做（`work/map_line.py`） |
+| 好炭在营业画面里 | 陶壶炉门里的火光画亮一点，不另外画 |
+
+共同的审图办法：先缩到「游戏里多大」那么大看，再放大看边；和柜台上、街上现有的东西并排比角度。
+
+#### E3-1　蓝印花布檐帘
+
+- 参考图（按顺序）：`art_inbox/d9-4e_ending_pavilion_v3.png`、`art_ref/bg_teahouse.png`
+- 比例：3:1 横；透明背景；画 2 张
+- 文件名：`art_inbox/e3-1_valance_v1.png`、`_v2.png`
+- 用在：`valance`，520×56（一格一幅；宽跟着柱距走，高不变）
+
+```
+One long, narrow cotton valance, the short decorative curtain that hangs under the eave of an open pavilion, seen exactly from the front. It is made of traditional Chinese hand-printed indigo cotton: a deep, slightly faded indigo-blue cloth with small creamy-white resist-printed flowers and dots, a round five-petalled flower in the middle of each section, a few tiny flowers around it, and one row of small white dots along the lower hem. The valance is one straight horizontal band, nine times as wide as it is tall, made of six equal sections with a small slit between them; each section hangs straight down with only a very slight, soft wave at the lower edge. A thin dark wooden rod runs along the whole top edge. The cloth is matte and soft, lit evenly from end to end. The pattern is simple and bold with few, clearly separated flowers, because the valance is shown very small in the game. There are no characters, no symbols and no letters in the pattern.
+
+REFERENCE: The first attached image shows, on its right side, a small open riverside tea pavilion seen from outside in the evening. The part to draw belongs to that same pavilion: keep its warm honey-brown wood, its pale pinkish-grey stone and its straw-colored bamboo blinds, but draw it in soft daytime light, not in evening light. Use the other attached image, and the first one, for the art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight and the same palette. The valance itself is new and does not appear in the image. Draw only the one part described above: do not draw the people, the lanterns, the river, the houses or the rest of the pavilion.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 左右两头一样高、整条是平的，没有中间垂下去
+- 花别太密：缩到 56 高还看得出是花；没有像字的花纹（囍、福、寿）
+- 蓝色是发旧的靛蓝，别成鲜亮的宝蓝；和暖木色放在一起看
+- 布是布，不要丝绸那样反光
+
+#### E3-2　芦花陶瓮
+
+- 参考图（按顺序）：`art_inbox/d9-4e_ending_pavilion_v3.png`、`art_inbox/e1-3_river_empty_v1.png`
+- 比例：2:3 竖；透明背景；画 2 张
+- 文件名：`art_inbox/e3-2_reed_urn_v1.png`、`_v2.png`
+- 用在：`reed_urn`，120×236（瓮身 76×80）
+
+```
+One rough old stoneware jar standing on the ground, with a big, airy bunch of dried reeds in it. The jar is a plain, slightly uneven, dark tea-brown country storage jar with a round belly, a narrower foot and a short, open neck; its glaze is matte, with one soft highlight on the upper left and a slightly lighter band around its shoulder. In it stand about nine tall reeds of different heights, with thin straw-colored stalks and soft, feathery, creamy-white plumes that lean gently outward to both sides, light and full. The jar takes up the lower third of the picture; the reeds rise to twice the height of the jar. The widest part of the reeds is about one and a half times as wide as the jar. Seen from the front and only very slightly from above, so the opening of the jar is a thin flat ellipse. The plumes form clear, soft, closed shapes with an outline, not loose single hairs, so that they can be cut out cleanly.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 茎真的从瓮口里长出来，没有悬在瓮外面
+- 芦花散开的宽不超过瓮身的一倍半（再宽就碰到两边的桌子）
+- 瓮口是扁的椭圆，和桌子一个角度
+- 抠图：花穗的边不能是一根根碎毛
+
+#### E3-3　风灯（一盏）
+
+- 参考图（按顺序）：`art_inbox/d9-4e_ending_pavilion_v3.png`、`art_ref/bg_teahouse.png`
+- 比例：2:3 竖；透明背景；画 2 张
+- 文件名：`art_inbox/e3-3_wind_lamp_v1.png`、`_v2.png`
+- 用在：`wind_lamp`，34×52 画出来，贴图留两倍大（68×104），小铺里直接用
+
+```
+One small traditional Chinese wooden wind lantern hanging straight down, seen exactly from the front. A simple upright box: a dark-brown wooden frame with a small sloping wooden cap on top, a wooden base, and three flat panes of plain cream rice paper visible on the front, divided by two thin upright wooden bars and one crossbar. The lantern is not lit: the rice paper is matte, plain cream and unlit, with only a soft shading at its edges; it is paper, not glass: no reflections and no transparency, and no candle or bulb is visible. A small iron ring and a short hook at the very top. A tiny, short vermilion tassel under the base. The lantern is about one and a half times as tall as it is wide. The paper is completely plain, with no writing and no picture. No light, no light rays, no halo and no glow: it hangs there in daytime, and the game adds the light itself in the evening. Bold, simple shapes with few lines, because it is shown very small.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 是纸，不是玻璃：没有反光、看不见里面的蜡烛
+- 外面没有画出来的光晕（光晕由代码加）
+- 缩到 52 高：木框、纸分得开；纸是不亮的（白天也挂着，亮光由代码加）
+- 挂得正，没有歪
+
+#### E3-4　埠头长凳
+
+- 参考图（按顺序）：`art_inbox/c6a-9_tea_table_v3.png`、`art_inbox/e1-3_river_empty_v1.png`
+- 比例：3:2 横；透明背景；画 2 张
+- 文件名：`art_inbox/e3-4_dock_bench_v1.png`、`_v2.png`
+- 用在：`dock_bench`，104×40 画出来，贴图留两倍大（208×80）
+
+```
+One plain old wooden bench without a backrest, the kind that stands on a small river jetty for boatmen to sit down and rest: one thick, long, slightly worn plank as the seat, four sturdy legs that spread slightly outward, and one simple stretcher bar joining them. Warm honey-brown wood, a little faded by sun and water, with a few soft lines of wood grain. The bench stands perfectly level, seen exactly from its long side and only slightly from above, so that a thin strip of the top of the seat is visible. It is about two and a half times as wide as it is tall. All four feet stand on one level line. Bold, simple shapes: it is shown very small in the game.
+
+REFERENCE: Match the attached reference images exactly in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Use them for style only; do not copy their subjects unless asked.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 四只脚在一条线上，不悬空
+- 从长的那一边正着看，上面只露一点点凳面
+- 缩到 104 宽还看得出是长凳，不像桌子（桌子有雕花牙板，凳子没有）
+
+#### E3-5　棉罩子（掀开的样子）
+
+- 参考图（按顺序）：`art_ref/counter_angle.png`、`art_ref/bg_teahouse.png`
+- 比例：3:1 横；透明背景；画 2 张
+- 文件名：`art_inbox/e3-5_warm_cover_v1.png`、`_v2.png`
+- 用在：`warm_cover`，400×92（乘柜台缩放，立在出餐台托盘后面）
+
+```
+One quilted cotton food cover, the padded cover that is put over dishes to keep them warm, shown standing open like the raised lid of a long box, seen exactly from the front. We look at its inside. It is one wide, low arch with rounded upper corners: four and a half times as wide as it is tall. The rim is thick, soft and padded, made of deep indigo-blue cotton printed with small creamy-white dots and stitched in a diamond quilting pattern; the inside is lined with plain cream-colored cotton, quilted with a few simple upright seams, softly shaded toward the top as if it were gently hollow. In the middle of the upper rim sits one small vermilion cloth loop as a handle. The lower edge is one perfectly straight, level line from end to end. The cover stands upright by itself; it is empty: no tray, no food and no dishes are drawn. Soft, warm and homely, with bold, simple shapes.
+
+REFERENCE: The first attached image shows four objects that are already in the game: a clay stove, a wooden tea tray, a glass of green tea and a wooden bucket. Match them exactly in viewing angle: seen from the front and only slightly from above (about 20 degrees), so every round opening or rim appears as a thin, flat ellipse only about one quarter as tall as it is wide, and the front side of each object is clearly visible. Match them also in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 下边是一条平的直线（藏在托盘后面）
+- 一眼看得出是厚棉布，不是木头屏风、不是床头板
+- 里子干净、颜色浅：碗和点心放在它前面要看得清
+- 比例差不多 4.5:1，太高会挡到客人的脚
+
+#### E3-6　好炭（小铺里的图）
+
+- 参考图（按顺序）：`art_ref/counter_angle.png`、`art_ref/xiaolongbao.png`
+- 比例：1:1；透明背景；画 2 张
+- 文件名：`art_inbox/e3-6_good_charcoal_v1.png`、`_v2.png`
+- 用在：`good_charcoal`，约 200×150，只在小铺里
+
+```
+One small round woven-bamboo basket filled with good charcoal for a tea stove. About ten short, straight sticks of hardwood charcoal, neatly stacked, matte grey-black with a slightly silvery bark and clean round cut ends that show fine cracks spreading from the center like a chrysanthemum. The basket is low and wide, honey-colored, with a simple weave and a thicker rim. The charcoal rises a little above the rim, so its black sticks and round ends are easy to recognize. Nothing is burning: no fire, no embers, no ash, no smoke. Cozy and clean, with bold, simple shapes.
+
+REFERENCE: The first attached image shows four objects that are already in the game: a clay stove, a wooden tea tray, a glass of green tea and a wooden bucket. Match them exactly in viewing angle: seen from the front and only slightly from above (about 20 degrees), so every round opening or rim appears as a thin, flat ellipse only about one quarter as tall as it is wide, and the front side of each object is clearly visible. Match them also in art style: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 看得出是炭，不像巧克力、不像木柴
+- 没有火、没有烟（火光由代码画在炉门里）
+- 炭是灰黑带一点暖，不是死黑
+
+#### E3-7　空的红旗船（改图，去掉船伯）
+
+- 参考图（按顺序）：`art_inbox/e2-55_boat_red_old_v2.png`（只放这一张）
+- 比例：和参考图一样；透明背景；画 2 张
+- 文件名：`art_inbox/e3-7_boat_red_empty_v1.png`、`_v2.png`
+- 用在：`boat_a_empty`，355×124，和 `boat_a` 一模一样大
+
+```
+Edit the attached image. Remove the old boatman at the stern (the right end of the boat) completely: his body, his bamboo hat, his clothes, his shoes, the bell on his belt and both of his hands. Nothing of him may remain. Where he stood, show what was hidden behind him: the same flat plank deck of the stern, the same low stern edge of the hull and the back opening of the woven-bamboo canopy, continued naturally in the same wood, the same color and the same line weight; above the deck there is only empty transparent background.
+The long wooden oar is no longer held by anyone. It has been laid down: it now rests flat along the stern deck, almost horizontal, its handle just inside the back opening of the canopy and its blade reaching a little beyond the right end of the boat. It lies firmly on the deck and on the stern edge; it does not float in the air and it does not hang down below the waterline.
+Everything else must stay exactly the same and in exactly the same place: the hull, the bow, the canopy, the pole with the vermilion-red triangular pennant, the two wrapped tea bundles, the small wicker basket, the clean waterline at the bottom, the outlines, the light, the colors, the framing and the margins. There is nobody on the boat. No water, no ripples, no reflection, no rope, no text.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 人、斗笠、铃、两只手都没有了，篷子后面那个口补得顺
+- 橹平放着，搁在船板和船尾上，没有悬空、没有伸到吃水线下面
+- 别的一点没挪：先和原图叠起来看
+- 处理时照 `with_old_man` 的办法，**只取船尾那一块拼回原图**：船身（208～1812）、吃水线（598）的数不用重量
+
+#### E3-8　第二章的地图：画画姑娘的写生
+
+- 参考图（按顺序）：`art_inbox/d10-1_map_v2.png`（第一章的地图：画风、角度）、`art_inbox/d9-4e_ending_pavilion_v3.png`（茶亭）、`art_inbox/e1-3_river_empty_v1.png`（桥、埠头、石岸）、`art_ref/ch2_map_comp.png`（构图草图，只看位置）
+- 比例 2:1 横，**不透明**，画到边。甲、乙各 2 张
+- 文件名：甲 `art_inbox/e3-8_map2_v1.png`、`_v2.png`；乙 `_v3.png`、`_v4.png`
+- 甲：整张一个光（傍晚前的暖光），和第一章地图是一对。乙：从左到右由早晨慢慢到黄昏，八天画在一张纸上，过一天亮一块的时候变化更好看。**我偏向乙**，但它难画，所以两种都要
+
+**甲（整张一个光）**
+```
+A picture-book illustrated map of one stretch of a Jiangnan river in late autumn, for the second chapter map of a cozy teahouse game: a painting made by a young woman who comes to the river every morning. Seen from high above at a steep three-quarter bird's-eye angle, looking across the river at the far bank, on which everything stands. The jade-green river fills the lower part of the picture from the left edge to the right edge; the far bank is one continuous pale stone-paved riverside street with a low stone embankment, running gently across the middle of the picture. Behind the street lie only soft rows of white walls, grey-tiled roofs, autumn trees and distant hazy hills.
+From left to right, clearly separated from one another, each easy to recognize at a glance on a phone screen:
+(0) at the far left, a tall arched stone bridge with steps crosses from the lower left corner over the river to the far street; its highest point is one eighth of the way across the picture and just above the middle of its height. In the lower left corner, below the bridge, only the corner of a small teahouse shows: a grey tiled roof end, a cream wall and one plain round red lantern.
+(1) one third of the way across: the small open riverside tea pavilion, the biggest and most important building, with a grey tiled roof with upturned ends, four wooden posts, rolled-up bamboo blinds under the eave, three small square tables with stools, one tiny brass bell hanging under the eave, standing on a low stone platform directly on the street.
+(2) just right of the pavilion and lower, reaching out from the embankment into the water: a flat wooden jetty with two mooring posts, and one small boat with a woven-bamboo canopy moored beside it.
+(3) a little past the middle, behind the street: a short flight of broad old stone steps under a willow, a place to rest, with a porter's shoulder pole and its two round baskets, one with orange persimmons and one with brown chestnuts, set down on the lowest step.
+(4) three fifths of the way across and low in the picture, at the water's edge: a small lotus pond closed off by a low ring of stones, with late-autumn lotus: curled brown-green leaves, a few dry seed pods, and a small round tub with fresh pale lotus roots beside it.
+(5) two thirds of the way across and high in the picture: the river's distant bend, seen through a gap between the houses, wrapped in soft white mist, with one small canopied boat half hidden in the mist and one tiny warm lamp shining from its canopy.
+(6) three quarters of the way across, on a broad stone-paved point where the bank juts out a little into the river: one big Chinese tallow tree in full vermilion-orange autumn color, with a small folding stool under it and a flat drawing board of pale honey-colored wood leaning against its trunk; the drawing board is plain and closed.
+(7) near the right, high on the street: a long open covered walkway with a grey tiled roof and wooden posts along the street; the paving in front of it is still wet from the rain, darker and gently shining, with a few shallow puddles.
+(8) at the right, on the open water just off the bank and above the bottom fifth of the picture: five small canopied boats at rest, spaced apart, each with one small warm lamp hanging at the front of its canopy and a soft golden reflection below it.
+Everything stands on solid ground: the street is continuous, each building can be reached on foot, the bridge really lands on the street, and the boats float on the water without touching the banks. No people anywhere.
+Light: one calm, warm late-afternoon light over the whole picture, the same from the left edge to the right edge.
+
+REFERENCE: The first attached image is the finished map of the previous chapter of the same game. Match it exactly in art style, in viewing angle, in the size and simplicity of its buildings, in line weight and in the amount of detail: the new map must look like its companion page. The second image shows the riverside tea pavilion as it really looks: keep its long grey tiled roof with upturned ends, its warm honey-brown posts, its straw-colored rolled bamboo blinds, its three small square tables and its low stone platform. The third image shows the arched stone bridge, the flat wooden jetty with two mooring posts and the stone embankment of the same river: keep their shapes and materials. The fourth image is only a rough layout sketch in flat colors: take from it nothing but the position and the size of each place; do not copy its flat colors, its simplified shapes or its emptiness.
+
+MAP RULES: one finished, full-bleed illustration for a game's chapter map screen: a wide landscape picture exactly twice as wide as it is tall (2:1), opaque, painted edge to edge, with no border, no frame and no scroll edges. The top 15% of the picture holds only soft, distant rooftops, treetops and warm hazy sky; the bottom 20% holds only calm water or plain stone paving, because buttons will be placed there. Keep the outer 8% on the left and right free of anything important, because narrow phones crop the sides. There is no writing of any kind anywhere: every lantern is completely plain; no signboards, plaques, couplets, banners or flags with writing; no map labels, no compass rose, no legend, no numbers.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**乙（从左到右，早晨到黄昏）**：只有 Light 那一句不一样
+```
+A picture-book illustrated map of one stretch of a Jiangnan river in late autumn, for the second chapter map of a cozy teahouse game: a painting made by a young woman who comes to the river every morning. Seen from high above at a steep three-quarter bird's-eye angle, looking across the river at the far bank, on which everything stands. The jade-green river fills the lower part of the picture from the left edge to the right edge; the far bank is one continuous pale stone-paved riverside street with a low stone embankment, running gently across the middle of the picture. Behind the street lie only soft rows of white walls, grey-tiled roofs, autumn trees and distant hazy hills.
+From left to right, clearly separated from one another, each easy to recognize at a glance on a phone screen:
+(0) at the far left, a tall arched stone bridge with steps crosses from the lower left corner over the river to the far street; its highest point is one eighth of the way across the picture and just above the middle of its height. In the lower left corner, below the bridge, only the corner of a small teahouse shows: a grey tiled roof end, a cream wall and one plain round red lantern.
+(1) one third of the way across: the small open riverside tea pavilion, the biggest and most important building, with a grey tiled roof with upturned ends, four wooden posts, rolled-up bamboo blinds under the eave, three small square tables with stools, one tiny brass bell hanging under the eave, standing on a low stone platform directly on the street.
+(2) just right of the pavilion and lower, reaching out from the embankment into the water: a flat wooden jetty with two mooring posts, and one small boat with a woven-bamboo canopy moored beside it.
+(3) a little past the middle, behind the street: a short flight of broad old stone steps under a willow, a place to rest, with a porter's shoulder pole and its two round baskets, one with orange persimmons and one with brown chestnuts, set down on the lowest step.
+(4) three fifths of the way across and low in the picture, at the water's edge: a small lotus pond closed off by a low ring of stones, with late-autumn lotus: curled brown-green leaves, a few dry seed pods, and a small round tub with fresh pale lotus roots beside it.
+(5) two thirds of the way across and high in the picture: the river's distant bend, seen through a gap between the houses, wrapped in soft white mist, with one small canopied boat half hidden in the mist and one tiny warm lamp shining from its canopy.
+(6) three quarters of the way across, on a broad stone-paved point where the bank juts out a little into the river: one big Chinese tallow tree in full vermilion-orange autumn color, with a small folding stool under it and a flat drawing board of pale honey-colored wood leaning against its trunk; the drawing board is plain and closed.
+(7) near the right, high on the street: a long open covered walkway with a grey tiled roof and wooden posts along the street; the paving in front of it is still wet from the rain, darker and gently shining, with a few shallow puddles.
+(8) at the right, on the open water just off the bank and above the bottom fifth of the picture: five small canopied boats at rest, spaced apart, each with one small warm lamp hanging at the front of its canopy and a soft golden reflection below it.
+Everything stands on solid ground: the street is continuous, each building can be reached on foot, the bridge really lands on the street, and the boats float on the water without touching the banks. No people anywhere.
+Light: the painting was made over eight days, so the time of day changes very gradually from left to right: soft golden morning light at the left, a clear warm afternoon in the middle, and early dusk with a dusty rose and lavender sky at the far right, where the lamps of the boats begin to glow. The change is slow and smooth, with no visible border; the right side is still light enough to see every shape clearly.
+
+REFERENCE: The first attached image is the finished map of the previous chapter of the same game. Match it exactly in art style, in viewing angle, in the size and simplicity of its buildings, in line weight and in the amount of detail: the new map must look like its companion page. The second image shows the riverside tea pavilion as it really looks: keep its long grey tiled roof with upturned ends, its warm honey-brown posts, its straw-colored rolled bamboo blinds, its three small square tables and its low stone platform. The third image shows the arched stone bridge, the flat wooden jetty with two mooring posts and the stone embankment of the same river: keep their shapes and materials. The fourth image is only a rough layout sketch in flat colors: take from it nothing but the position and the size of each place; do not copy its flat colors, its simplified shapes or its emptiness.
+
+MAP RULES: one finished, full-bleed illustration for a game's chapter map screen: a wide landscape picture exactly twice as wide as it is tall (2:1), opaque, painted edge to edge, with no border, no frame and no scroll edges. The top 15% of the picture holds only soft, distant rooftops, treetops and hazy sky; the bottom 20% holds only calm water or plain stone paving, because buttons will be placed there. Keep the outer 8% on the left and right free of anything important, because narrow phones crop the sides. There is no writing of any kind anywhere: every lantern is completely plain; no signboards, plaques, couplets, banners or flags with writing; no map labels, no compass rose, no legend, no numbers.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: soft light coming from the upper left, changing as described above; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**挑图看什么**
+- 先把 `map_sketch.png` 的印章按 `layout.md` 第 7 节的数盖上去看：每枚小尖指着的东西对不对；印章和星星挡没挡住茶亭
+- 八处一眼分得开；缩到手机大小（932 宽）还认得出
+- 茶亭和第一章结尾那张是同一座：四根柱子、灰瓦、卷起来的竹帘、三张桌
+- 路走得通：桥真的落在街上，廊棚、石阶都在街边；船不碰岸
+- 画板是合着的、素的，上面没有画（第 6 天才说破）
+- 没有人、没有字；最下面两成只有水
+- 位置和草图差一点没关系，数跟着画改（`fx`、`fy`、`map_line.py` 里的 `SPOTS`）；差很多才重画
+
+#### E3-9　傍晚的河（备用，先不发）
+
+现在选的是「代码染色加几块亮灯」（样子见 `dusk_15plus.png`）。Fumi 看了觉得还是要画一张，再发这个。
+
+- 参考图（只放这一张）：`art_inbox/e1-3_river_empty_v1.png`；比例和它一样（3:1 横），不透明；画 2 张
+- 文件名：`art_inbox/e3-9_river_dusk_v1.png`、`_v2.png`
+
+```
+Repaint the reference image exactly as it is, with one single change: the time of day. It is now dusk on a clear late-autumn evening, shortly after sunset. The sky, the far houses, the trees and the paving are washed in soft dusty violet and muted blue-mauve, still light enough to see every shape clearly; nothing is black. The rice-paper windows of the houses glow warm yellow from inside, the open door of the teahouse shines with warm light, and its two round red lanterns are lit. Below every light a long, soft, broken golden reflection lies on the calm, darker green water. The near paving at the bottom stays a little lighter and warmer than the far bank.
+Everything else must stay exactly the same and in exactly the same place, line for line: the framing and proportions, every house, roof, window and door, the teahouse, the trees, the opposite street, both stone balustrades and every one of their posts, the flat jetty with its two wooden mooring posts at the left, the arched bridge with all its steps at the right, the reeds and the joints between the paving slabs. Do not move, add, remove, enlarge or redraw any object. There is nobody and no boat anywhere in the picture. No text anywhere.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: soft dusk light with warm window light; shadows are muted violet-brown, never black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+**怎么验对得齐**
+1. 缩到和 `e1-3` 一样大，切成 12×4 块，每块和白天那张各求一次边缘图，用相位相关量出挪了多少。
+2. 每块都 ≤ 1.5 像素（换算到游戏的 1864 格子）才算齐。重点看望柱、埠头的桩、桥的台阶：它们是切成三层的地方。
+3. 用同一套切法切三层，和白天的叠在一起来回切换，用眼看一遍。
+
+**对不齐怎么救**
+- 1.5～6 像素：照量出来的各块位移把图拉回去（PIL 的 `Image.transform(MESH)`），再验一遍。
+- 超过 6 像素、或者东西变了样：不用它的线条，只用它的颜色。把两张都模糊（半径约 24 像素），`白天 × 傍晚的模糊 ÷ 白天的模糊`，得到的图线条全是白天那张的，一个像素都不会挪；亮窗、倒影再照现在的办法盖上去。
+
+**代价**：多约 337 KB（后景 273、栏杆 43、台阶 21，照现在三层的大小估）；日落到点灯要两层叠着淡过去，那几十秒里多铺约 0.7 个画面。
+
+---
+
+### 22.2　人物（E3-20～E3-36）
+
+> 2026-12-24，给小克。格式照 `ART_PROMPTS.md` 第 21.4 节。`art_ref/` 里的人物、毛衣和大叔两套成品、阿舟拎篮子选中的 4 号，都打开看过。
+> `art_ref/painter_wait.png` 还没有，等 E3-20 挑好了再放进去。
+> 发卡用的表在 `art_list_people.md`。
+
+#### 0. 总表和共用的规矩
+
+| 批 | 编号 | 画什么 | 张数 | 等什么 |
+|---|---|---|---|---|
+| 一 | E3-20 | 画画姑娘·标准形象（甲、乙、丙三个不同的人，各 1 张） | 3 | 现在就能画 |
+| 一 | E3-26～29 | 学生妹妹（大衣）：走路、开心、不耐烦、生气走了 | 各 2 | 现在就能画 |
+| 一 | E3-30 | 学生妹妹（大衣）坐着（一排三个） | 2 | 现在就能画 |
+| 一 | E3-31 | 船伯：走路 | 2 | 现在就能画 |
+| 一 | E3-32 | 船伯坐着（一排四个：等着、稍微等久了、开心、慢慢喝） | 2 | 现在就能画 |
+| 一 | E3-33 | 船伯：站着开心 | 2 | 现在就能画 |
+| 一 | E3-34 | 船伯：空着手站着等（提议） | 2 | 现在就能画 |
+| 一 | E3-35 | 阿舟：在炉子边（甲扇火、乙看着火，各 2 张） | 4 | 现在就能画 |
+| 一 | E3-36 | 阿舟：快步走（去埠头、回来） | 2 | 现在就能画 |
+| 二 | E3-21～24 | 画画姑娘：走路、开心、不耐烦、生气走了 | 各 2 | `art_ref/painter_wait.png` |
+| 二 | E3-25 | 画画姑娘坐着画画（一排三个） | 2 | 同上 |
+
+第一批 27 张，第二批 10 张，一共 37 张。只有画画姑娘的动作要等。
+
+**怎么拼**（中间空一行，每段一字不改）：`内容段` + `REFERENCE 段` + `RULES 段` + `STYLE 段`，和 21.4 一样。
+- `RULES 段`：OBJECT 用 `ART_PROMPTS.md` 第 2 节的 OBJECT RULES；SHEET 用第 9 节的 SHEET RULES；只有 E3-32 用它自己下面写的 SHEET4 RULES。
+- `STYLE 段`：第 2 节的 STYLE。
+- 画画姑娘的 REFERENCE 段由两块拼成：【REF-姑娘】（甲、乙、丙选中哪个用哪个）空一格接【画板-背着】或【画板-用着】。
+
+**全部透明背景**（`transparent_background=true`）。站着的 2:3 竖，坐着的 3:2 横，E3-32 是 3:1 横。工具实际给的是 1199×1312、1774×887、2172×724 这几种，差不多就行。
+
+**处理以后多大**
+
+| 谁 | 站着（`tools/ch2_art.py` 的规格） | 坐着（一排图里「等着」那个的高） | `figures.ts` 的 `KIND_SIZE` |
+|---|---|---|---|
+| 画画姑娘 | `GROWN`（310 高），`center="feet"` | 300 | 0.97 改成 1（和小满、大叔一样是大人） |
+| 学生妹妹（大衣） | `CHILD`（280 高） | 270 | 0.9 不变 |
+| 船伯 | `HATTED`（350 高，连斗笠） | 335（连斗笠，头才和站着时一样大） | 1 不变，见第 4 节 |
+| 阿舟（炉子边、快步走） | `GROWN`（310 高），`center="feet"` | 没有 | 不是客人，不用 |
+
+**宽度有两条线**：排队的人从正中往两边各不超过 94（`dayLayout.ts` 的 `PAV_QUEUE_HALF`）；小对话里站在左边的人，贴图不超过约 188 宽（大叔现在就是 188）。画画姑娘背着画板，最容易超。
+
+**七个会同时出现的人怎么分得开**（缩小、黑白也要认得出）
+
+| 谁 | 主色 | 剪影上的记号 |
+|---|---|---|
+| 画画姑娘 | 藕荷紫（甲）／孔雀青（乙）／豆沙粉（丙），都没人用过 | 背上一块竖着的木画板；头发上插（夹）一支铅笔 |
+| 学生妹妹（大衣） | 砖红大衣 | 双马尾、橘黄头绳、书包；矮一截 |
+| 小满 | 豆绿上衣、棕围裙 | 一条侧辫垂在身前 |
+| 阿舟 | 灰青短褂、朱红腰带 | 短头发、裤脚卷起、蒲扇 |
+| 船伯 | 深蓝棉袄 | 斗笠戴头上、大白胡子、腰上铜铃 |
+| 挑担大叔 | 赭黄短褂 | 斗笠背在背上、白毛巾 |
+| 奶奶／小哥／外婆 | 蓝底碎花／浅蓝衬衫／深栗色 | 不变 |
+
+---
+
+#### 1. 画画姑娘：标准形象（E3-20）
+
+二十二三岁，沿着江南的河到处写生，爱看景，慢悠悠的。
+
+**先想清楚的几件事**
+- **画板多大**：现实里的八开画板（约 45×30 厘米）。长边约是她身高的三分之一不到，正好从肩膀到胯。
+- **走路怎么背**：竖着平贴在背上，一条宽布带斜挎在身前，两只手空着。画纸夹在朝背的那一面，不会蹭脏，我们看到的是光木板的背面，不用操心纸上画了什么。露出来的宽度只有头的三分之一。
+- **坐着靠在哪**：从背上取下来，横着放。下边搁在大腿上，上边往前倾，靠在桌沿上（桌子不画）。这是写生的人最常见的坐法。
+- **笔在哪只手**：右手，也就是画面左边那只。坐着的图在游戏里不翻面，所以她一直是右手画。站着的图会左右翻，所以站着、走路时手里不拿笔。
+- **桌上放得下茶点吗**：放得下，用现成的图量过，见 `_board_table.png`。桌面线在她脚底往上 117 单位的地方，画板下半截藏在桌子后面，露出来约 50 高、96 宽。她最多三样（两样点心加续的红茶），摆在画板前面，像真的放在桌上。上边不能高过胸口，不然挡脸。
+- **为什么有一支笔在头发上**：没有画板的时候（比如只看得到头）也认得出她是画画的。坐着画画用的是另一支，头发上那支不动。
+
+- 参考图（按顺序）：`art_inbox/c6b-1_worker_wait_v3.png`、`art_ref/xiaoman.png`
+- OBJECT，透明，2:3 竖。甲、乙、丙**各画 1 张**
+- 文件名：甲 `art_inbox/e3-20_painter_wait_v1.png`，乙 `_v2.png`，丙 `_v3.png`
+
+【REF-新姑娘】（三条共用）
+```
+REFERENCE: The two attached images show other characters from the same game. Match them exactly in art style and in proportions: the same chibi build, in which the head with its hair takes up about one third of the total height; the same face style with big gentle brown eyes and soft rosy cheeks; the same soft watercolor washes and rice-paper grain; the same thin dark tea-brown outline weight; the same warm upper-left afternoon light; the same warm, muted palette. Match their viewing angle exactly too: the body turned three-quarters toward the right side of the picture, the face looking toward the right and very slightly upward. Do NOT copy either of them: draw a completely different person, with a different face, different hair and different clothes. In particular she must not be mistaken for the young woman in the second image: no braid, no apron, no sage-green blouse, no cloth in her hands.
+```
+
+##### E3-20甲　高丸子头，铅笔当簪子，藕荷紫长外套（我推荐这个）
+丸子头在一群人里只有她有，缩到很小也认得出；紫色没人用过，和红大衣、蓝棉袄放在一起都不混。
+```
+An original chibi character: a quiet, friendly young woman of about twenty-two who travels along the rivers of Jiangnan to sketch old bridges and boats, and who forgets the time when she looks at a beautiful view. She is clearly a grown young woman, not a schoolgirl: as tall as the two characters in the references, slender, with longer arms and legs than a child. She has a soft oval face, completely smooth skin without any lines, slim, gently curved eyebrows, and calm brown eyes that look dreamily into the distance, with a soft, warm smile.
+Her hair is black-brown. All of it is gathered up into one loose, round bun that sits high at the back of her head, its top only slightly higher than the top of her head. One plain wooden pencil with ochre-yellow paint is pushed straight through the bun like a hairpin, with both ends sticking out clearly. A few soft, short strands fall in front of her ear and over her forehead. No fringe, no braid, no pigtails, no ribbon, no hat, no beret, no glasses, no earrings.
+She wears clean, simple clothes for a cool, dry day in November: a loose, straight coat of soft, smooth woollen cloth in dusty mauve, a muted greyish purple, plain and without any pattern, reaching to just above her knees and closed at the front with three large round buttons covered in the same cloth, with a small flat collar and long sleeves; the soft rolled collar of a cream-white top shows at her neck; straight dark charcoal-grey trousers; plain dark-brown leather lace-up shoes.
+On her back she carries her drawing board: a thin, flat, rectangular board of pale honey-colored wood with slightly rounded corners, standing upright with its long side vertical. Its long side is a little less than one third of her total height, so that it reaches from her shoulders down to her hips; its short side is about three quarters of the long side. It lies flat against her back. Some sheets of cream-white paper are clipped to the side that faces her back, so from outside we see only the plain wooden back of the board, the thin cream edges of the paper along its rim and two small brass clips at its top edge. Nothing is drawn, painted or written on the board. Because she is turned three-quarters, the board is seen at a steep angle, and it stands out behind her back at the left side of the picture by only about one third of the width of her head. One wide, plain strap of natural linen, fixed to the board, runs diagonally across her chest, from her shoulder at the right side of the picture to her hip at the left side, and holds the board firmly on her back.
+Full body, standing at ease with her feet a small, comfortable distance apart, both flat on the ground, her weight even and her back straight. The hand at the left side of the picture rests lightly on the strap in front of her chest; her other arm hangs relaxed beside her body with the hand open and empty. She holds nothing in her hands. Relaxed, natural and believable: exactly how a real young woman stands while she enjoys a view. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, both feet fully visible.
+```
+
+##### E3-20乙　齐下巴短发，铅笔夹在耳朵上，孔雀青短外套
+利落一点。短直发别人都没有。青色要比小满、阿舟的绿更蓝更深。
+```
+An original chibi character: a quiet, friendly young woman of about twenty-two who travels along the rivers of Jiangnan to sketch old bridges and boats, and who forgets the time when she looks at a beautiful view. She is clearly a grown young woman, not a schoolgirl: as tall as the two characters in the references, slender, with longer arms and legs than a child. She has a slightly pointed, delicate face, completely smooth skin without any lines, straight, soft eyebrows, and bright, observant brown eyes that study the view in the distance, with a small, contented smile.
+Her hair is black-brown, straight and smooth, cut in a neat bob that ends exactly at her chin with an even edge. It is parted at the side; on the side nearer to us it is tucked behind her ear, so that the whole ear is visible. One plain wooden pencil with ochre-yellow paint is tucked behind that ear, with its front end pointing toward her temple. No fringe across the whole forehead, no braid, no pigtails, no bun, no ribbon, no hat, no beret, no glasses, no earrings.
+She wears clean, simple clothes for a cool, dry day in November: a short, roomy, straight jacket of soft corduroy in deep peacock teal, a dark blue-green that is clearly bluer and deeper than the blouse in the second reference, plain and without any pattern, reaching to her hips, buttoned up with four round brown buttons, with a small pointed collar, long sleeves and two large patch pockets; the soft rolled collar of a cream-white top shows at her neck; loose, straight oatmeal-beige woollen trousers turned up once at the ankles; plain brown leather lace-up shoes.
+On her back she carries her drawing board: a thin, flat, rectangular board of pale honey-colored wood with slightly rounded corners, standing upright with its long side vertical. Its long side is a little less than one third of her total height, so that it reaches from her shoulders down to her hips; its short side is about three quarters of the long side. It lies flat against her back. Some sheets of cream-white paper are clipped to the side that faces her back, so from outside we see only the plain wooden back of the board, the thin cream edges of the paper along its rim and two small brass clips at its top edge. Nothing is drawn, painted or written on the board. Because she is turned three-quarters, the board is seen at a steep angle, and it stands out behind her back at the left side of the picture by only about one third of the width of her head. One wide, plain strap of natural linen, fixed to the board, runs diagonally across her chest, from her shoulder at the right side of the picture to her hip at the left side, and holds the board firmly on her back.
+Full body, standing at ease with her feet a small, comfortable distance apart, both flat on the ground, her weight even and her back straight. The hand at the left side of the picture rests lightly on the strap in front of her chest; her other arm hangs relaxed beside her body with the hand open and empty. She holds nothing in her hands. Relaxed, natural and believable: exactly how a real young woman stands while she enjoys a view. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, both feet fully visible.
+```
+
+##### E3-20丙　蓬松的及肩卷发，豆沙粉针织开衫，长裙
+最温柔的一个。粉色和学生妹妹的砖红要并排看一眼，别太近。
+```
+An original chibi character: a quiet, friendly young woman of about twenty-two who travels along the rivers of Jiangnan to sketch old bridges and boats, and who forgets the time when she looks at a beautiful view. She is clearly a grown young woman, not a schoolgirl: as tall as the two characters in the references, slender, with longer arms and legs than a child. She has a soft heart-shaped face, completely smooth skin without any lines, fine, gently arched eyebrows, and warm brown eyes with slightly lowered lids that look dreamily into the distance, with a soft, gentle smile.
+Her hair is black-brown, thick, fluffy and softly wavy. She wears it loose; it ends at her shoulders and swings outward a little at the ends. It is parted at the side and swept away from her forehead. One plain wooden pencil with ochre-yellow paint is tucked behind the ear that is nearer to us, with its front end pointing toward her temple. No fringe across the whole forehead, no braid, no pigtails, no bun, no ribbon, no headband, no hat, no beret, no glasses, no earrings.
+She wears clean, simple clothes for a cool, dry day in November: a soft, warm, hip-length cardigan in dusty rose, a pale, greyish pink like sweet bean paste mixed with milk, in a fine, smooth, plain knit without cables or patterns, buttoned up with four small round wooden buttons, with long sleeves; a small, flat, cream-white collar shows at her neck; below the cardigan a plain, long oatmeal-cream skirt of heavy cotton falls straight down to her ankles; plain brown leather ankle boots.
+On her back she carries her drawing board: a thin, flat, rectangular board of pale honey-colored wood with slightly rounded corners, standing upright with its long side vertical. Its long side is a little less than one third of her total height, so that it reaches from her shoulders down to her hips; its short side is about three quarters of the long side. It lies flat against her back, below her hair. Some sheets of cream-white paper are clipped to the side that faces her back, so from outside we see only the plain wooden back of the board, the thin cream edges of the paper along its rim and two small brass clips at its top edge. Nothing is drawn, painted or written on the board. Because she is turned three-quarters, the board is seen at a steep angle, and it stands out behind her back at the left side of the picture by only about one third of the width of her head. One wide, plain strap of natural linen, fixed to the board, runs diagonally across her chest, from her shoulder at the right side of the picture to her hip at the left side, and holds the board firmly on her back.
+Full body, standing at ease with her feet a small, comfortable distance apart, both flat on the ground, her weight even and her back straight. The hand at the left side of the picture rests lightly on the strap in front of her chest; her other arm hangs relaxed beside her body with the hand open and empty. She holds nothing in her hands. Relaxed, natural and believable: exactly how a real young woman stands while she enjoys a view. Clear, readable silhouette and facial expression that stay recognizable when shown about 150 points tall on a phone. Character design sheet clarity, both feet fully visible.
+```
+
+- **用法**：贴图 `painter_wait`；第 6 天小对话的头像也是它。选中的放一份到 `art_ref/painter_wait.png`。
+- **舒服吗**：舒服。一手搭着背带看风景，板子的重量在肩上，两只脚站平。
+- **审图**
+  - 缩到 310 高，和学生妹妹大衣、小满、阿舟并排：是不是一眼四个人；看着是二十出头，不像中学生，也不像小满换了衣服。
+  - 画板贴着背，不能浮着、不能插在肩膀里；背带真的连到板子上；板子上没有字、没有画。
+  - 从两脚正中到画板最外沿，缩小以后不超过 94；整张不超过 188 宽。
+  - 甲：丸子头高出头顶多少。高出不到 10 单位就不管；再多，几张站姿统一用高一点的规格（例如 `(325, 6, 5)`，坐着的也加同样多），不然她的脸会比别人小一圈。不要用 `BODY_ROWS` 单独改，几张图会不一样高。
+- **请 Fumi 先挑**：阿舟就是先画了动作、Fumi 再换号，结果重画了 6 张。这次 3 张先给 Fumi 看，定了再发第二批。
+
+---
+
+#### 2. 画画姑娘的动作（第二批，等 E3-20）
+
+站着的四条是 OBJECT，2:3 竖；坐着的是 SHEET，3:2 横。都透明，各画 2 张。
+参考图（按顺序）：`art_ref/painter_wait.png`、`art_ref/grandma_happy.png`（只当画风参考）；E3-25 再加 `art_inbox/c8-1_stool_v1.png`（凳子）。
+
+**挑好以后先对一遍文字**：下面是照提示词写的，选中的那张要是不一样（扣子几颗、背带朝哪边），改文字，不改图。
+
+【REF-姑娘甲】
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same quiet, friendly young woman of about twenty-two with the same soft oval face, smooth skin and calm brown eyes, the same black-brown hair gathered into one loose, round bun high at the back of her head with the same ochre-yellow pencil pushed through it and a few short loose strands beside her face, the same plain dusty-mauve woollen coat to just above the knees with three large cloth-covered buttons, the same cream-white rolled collar, the same straight charcoal-grey trousers and the same dark-brown leather lace-up shoes; the same colors, line style, height and proportions. No hat, no beret. The pencil in her hair always stays where it is. The second reference image is another character from the same game and is for art style only.
+```
+【REF-姑娘乙】
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same quiet, friendly young woman of about twenty-two with the same delicate face, smooth skin and bright, observant brown eyes, the same straight black-brown bob that ends at her chin, parted at the side and tucked behind the ear nearer to us, with the same ochre-yellow pencil behind that ear, the same plain hip-length corduroy jacket in deep peacock teal with four round brown buttons and two large patch pockets, the same cream-white rolled collar, the same loose oatmeal-beige trousers turned up once at the ankles and the same brown leather lace-up shoes; the same colors, line style, height and proportions. No hat, no beret. The pencil behind her ear always stays where it is. The second reference image is another character from the same game and is for art style only.
+```
+【REF-姑娘丙】
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same quiet, friendly young woman of about twenty-two with the same soft heart-shaped face, smooth skin and warm brown eyes, the same loose, fluffy, softly wavy black-brown hair that ends at her shoulders, parted at the side, with the same ochre-yellow pencil behind the ear nearer to us, the same plain, finely knitted dusty-rose cardigan with four small wooden buttons, the same small cream-white collar, the same plain, straight oatmeal-cream skirt down to her ankles and the same brown leather ankle boots; the same colors, line style, height and proportions. No hat, no beret. The pencil behind her ear always stays where it is. The second reference image is another character from the same game and is for art style only.
+```
+【画板-背着】（E3-21～24）
+```
+She carries her drawing board exactly as in the first reference image: the same thin rectangular board of pale honey-colored wood with two small brass clips and thin cream paper edges, upright and flat against her back, standing out behind her at the left side of the picture by exactly as much as in the reference, held by the same wide linen strap running diagonally across her chest. Nothing is drawn or written on it. She holds no pencil and no paper in her hands.
+```
+【画板-用着】（E3-25）
+```
+This time the drawing board is NOT on her back and there is no strap across her chest: she has taken the board off and is using it, as described above. It is the same thin rectangular board of pale honey-colored wood with two small brass clips and thin cream paper edges as in the first reference image. The last attached reference image is the stool she sits on.
+```
+
+##### E3-21　走路（进门、离开）
+- 文件名：`art_inbox/e3-21_painter_walk_v1.png`、`_v2.png`
+```
+Only her pose and expression change: she is strolling in from the bridge without any hurry, enjoying the view, caught in the middle of one short, easy step: the front foot is set down in front of her, the heel of the back foot is just lifting off the ground. Her back is straight. The hand at the left side of the picture holds the strap in front of her chest; her other arm swings a little, with the hand open and empty. The drawing board stays flat against her back and does not swing. She looks ahead and slightly upward to the right with quiet delight and a warm smile. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, both feet fully visible. No motion lines.
+```
+- **用法**：贴图 `painter_walk`，310 高，按两脚正中对齐。
+- **舒服吗**：舒服，散步的步子，一手扶背带，板子不晃。
+- **审图**：步子小；板子和标准形象露出一样宽。
+
+##### E3-22　站着开心（备用）
+- 文件名：`art_inbox/e3-22_painter_happy_v1.png`、`_v2.png`
+```
+Only her pose and expression change: she is happily touched by something lovely. Her eyes are closed in gentle, happy crescents, she laughs softly with her mouth open, and her cheeks are rosy. Both hands are brought together in front of her upper chest, one laid over the other, close to her body and just in front of the strap, with relaxed shoulders. She stands with her feet a small distance apart, both flat on the ground, her back straight. Exactly two hands, each with a thumb and four fingers. Full body, standing, the same three-quarter view as the reference, both feet fully visible.
+```
+- **用法**：贴图 `painter_happy`，310 高。店里开心时都坐着，这张备用（对话也能用）。
+- **舒服吗**：舒服，两手叠在胸口，胳膊贴着身子。
+
+##### E3-23　站着不耐烦（在檐下排队等久了）
+- 文件名：`art_inbox/e3-23_painter_impatient_v1.png`、`_v2.png`
+```
+Only her pose and expression change: she has waited for a while and is a little worried that the lovely light will be gone before she can draw. Her eyebrows are raised and drawn together a little, her lips are pushed forward in a very small pout, and she looks toward the right as if checking whether a seat is free. The hand at the left side of the picture holds the strap in front of her chest; her other hand rests loosely on her hip. She stands upright with a little more weight on one leg, both feet flat on the ground. Restless but gentle, not angry. Full body, standing, the same three-quarter view as the reference, both feet fully visible. No motion lines, no sweat drops, no symbols.
+```
+- **用法**：贴图 `painter_impatient`，310 高。
+- **舒服吗**：舒服，排队的人就这样，重心换到一条腿上，一手松松叉着腰。
+
+##### E3-24　生气走了（只在普通模式出现；温和）
+- 文件名：`art_inbox/e3-24_painter_angry_v1.png`、`_v2.png`
+```
+Only her pose and expression change: she cannot wait any longer and is leaving, disappointed. Her head is lowered a little, her eyebrows are tilted, and her mouth is a small, sad frown. She is taking a small, slow step toward the right side of the picture: the front foot is on the ground, the heel of the back foot is just lifting. Both hands hold the strap in front of her chest. Clearly disappointed but gentle, not furious, no tears. Full body, the same three-quarter view as the reference, both feet fully visible. No motion lines, no symbols.
+```
+- **用法**：贴图 `painter_angry`，310 高。
+- **舒服吗**：舒服，两手抓着背带低头走，是真人失望时的样子。
+
+##### E3-25　坐着画画：等着、不耐烦、开心（一张图里三个）
+SHEET，3:2 横。
+- 文件名：`art_inbox/e3-25_painter_sit_v1.png`、`_v2.png`
+- REFERENCE 段用【REF-姑娘】+【画板-用着】
+```
+Draw her three times side by side in one row, as a pose sheet. In all three drawings she sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting upright and comfortably, facing the viewer with a slight three-quarter turn toward the right side of the picture, her knees close together, both feet flat on the ground side by side, as if sitting at a low tea table that faces the viewer (do not draw the table).
+THE DRAWING BOARD: it is turned so that its long side is horizontal, and it is about as wide as her shoulders. Its lower edge rests on her thighs, close to her body. From there the board slopes up and forward, away from her and toward the viewer, as if its back were leaning on the edge of the table in front of her. The paper is on the side that faces her, so we look at the plain wooden back of the board, with the thin cream edge of the paper and the two small brass clips along its top edge. The top edge reaches only up to the middle of her chest: her collar, her shoulders and her whole face stay completely free. It is clearly a wooden drawing board with visible wood grain; it does not look like a book, a tray or a computer. Its strap is folded away behind it and cannot be seen. Nothing is drawn or written on the side we see.
+HER HANDS: the hand at the right side of the picture holds the board steady at its upper right corner, with the four fingers folded over the top edge toward us. The other hand, at the left side of the picture, holds a second ochre-yellow pencil in the normal way for drawing. Exactly two hands.
+Her hips, legs, feet, the stool, the drawing board and the hand that holds the board are identical in all three drawings, and her head is at the same height in all three; only her face, the turn of her head and the hand with the pencil change.
+Left: absorbed in her drawing while she waits. Her eyes look down at the paper, but they are still open and clearly visible, and her head is bent only very slightly; a soft, contented smile. The pencil hand is drawing on the upper left part of the paper: the hand and most of the pencil are clearly visible just above the top edge of the board, with the tip of the pencil pointing down behind the edge.
+Middle: she has stopped drawing and looks up toward the right, as if checking on the counter. Her eyebrows are raised and drawn together a little, and her lips are pushed forward in a very small pout. The pencil hand is lifted, and the blunt end of the pencil rests lightly against her chin. A little impatient, not angry.
+Right: delighted because her treats have arrived. Her eyes are closed in gentle, happy crescents, she laughs softly with her mouth open, and her cheeks are extra rosy. The pencil hand is lifted to the height of her shoulder at the left side of the picture, close to her body, the pencil held loosely between her fingers.
+In all three drawings the pencil hand is clearly above the top edge of the board. No motion lines, no symbols.
+```
+- **用法**：切三块 `painter_sit_wait`、`painter_sit_impatient`、`painter_sit_happy`；等着那个从头顶到脚底 300。
+- **舒服吗**：舒服。板子的重量在腿上和桌沿上，左手只是扶着，右手画；抬笔的手贴着身子，不举高。
+- **审图**
+  - 等着那个的头不能低太多：整排按她的高度缩，头低了整排人会变大。
+  - 画板三个一样高一样斜。上边在桌面线上面约 50（脚底往上 165～170），不挡下巴。
+  - 像不像画板。最怕像笔记本电脑：看木纹、夹子、纸边三样在不在，再看笔有没有露出来。
+  - 一共两只手；扶板子那只手的手指是弯过来搭在板沿上的，不是贴在板子前面。
+  - 头发上那支笔还在；背上没有第二块板子，胸前没有背带。
+  - 拼上桌子和三样茶点看一眼（照 `_board.py`）。
+
+---
+
+#### 3. 学生妹妹（大衣）（E3-26～30）
+
+**姿势直接照毛衣那一套选中的图**：走路 e2-48 v2、开心 e2-49 v1、不耐烦 e2-50 v1、生气 e2-51 v2、坐着 e2-52 v2（查过 `tools/ch2_art.py` 的 `PICKS`）。毛衣那套已经是裤袜、坐着膝盖并拢，比第一章的夏装更接近，而且坐着三个本来就在同一张里，凳子不会跳。
+
+站着的四条是 OBJECT，2:3 竖；坐着的是 SHEET，3:2 横。都透明，各画 2 张。参考图第 1 张都是 `art_ref/student_coat.png`，第 2 张写在各条里。
+
+【REF-妹妹大衣】
+```
+Use the first attached reference image as the character model. Draw exactly the same girl in exactly the same clothes: the same cheerful middle-school girl with the same round face, big sparkling brown eyes, rosy cheeks and straight fringe, the same fluffy dark-brown hair in two short, bouncy low pigtails tied with apricot-orange ribbons, the same warm brick-red duffel coat of thick, smooth woollen cloth, closed at the front and reaching to the middle of her thighs, with its hood lying flat at the back of her neck above the backpack, exactly three golden wooden toggles on cream cord loops down the front and two patch pockets with flaps, the same cream-white ribbed roll collar at her neck, the same cream-white ribbed cuffs peeking out of the coat sleeves, the same navy-blue pleated skirt of which only a narrow, even strip shows below the hem of the coat, the same tights, the same round-toed warm-brown leather ankle boots with a small strap and a brass buckle, and the same small apricot-colored canvas backpack on both shoulders with the little golden osmanthus-flower charm with a green leaf; the same colors, line style and proportions. Only the collar and the cuffs are knitted. Her tights are ordinary smooth, opaque, fine-knit school tights in one flat, even color, soft warm black, like dark charcoal with a hint of brown: completely plain and matte, with no knitted texture, no ribs, no lines, no folds and no socks, running without a break from under the skirt straight down into the boots.
+The second attached reference image shows the same girl on a warmer day, in a sweater and a scarf. Take ONLY the pose, the facial expression, the viewing angle and the size of the figure from it. Do NOT take any clothing from it: no scarf, no cable-knit sweater, no wide uncovered skirt, no canvas shoes with laces.
+```
+
+##### E3-26　走路（进门）
+- 参考图第 2 张：`art_inbox/e2-48_student_sweater_walk_v2.png`
+- 文件名：`art_inbox/e3-26_student_coat_walk_v1.png`、`_v2.png`
+```
+She is running in happily after school, in the same pose as the girl in the second reference image: caught in mid-step with her front leg stretched forward and her back foot lifted off the ground behind her, both hands holding her backpack straps, her pigtails bouncing, a bright, excited, open-mouthed smile as if she can already smell the sweets. The coat is thick and heavy: it stays closed, swings only a little at the hem and covers her thighs; the hood stays flat at the back of her neck. Nothing flutters behind her. Full body, facing and moving toward the right side of the picture, both feet fully visible. No motion lines.
+```
+- **用法**：贴图 `student_coat_walk`，`CHILD`，280 高。
+- **舒服吗**：小孩子跑两步，和毛衣那张一样的姿势，Fumi 看过没问题。
+
+##### E3-27　开心（站着，备用）
+- 参考图第 2 张：`art_inbox/e2-49_student_sweater_happy_v1.png`
+- 文件名：`art_inbox/e3-27_student_coat_happy_v1.png`、`_v2.png`
+```
+She is overjoyed because her sweets have arrived, in the same pose as the girl in the second reference image: eyes closed in big happy crescents, a wide open-mouthed smile, extra rosy cheeks, both hands raised in front of her shoulders in two small cheering fists. The cream ribbed cuffs sit at her wrists, and all three toggles of the coat can be seen between her two forearms. Her feet stand exactly as in the second reference image. Full body, standing, the same three-quarter view, both feet fully visible.
+```
+- **用法**：贴图 `student_coat_happy`。
+- **舒服吗**：舒服，两只小拳头举在肩前，胳膊贴着身子。
+
+##### E3-28　不耐烦（等久了）
+- 参考图第 2 张：`art_inbox/e2-50_student_sweater_impatient_v1.png`
+- 文件名：`art_inbox/e3-28_student_coat_impatient_v1.png`、`_v2.png`
+```
+She has waited a bit too long and is getting impatient in a childish, cute way, in the same pose as the girl in the second reference image: cheeks puffed up, lips pushed into a small pout, eyebrows drawn together, looking up toward the right as if peering at the counter, one hand holding a backpack strap and the other hand laid flat on her tummy, on the outside of the closed coat, because she is hungry. Her forehead stays smooth, without any lines. Still sweet and polite, not angry. Full body, standing, the same three-quarter view, both feet fully visible.
+```
+- **用法**：贴图 `student_coat_impatient`。
+- **舒服吗**：舒服，站直了摸肚子。
+- **审图**：毛衣那张眉心有几道细线，这次写了额头要光滑，放大看一眼。
+
+##### E3-29　生气走了（只在普通模式出现；温和，有点委屈）
+- 参考图第 2 张：`art_inbox/e2-51_student_sweater_angry_v2.png`
+- 文件名：`art_inbox/e3-29_student_coat_angry_v1.png`、`_v2.png`
+```
+She has to leave because she waited too long and is disappointed, in the same pose as the girl in the second reference image: her head droops forward so that her chin almost touches the cream roll collar, her eyebrows are lowered and tilted, her mouth is a small, wavy pout, one tiny tear stands in the corner of each eye but no tears run down her cheeks, and both hands hold her backpack straps in front of her chest. Her forehead stays smooth, without any lines. Clearly unhappy but gentle, not furious. Full body, standing, turned toward the right side of the picture, both feet fully visible.
+```
+- **用法**：贴图 `student_coat_angry`。
+- **舒服吗**：舒服，低着头抓紧书包带，站得稳。
+
+##### E3-30　坐着：等着、不耐烦、开心（一张图里三个）
+SHEET，3:2 横。参考图第 2 张：`art_inbox/e2-52_student_sweater_sit_v2.png`（三个姿势和凳子都在里面，不另外带凳子）。
+- 文件名：`art_inbox/e3-30_student_coat_sit_v1.png`、`_v2.png`
+- REFERENCE 段：【REF-妹妹大衣】的**第一段**照抄，第二段换成这一段：
+```
+The second attached reference image shows the same girl on a warmer day, in a sweater and a scarf, sitting on a wooden stool three times. Take ONLY the three poses, the facial expressions, the viewing angle, the size of the figures and the stool from it, in the same order from left to right. Do NOT take any clothing from it: no scarf, no cable-knit sweater, no wide uncovered skirt, no canvas shoes with laces.
+```
+- 内容段：
+```
+Draw her three times side by side in one row, as a pose sheet. In all three drawings she sits on the same small, low, round wooden stool as in the second reference image, at exactly the same size and in exactly the same place on the stool: sitting neatly and properly, facing the viewer with a slight three-quarter turn toward the right side of the picture, both knees pressed together, both feet flat on the ground side by side, her backpack still on her back, as if sitting at a low tea table that faces the viewer (do not draw the table). Her coat stays closed. Its lower part lies smoothly over both thighs, and a narrow, even strip of the navy-blue pleated skirt shows below its hem and covers both knees, so that below the skirt only her lower legs in the smooth, plain tights can be seen. Her lower legs, both boots and the feet of the stool are completely inside the picture. Her hips, coat, skirt, legs, feet, backpack and the stool are identical in all three drawings, and the seat of the stool is at exactly the same height in all three; only her face, head tilt and arms change. Left: waiting eagerly and happily, both hands resting together on her knees, a bright, excited, open-mouthed smile. Middle: getting impatient in a cute way, cheeks puffed up in a small pout, eyebrows drawn together, a smooth forehead without lines, her chin resting on both fists just above the cream roll collar, her elbows on her knees. Right: overjoyed after her sweets are served, eyes closed in big happy crescents, a wide open-mouthed smile, extra rosy cheeks, both hands raised in two small cheering fists at shoulder height. In the middle and right drawings her hands are clearly at chest or face height.
+```
+- **用法**：切三块 `student_coat_sit_wait`、`_impatient`、`_happy`，270 高。
+- **舒服吗**：舒服，和毛衣那张同一个坐法；大衣厚，盖在腿上，不会往上翻。
+- **审图**：大衣下摆、裙边盖住膝盖；裤袜没有毛线纹；三个凳面一样高；凳脚最外沿缩小后约 121～123。
+
+**整套要注意**
+- 站着「等着」不用画，就是 `art_ref/student_coat.png`，贴图 `student_coat_wait`，也是小对话的头像。
+- 每张都数一遍：牛角扣三颗；帽子在书包上面；靴子有扣带；**没有围巾**（第 2 张参考图里有，最容易带进来）。
+
+---
+
+#### 4. 船伯上岸当客人（E3-31～34）
+
+**斗笠一直戴着**。河上那个他、小对话里那个他都戴着，走上岸才一眼认得出是同一个人；摘了要另外想一套发型，剧情插图也得跟着对。四面敞开的亭子，坐下不摘也说得通。
+气泡会盖住斗笠尖的一小块，脸不受影响（拼过，见 `_hat_bubble.png` 中间那个）。不建议为他把气泡抬高：抬 37 就钻到上面的提示条底下去了。
+
+**铜铃**：每张只有一只，用红绳挂在腰带上，照 `art_ref/boatman_wait.png`（看得见铃舌）。坐着时铃在桌面线附近，会被桌子和碟子挡住大半，所以要靠走进来那一段让人看见。
+
+参考图（按顺序）：`art_ref/boatman_wait.png`、`art_ref/grandma_happy.png`（只当画风参考）；E3-32 再加 `art_inbox/c8-1_stool_v1.png`。各画 2 张，都透明。
+
+【REF-船伯】
+```
+Use the first attached reference image as the character model. Draw exactly the same character: the same old river boatman of about seventy with the same kind, tanned face and gently narrowed brown eyes, the same long, thick, snow-white eyebrows that droop at their outer ends, the same full, soft, rounded, snow-white beard and moustache, as wide as his face and reaching down to the top of his chest, the same white hair above his ear, the same cone-shaped woven bamboo hat on his head, tipped slightly back so that his whole face and both eyebrows are visible, the same thick, softly padded, plain dark navy-blue jacket with a small stand-up collar, dark cloth frog buttons and cream inner cuffs, the same dark-grey cloth belt knotted toward the right side of the picture with two hanging ends, the same loose charcoal-grey trousers gathered at the ankles, and the same black cloth shoes with white soles; the same colors, line style and proportions. Exactly one small old brass bell hangs on a short red cord from his belt, to the left of the knot, exactly as in the reference; there is no second bell. The beard and the eyebrows are clean white, never yellow. No more wrinkles than in the reference. No oar, no pipe, no walking stick. The second reference image is another character from the same game and is for art style only.
+```
+
+##### E3-31　走路（上岸进亭子、喝好了离开）
+- OBJECT，2:3 竖。文件名：`art_inbox/e3-31_boatman_walk_v1.png`、`_v2.png`
+```
+Only his pose changes, and his hands are empty: he does not hold a bowl. He has just stepped ashore and walks in slowly and steadily, like a man who has spent his life on a rocking boat, caught in the middle of one short step: the front foot is flat on the ground, the heel of the back foot is just lifting. His shoulders are very slightly rounded with age. Both arms hang down relaxed at his sides and swing only a little, with the hands loosely closed. The little brass bell hangs straight down from his belt and is completely visible, not hidden by an arm or by the belt ends. He looks ahead to the right with a calm, small smile. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, both feet fully visible. No motion lines.
+```
+- **用法**：贴图 `boatman_walk`，`HATTED`，`center="feet"`。
+- **舒服吗**：舒服，老人家的小步子，两臂自然垂着。
+- **审图**：铃看不看得见；步子别大。
+
+##### E3-32　坐着：等着、稍微等久了、开心、慢慢喝（一张图里四个）
+3:1 横。
+- 文件名：`art_inbox/e3-32_boatman_sit_v1.png`、`_v2.png`
+- REFERENCE 段用【REF-船伯】，后面空一格接这一句：
+```
+The last attached reference image is the stool he sits on.
+```
+- 内容段：
+```
+Draw him four times side by side in one row, as a pose sheet. In all four drawings he sits on the same small, low, round wooden stool shown in the last reference image, at exactly the same size and in exactly the same place on the stool: sitting comfortably and steadily, facing the viewer with a slight three-quarter turn toward the right side of the picture, his knees about a hand's width apart, both feet flat on the ground side by side, the bamboo hat on his head, the little brass bell hanging at the front of his belt, as if sitting at a low tea table that faces the viewer (do not draw the table). His lower legs, both feet and the feet of the stool are completely inside the picture. His hips, legs, feet, belt, bell and the stool are identical in all four drawings, and his head and hat are at the same height in all four; only his face and arms change.
+First from the left: waiting calmly, both hands resting on his knees, looking toward the right with a small, patient smile. His hands are empty.
+Second: still in a good mood, only a little curious whether his ginger tea is ready. He looks toward the right with one white eyebrow raised a little, the same small smile, one hand slowly stroking his beard, the other hand resting on his knee. Not annoyed at all, no frown.
+Third: warmed through by a good bowl of tea. His eyes are closed in happy crescents, and he laughs warmly with his mouth open between moustache and beard. One hand is laid flat on his chest, just below his beard, the other hand rests on his knee. His hands hold nothing.
+Fourth: drinking slowly. He holds one wide, low bowl of coarse ochre-brown pottery, the same bowl as in the first reference image, in both hands, with his upper arms close to his body, and has raised it to his mouth. The rim of the bowl touches his lower lip just below the moustache, the bowl is tilted only slightly, and it covers a part of his beard. His eyes are half closed with contentment. We see the bowl from the side, not what is inside. Only this fourth drawing has a bowl.
+No motion lines, no steam, no symbols.
+```
+- RULES 段（代替 SHEET RULES）【SHEET4 RULES】：
+```
+SHEET RULES: exactly four separate figures of the same character in one row, evenly spaced, at exactly the same size, with about 8% empty margin on every side and clear empty space between them; nothing cut off by the edges; each figure, together with its stool, has its own clean, closed dark tea-brown outline. No cast shadow, no ground, no floor, no table, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+```
+- **用法**：切四块 `boatman_sit_wait`、`boatman_sit_impatient`、`boatman_sit_happy`、`boatman_sit_sip`；等着那个连斗笠 335 高。
+- **舒服吗**：舒服。手搁膝盖、捋胡子、手按胸口、两手捧碗胳膊夹着身子，都是老人家坐着喝茶的样子。
+- **审图**：四个凳子、腿、斗笠一样高；第二个不能皱眉；喝茶的碗挨着嘴，不是端在胸口；每人只有一只铃；只有第四个有碗。
+- **退路**：四个画不匀（少一个、大小不一）就改成一排三个（去掉 `Fourth`，用第 9 节的 SHEET RULES，3:2），慢慢喝的那张另发一条「改图」：以挑中的那张为底，只把左边那个的胳膊换成捧碗喝。
+
+##### E3-33　站着开心
+- OBJECT，2:3 竖。文件名：`art_inbox/e3-33_boatman_happy_v1.png`、`_v2.png`
+```
+Only his face and his arms change, and he does not hold a bowl. He is warm and content after a good bowl of tea: his eyes are closed in happy crescents, and he laughs warmly with his mouth open between moustache and beard. One hand strokes the lower end of his beard; his other arm hangs relaxed beside his body, the hand open and empty. He stands exactly as in the first reference image: his feet a little apart and flat on the ground, steady, his shoulders very slightly rounded. The little brass bell hangs straight down from his belt and is completely visible. Exactly two hands. Full body, standing, the same three-quarter view as the reference, both feet fully visible.
+```
+- **用法**：贴图 `boatman_happy`，`HATTED`。店里开心都坐着；第 8 天打烊前后的小对话可以拿它当头像。
+- **舒服吗**：舒服，站稳了捋胡子笑。
+
+##### E3-34　空着手站着等
+**没画**：规则改成「有空桌、檐下没人排队他才上岸」，他从来不用站着等。
+
+---
+
+#### 5. 阿舟：看火、快步走（E3-35、E3-36）
+
+上次拎篮子被退，是因为提示词自己写了「往一边斜、张开手找平衡、两脚分开」。这次反过来：**腿、身子都和标准形象一样，只动一只胳膊和头**；不写任何用力、找平衡的话。
+
+**站的地方**（15 Plus 上算过）：第三张桌子右边到排队的人左边只有约 136 宽，正中在 1482。左前方是陶壶（1392），右前方是蒸笼（1545），两个火他都够得着。所以整个人连蒲扇，看得见的宽要在 140 以内，扇子放在身前，不往外伸。
+
+**蒲扇**：整片蒲葵叶做的，差不多圆，有放射的叶脉，边上包一圈布，柄就是叶柄，比脸大不了多少。
+
+参考图（按顺序）：`art_ref/azhou_wait.png`、`art_ref/grandma_happy.png`（只当画风参考）。OBJECT，2:3 竖，透明。REFERENCE 段用 21.4 的【REF-阿舟】，一字不改。
+
+##### E3-35甲　扇火
+- 2 张：`art_inbox/e3-35_azhou_fire_v1.png`、`_v2.png`
+```
+He is looking after a small charcoal stove that stands low in front of him (do not draw the stove, no fire, no pot, no smoke). His trunk, his legs and both feet stay exactly as in the first reference image: he stands upright and at ease, his feet the same small distance apart and flat on the ground, his weight even, and the hand at the left side of the picture still rests on his hip. Only his head, his face and the arm at the right side of the picture change.
+This arm is bent at the elbow, with the upper arm close to his body and the hand in front of him at the height of his red sash. The hand is closed around the short stalk of one round palm-leaf fan and holds it with the leaf pointing down and forward, its broad side toward us, in front of his thigh. He fans the stove gently, only from the wrist. The fan is one whole dried palm leaf in pale straw color, almost round, a little larger than his face, with fine ribs spreading from the stalk and a narrow plain cloth binding around its edge; no pattern and no writing on it.
+His head is bent forward only a little, and his eyes look down to the lower right, past the fan, at the stove. An attentive, friendly face with a small smile. He does not lean, bend at the waist, step or squat, and the other arm does not stretch out. Relaxed, natural and believable: exactly how a real young man stands while he keeps an eye on a fire. The whole figure together with the fan is less than half as wide as it is tall. Exactly two hands and one fan. Full body, the same three-quarter view as the reference, both feet fully visible. No motion lines.
+```
+- **舒服吗**：舒服，大臂贴着身子，只用手腕轻轻扇，另一只手叉腰。
+
+##### E3-35乙　看着火，扇子垂着
+- 2 张：`art_inbox/e3-35_azhou_fire_v3.png`、`_v4.png`
+```
+He is keeping an eye on a small charcoal stove that stands low in front of him (do not draw the stove, no fire, no pot, no smoke). His trunk, his legs and both feet stay exactly as in the first reference image: he stands upright and at ease, his feet the same small distance apart and flat on the ground, his weight even, and the hand at the left side of the picture still rests on his hip. Only his head, his face and the arm at the right side of the picture change.
+This arm hangs straight down, relaxed and close to his body. The hand is closed around the short stalk of one round palm-leaf fan; the fan simply hangs down from the hand beside his leg, with its broad side toward us, its lower edge at the height of his knee, clearly above the ground. The fan is one whole dried palm leaf in pale straw color, almost round, a little larger than his face, with fine ribs spreading from the stalk and a narrow plain cloth binding around its edge; no pattern and no writing on it.
+His head is bent forward only a little, and his eyes look down to the lower right, at the stove. A calm, friendly face with a small smile. He does not lean, bend at the waist, step or squat. Relaxed, natural and believable: exactly how a real young man stands while he waits for a pot to boil. The whole figure together with the fan is less than half as wide as it is tall. Exactly two hands and one fan. Full body, the same three-quarter view as the reference, both feet fully visible.
+```
+- **舒服吗**：最省力的一种，胳膊直直垂着，扇子自己往下坠。
+
+- **用法**：甲贴图 `azhou_fire`，乙贴图 `azhou_stove`；都是 `GROWN`、`center="feet"`、310 高。
+  **建议两张都用**：平时是乙，自动续上的那一刻换成甲扇两秒再换回来，玩家就看得出「是阿舟续的」。两张的腿和身子都照同一张参考图，换的时候不跳。只想用一张就用甲。
+- **审图**：先和 `azhou_wait` 叠在一起看，脚、身子、腰带有没有挪；眼睛是不是往下看；扇子像蒲扇，不像荷叶、羽毛球拍；盘扣四颗；整个人是直的。
+
+##### E3-36　快步走（去埠头、回来）
+现实里：扇子往后腰带里一插，两手空着就走了。到了埠头他正面对着我们，扇子在背后看不见，和埠头那三张没有扇子的图接得上；回到炉子边再抽出来。
+- 2 张：`art_inbox/e3-36_azhou_walk_v1.png`、`_v2.png`
+```
+Only his pose changes: he is walking briskly to the boat landing to help, caught in the middle of one quick, ordinary step: the front foot is flat on the ground, the heel of the back foot is lifted. His step is no longer than the width of his shoulders. His back is straight. Both arms are bent lightly at the elbows and swing close to his body, and both hands are loosely closed and empty. He looks ahead to the right with a bright, eager, open-mouthed smile.
+A round palm-leaf fan is tucked by its stalk into the back of his red sash. It sits behind his lower back, flat against his jacket, with the leaf pointing upward, so that only its outer half is visible, at the left side of the picture, between his waist and his shoulder blade. The fan is one whole dried palm leaf in pale straw color, almost round, a little larger than his face, with fine ribs spreading from the stalk and a narrow plain cloth binding around its edge. The two short ends of the red sash stay visible in front.
+He is walking, not running: he does not lean forward, does not leap, and one foot is always firmly on the ground. Relaxed, natural and believable. Exactly two hands and one fan. Full body, the same three-quarter view as the reference, facing and walking toward the right side of the picture, both feet fully visible. No motion lines.
+```
+- **用法**：一张原图出两种大小：`azhou_walk`（310 高，`GROWN`，`center="feet"`）、`azhou_far_walk`（160 高，和 `azhou_far` 同一个函数、同一块画布）。他从炉子边（原大）走到埠头（约 0.44 倍），一路变小；缩到七成以下换成小的那张，边才不会一格一格的。去埠头朝左，代码翻过来；回来朝右，不翻。
+- **舒服吗**：舒服，平常人赶两步的样子，前脚踩实，手贴着身子摆。
+- **审图**：扇子是插在腰带里的，不能浮在背后；前脚要平；不能像弓步、像跑。
+- **扇子画不好的话**：删掉第二段和 `and one fan`，再画一次；这样代码要在炉子边留一把靠着的扇子，另画一张小图。
+
+---
+
+#### 6. 小对话的头像
+
+| 谁 | 有没有 | 说明 |
+|---|---|---|
+| 画画姑娘 | 缺，用 E3-20 | 第 6 天要说话。`lines.ts` 的 `StoryLine.who` 和 `panels.ts` 的 `PORTRAIT` 都还没有她 |
+| 学生妹妹（大衣） | 有原图，没处理 | `student_coat_wait`，从 `art_ref/student_coat.png` 出，不用画 |
+| 船伯 | 有 | `boatman_wait`（端着碗）；想要他笑，用 E3-33 |
+| 阿舟、大叔、外婆、小满、奶奶 | 有 | 不用动 |
+| 上班小哥 | 图有（`worker_wait`），代码里没接 | 他从来没在小对话里说过话；写话的人要让他开口，`PORTRAIT` 加一行 |
+| 蓝旗船的船家 | 没有 | 只在河上喊话。写话的人别让她进小对话，不然要另画 |
+
+---
+
+### 22.3　剧情插图（E3-60～E3-66）
+
+给小克看的稿子，项目里的文件一个没动。七张：开头 2、中间 1、结尾 4，每张画 2 个候选，一共 14 张。台词照 `第二章的剧情稿` 第 2.1、4、5 节。
+
+- `plan_story.png`：平面示意图。茶亭、埠头、桥、两边的街、清风茶馆在哪里，七张各从哪里看。
+- `blocks.png`：照平面图搭的方块，从七个机位看过去的样子。红线下面是对话纸盖住的三成，两条淡红竖线中间是 iPad 看得见的部分，右上角白块是「跳过」。只用来核对左右和谁挡谁，**不要传给 Astra**。
+- `ref_pavilion_day.png`、`ref_pavilion_night.png`：第二章营业画面去掉人、界面、柜台以后的干净底图，白天和夜里各一张，**要传给 Astra**，这样左右不会画反。
+- `full\e3-60.txt` ～ `e3-66.txt`：七条拼好的完整英文，发卡时直接用。
+- `build.py`：上面两样都由它写出来，改字改它，再跑一次。
+
+---
+
+#### 0. 先看这里
+
+##### 发卡之前
+1. 把两张底图复制成 `art_ref/ch2_pavilion_day.png`、`art_ref/ch2_pavilion_night.png`（E3-62 用白天的，E3-63～66 用夜里的）。
+2. **E3-64 要等 E3-63 挑好再画**：第 5 张参考图就是挑中的 E3-63，同一张桌子才接得上。别的六条没有先后。
+
+##### 地方怎么摆（七张都照这个，`plan_story.png`）
+站在茶亭里往外看（营业画面就是这个方向，朝北）：
+- 茶亭在街边的干地上，前面敞开对着河；亭子前是两三级宽石阶，下来就是石板街，街那边是不断开的石栏杆，栏杆外面才是河。
+- **左边**是埠头，阿舟的船停在那儿；**对岸中间偏右**是清风茶馆；**右边**是石拱桥，下桥的石阶到这边街上。
+- 小满和外婆过来的路：出清风茶馆，沿对岸的街往东，过桥，下石阶，往回走几步到茶亭。
+- 船从右边桥洞底下出来，往左划到埠头，所以船头都朝左。
+- 从河那边、从街上往亭子里看的两张（E3-60、61），左右正好反过来：茶柜、茶罐在右，铜壶在中间，和第一章最后那张一样。
+
+##### 七张都一样的规矩
+- **要花钱买的东西一样不画**：蓝印花布檐帘、芦花陶瓮、一串风灯、埠头长凳、棉罩子、双层蒸笼、长嘴铜壶、瓜子小碟、留声机、画眉。妈妈不一定买了，画进去就对不上。亭子里的灯放在画面上沿外面，只画光。
+- **船伯的斗笠一直戴着**，坐着喝茶也戴，和人物那份稿子（`people\prompts_people.md`）说好的一样。
+- **铃**：第 1 天早上在小满手里；第 5 天在檐下（画面外）；第 8 天一只在檐下（画面外）、一只在船伯腰上；E3-65 两只都在檐下；E3-66 船伯腰上没有了。
+- **紫砂壶**七张都不画。E3-60 外婆走台阶要扶栏杆，E3-63、64 手里是陶壶，画上紫砂壶反而容易弄混。
+- **脸**：小满、阿舟写明圆、光滑、没有细纹、不抿嘴（第一章「第一口茶」就是这里返工的）；外婆、船伯的皱纹不比标准形象多。
+- **对话纸**：要紧的都在上面七成；上面一成和右上角（「跳过」）、左右各一成也不放要紧的。
+
+##### 怎么拼（中间空一行，一字不改）
+`内容段` + `PLACE` + `REFERENCE 段` + `SCENE RULES` + `STYLE`。E3-65 不加 PLACE（只画两只铃，说多了它会把桌子也画进来）。
+不用 `ART_PROMPTS.md` 第 2 节的通用 STYLE（那是下午的太阳），也不加 OBJECT RULES。比例 2:1，不透明，不要边框。STYLE 有三种：晨雾、雾天傍晚、夜；夜是照第 15 节的傍晚 STYLE 改了光和配色两句，别的一字没动。
+
+---
+
+#### E3-60　过桥来看老茶亭（开头第 1 页，第 1 天清早，薄雾）
+
+- 贴图名 `story_c2_bridge`；原图 `art_inbox/e3-60_story_bridge_v1.png`、`_v2.png`；STYLE 用「晨雾」
+- 参考图（按顺序，4 张）：`art_ref/xiaoman.png`、`art_ref/waipo.png`、`art_inbox/d9-4e_ending_pavilion_v3.png`、`art_inbox/e1-3_river_empty_v1.png`
+- 整条拼好的在 `full\e3-60.txt`
+
+内容段：
+```
+Early on a cool late-autumn morning, on top of the arched stone bridge that crosses the canal a short walk from the old tea pavilion. We stand on the bridge just behind and a little above the two characters and look over them, down the far side of the bridge, toward the near street and the pavilion.
+Xiaoman has just reached the level top of the bridge. She stands at the left, at about 20-32% of the picture width, both feet flat on the top paving slabs, her two hands loosely together in front of her apron, carrying nothing. She is seen almost in profile, facing right, so that her eye, her rosy cheek and her small, happy, open smile are clearly visible; she is looking past her grandmother at the pavilion with bright, curious eyes.
+Her grandmother is leading the way. She is two steps lower on the broad, shallow stone stairs that lead down the far side of the bridge, at about 37-48% of the picture width. She has stopped with both feet side by side on the same stair tread, one hand resting on the stone rail at the right side of the stairs, and has turned her head and shoulders back to look up at Xiaoman, so her whole smiling face is turned toward us. Her other hand is held out low toward the pavilion with the palm up, an easy, inviting gesture that says "come along"; she is not pointing with a finger. She carries nothing, no teapot. Both faces are at about 30-50% of the picture height, and there is a clear gap between the two of them.
+On the right, clearly separate from the grandmother's head, stands the old tea pavilion, at about 52-84% of the picture width, its roof at about 22-35% of the picture height, seen from its front corner so that all four front posts and the long open front, which faces the canal, can be seen. It is empty and has not been opened yet: no lamp is lit, the stove is cold, the small round stools stand upside-down on the three tea tables, the blinds are rolled up, nothing hangs under the front beam, and a few yellow willow leaves lie on its steps. It is old but tidy and sound. Behind it are a willow with thin yellow autumn leaves and white-walled houses.
+The way there is easy to see and easy to walk: the bridge stairs come down onto the wide, level stone street, and the street runs straight past the pavilion's wide front steps. The stone balustrade starts at the foot of the bridge and runs unbroken along the edge of the street to the right edge of the picture; the calm grey-green canal lies on the other side of it, below the embankment, in the lower right. No boats are in view. Thin white mist lies only low on the water and between the far houses; the bridge, both characters and the pavilion are clear and easy to see. It is late autumn and the osmanthus season is over: there are no blossoms anywhere. The bottom 30% is only the broad paving slabs on top of the bridge, its low stone parapet and calm, misty water.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman, the young keeper of the teahouse: a cheerful girl with soft, wavy dark-brown hair and loose strands around her round face, one loose braid hanging over her right shoulder tied with a small vermilion-red cord and tassel, big warm brown eyes and rosy cheeks; a celadon-green Chinese jacket with a standing collar, cloth frog buttons and sleeves pushed up to show cream cuffs, a long tea-brown work apron with a front pocket, loose oatmeal-cream trousers gathered at the ankles, black cloth shoes. Her face is round, smooth and fresh like a child's, with a small, simple, gently curved mouth and no lines anywhere on it: no lines under her eyes, no creases beside her nose or mouth, no pressed or wavy lips. The second attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. Draw both of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The third attached reference image shows a picture of the same place on another evening: on its right side, across the canal, stands the very same tea pavilion. Match that pavilion exactly: its square honey-brown posts, dark grey tiled roof, rolled straw-colored blinds, square tea tables, wooden counter with the round copper kettle, tea shelf with four round clay jars and white cups, low stone base with wide steps, and the stone balustrade and street in front of it. Do not copy its evening light, its lanterns, its framing or its two people. The fourth attached reference image shows the canal as it is seen from the pavilion: match the look of the pale stone balustrade, the grey-green water, the white-walled houses with dark tiled roofs and the arched stone bridge, but not its light or its framing. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **怎么走的**：出清风茶馆，沿对岸的街往东，上桥，下桥就是这边的街，再往回走几步到茶亭。图里能从她们脚下一路看到茶亭的台阶，中间没有断开的地方。
+- **站得稳**：小满站在桥顶的平石板上；外婆两只脚踩在同一级台阶上，扶着栏杆回头。老人家下台阶时停下、扶稳了再回头，才像真的。两手空着，也是为了走台阶。
+- **看得见吗**：桥顶比街面高三米左右，越过外婆的头顶正好看得到茶亭。茶亭离桥脚十来米，画里不会很小。
+- **清风茶馆在哪儿**：在镜头背后（河的北岸），所以图里没有。埠头在茶亭更西边，也在画面外。
+- **天色**：太阳刚从东边出来。这张往西南看，左边是东，光从左上来，和游戏里别的图一样。
+- **和第一章最后那张不一样在哪儿**：那张是傍晚，隔着河，两个背影，外婆伸手指；这张是清早，在桥上，外婆回头，脸朝着我们，只摊开手。
+- 小满站的位置要真的看茶亭，其实会更背对我们一点。这里写成侧脸，和第一章那张用的是同一个办法，看着自然就行。
+
+**挑图先看这三件**
+1. 外婆的两只脚在同一级台阶上，下桥的石阶一直通到街上，没有一脚踩空、台阶通到水里的地方。
+2. 茶亭和第一章那张是同一座：四根方柱、三张桌、凳子倒扣在桌上、没点灯；前面隔着一条宽街和一排不断开的栏杆，不碰水。檐下**还没有铃**。
+3. 小满是侧脸、脸上没有细纹、眼睛看着茶亭；外婆是回头看着小满，不是两个人都只有后脑勺。
+
+---
+
+#### E3-61　茶柜里的小铜铃（开头第 2 页，同一个早上，走进茶亭以后）
+
+- 贴图名 `story_c2_bell`；原图 `art_inbox/e3-61_story_bell_v1.png`、`_v2.png`；STYLE 用「晨雾」
+- 参考图（按顺序，5 张）：`art_ref/xiaoman.png`、`art_ref/waipo.png`、`art_inbox/d9-4e_ending_pavilion_v3.png`、`art_inbox/e2-13_eave_bell_v1.png`、`art_inbox/c8-1_stool_v1.png`
+- 整条拼好的在 `full\e3-61.txt`
+
+内容段：
+```
+The same early morning, a little later, inside the old tea pavilion. We stand on the street in front of it and look in through its open middle bay toward the counter and the cream wall at the back; one front post stands at the far left edge of the picture, partly cut off.
+Her grandmother is getting the place ready. She stands on the stone floor beside a tea table at the left, at about 22-35% of the picture width, seen in three-quarter view. The small round stools were left upside-down on the tea tables, and she has just lifted one of them off the tabletop: she holds the light little stool in front of her chest with both hands, one hand on each of two of its legs, the stool still upside-down with its round seat below and its legs pointing up, well clear of the table. She is not looking at the stool: she has turned her head to the right, toward Xiaoman and the little bell, with a quiet, tender smile, as if she had just met an old friend again. On the next tea table another stool still stands upside-down.
+Xiaoman stands behind the long wooden counter, at about 57-70% of the picture width, visible from the waist up, facing us and turned a little toward her grandmother. Just behind her against the wall stands an old wooden tea cabinet: on its open shelves are four plain round clay jars and a stack of white cups, and one small cabinet door hangs open. She has just found one small old brass bell in there. It lies in the open palms of her two cupped hands, held at chest height above the counter so that we can see it clearly, with a short end of old dark-brown twine hanging over her fingers. The bell is small, about as long as her palm. She looks down at it in delighted surprise, with raised eyebrows, wide shining eyes and a small open mouth. There is exactly one bell in the picture, the one in her hands; none hangs under the eave.
+On the counter, in the middle between the two of them, the round copper kettle sits on a small clay charcoal stove. The stove is cold: no fire, no glow, no steam. Nothing else is on the counter. Both faces are at about 25-46% of the picture height, and the stool, the hands and the bell are all above 64%.
+Past the open left end of the pavilion we see a willow with thin yellow leaves and a neighbour's white wall in thin morning mist. Pale golden sunlight comes in from the upper left and lies across the floor, the counter and the two of them. The bottom 30% is only the near edge of a tea table and the plain stone floor.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman, the young keeper of the teahouse: a cheerful girl with soft, wavy dark-brown hair and loose strands around her round face, one loose braid hanging over her right shoulder tied with a small vermilion-red cord and tassel, big warm brown eyes and rosy cheeks; a celadon-green Chinese jacket with a standing collar, cloth frog buttons and sleeves pushed up to show cream cuffs, a long tea-brown work apron with a front pocket, loose oatmeal-cream trousers gathered at the ankles, black cloth shoes. Her face is round, smooth and fresh like a child's, with a small, simple, gently curved mouth and no lines anywhere on it: no lines under her eyes, no creases beside her nose or mouth, no pressed or wavy lips. The second attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. Draw both of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The third attached reference image shows a picture of the same place on another evening: on its right side, across the canal, stands the very same tea pavilion. Match that pavilion exactly: its square honey-brown posts, dark grey tiled roof, rolled straw-colored blinds, square tea tables, wooden counter with the round copper kettle, tea shelf with four round clay jars and white cups, low stone base with wide steps, and the stone balustrade and street in front of it. Do not copy its evening light, its lanterns, its framing or its two people. The fourth attached reference image shows a small old brass bell on a piece of dark-brown twine: match its shape, its color and its twine exactly. The fifth attached reference image shows one small round wooden stool: match it. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **她们在哪儿**：外婆在亭子前半截，桌子旁边；小满在柜台里面，背后就是茶柜。两个人隔着柜台，说话听得见。
+- **拿得动吗**：是店里那种小圆凳，很轻。倒扣在桌上的凳子，手能抓的就是朝上的凳腿，抓住两条腿往上一提就下来了。画的是刚提起来、还没翻过来那一下，这样「桌子板凳都还在」也看得懂。
+- **铃从哪儿来**：茶柜的小门开着，铃就是从那里面翻出来的。这时候还没挂上去，第 1 天的小对话才说「把铜铃挂檐下吧」。
+- **炉子**：好几年没人用了，不能有火、有热气。
+- **左右**：从街上往里看，柜台上的东西和营业画面左右正好反过来。茶柜和茶罐在右边、铜壶在中间，和第一章最后那张（也是从河那边看过来的）一样。
+- **天色**：和上一张同一个早上，光还是从左上（东边）斜着照进来。雾只在外面。
+
+**挑图先看这三件**
+1. 凳子拿得像真的：两只手各抓一条凳腿，凳面朝下，手指没有穿过木头，也没有多出来的腿。
+2. 铃只有一只，在小满手心里，大小像能攥在手里；样子和檐下那只一样（金黄旧铜、口沿外撇、深褐麻绳）。
+3. 外婆看着铃，是温柔地笑，不是吃惊、难过；小满脸圆、年轻，没有细纹。
+
+---
+
+#### E3-62　还是不够辣（中间 1 张，第 5 天打烊以后，雾天傍晚）
+
+- 贴图名 `story_c2_note`；原图 `art_inbox/e3-62_story_note_v1.png`、`_v2.png`；STYLE 用「雾天傍晚」
+- 参考图（按顺序，5 张）：`art_ref/xiaoman.png`、`art_ref/waipo.png`、`art_ref/azhou_wait.png`、`art_inbox/e2-8_basket_cloth_v2.png`、`art_ref/ch2_pavilion_day.png`
+- 整条拼好的在 `full\e3-62.txt`
+
+内容段：
+```
+The end of a foggy late-autumn day; the tea pavilion has just closed and all the customers have gone. We look from behind the counter, from slightly above eye level, out through the open middle bay toward the canal. The middle tea table stands in the center of the picture, its top at about 52-68% of the picture height and fully visible. Three people stand around the far side and the two ends of this table, close together but with a clear gap between each of them, all three faces at about 15-38% of the picture height.
+At the left end of the table, at about 19-34% of the picture width, stands Azhou, who has just brought the boat basket back. The basket stands on the table in front of him. It is empty except for what lies at the bottom: its indigo-blue cloth is folded back over the rim, and inside we can clearly see a small handful of knobbly, pale-brown whole ginger roots. One of his hands is on the basket's tall arched handle; the other is open beside it in a small, puzzled gesture. He looks down into the basket with raised eyebrows and an amused grin.
+Behind the middle of the table, at about 42-57% of the picture width, Xiaoman holds up one small slip of plain paper in front of her chest with both hands and reads it. We see only the back of the paper: it is completely blank, plain cream paper. Her eyes are lowered to it and she has a small, puzzled, amused smile.
+At the right end of the table, at about 65-80% of the picture width, the grandmother is laughing heartily, turned toward the other two: her eyes are closed in two happy curves, her mouth is open in a laugh, and one hand is raised to her cheek without covering her mouth. Her other hand rests on the rim of a low, wide, brown earthenware crock that stands on her end of the table; in it lie two whole cooked lotus roots, glossy warm reddish-brown, their cut ends showing a ring of round holes filled with white sticky rice. She has brought them for tomorrow.
+Nothing else is on the table. The front beam with the rolled-up blind and the bell is just above the top edge of the picture. Behind the three people we see two of the pavilion's square wooden posts, the empty stone street and the stone balustrade; beyond the balustrade the thick, soft, pale fog hides the canal and the whole opposite bank completely. Only at the far left, low in the fog, one small warm lamp of a waiting boat glows as a soft round spot of light. The people, the table and everything inside the pavilion are clear, with no fog in front of them. The bottom 30% is only the front of the table, its legs and the plain stone floor.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman, the young keeper of the teahouse: a cheerful girl with soft, wavy dark-brown hair and loose strands around her round face, one loose braid hanging over her right shoulder tied with a small vermilion-red cord and tassel, big warm brown eyes and rosy cheeks; a celadon-green Chinese jacket with a standing collar, cloth frog buttons and sleeves pushed up to show cream cuffs, a long tea-brown work apron with a front pocket, loose oatmeal-cream trousers gathered at the ankles, black cloth shoes. Her face is round, smooth and fresh like a child's, with a small, simple, gently curved mouth and no lines anywhere on it: no lines under her eyes, no creases beside her nose or mouth, no pressed or wavy lips. The second attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. The third attached reference image shows Azhou, a slim, quick young man of about eighteen who works on his grandfather's boat: very short black hair with a few tufts standing up at the front, a smooth, lightly tanned young face without any lines, bright brown eyes; a plain greenish blue-grey jacket with frog buttons and sleeves rolled to the elbows, a vermilion-red cloth sash around his waist, dark charcoal trousers rolled up to mid-calf, black cloth shoes. He is about half a head taller than Xiaoman. Draw all three of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The fourth attached reference image shows Azhou's boat basket covered with its blue cloth: match the golden bamboo weave, the tall arched handle and the plain indigo-blue cloth. The fifth attached reference image shows the plain view from inside the pavilion toward the canal, exactly as it is laid out: match the wooden posts, the tea tables and round stools, the stone street, the balustrade and which thing is on the left and which on the right. It is only a layout guide: do not copy its flat look, its daylight or its framing. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **篮子怎么回来的**：红旗船最后一趟把空篮子还给阿舟，阿舟从左边的埠头几步走进亭子，搁在桌上。他站左边，正好是埠头那一头。船还等在埠头，所以雾里左边留一点灯光。
+- **外婆为什么在**：第 4 天说过糖藕是她前一晚煮好的，这会儿送明天的来。整节的藕煮好了放在粗陶盆里，明天再切片，和游戏里的藕案板接得上。
+- **桌面看得全吗**：镜头要高一点，桌面才不会被对话纸挡住。镜头一高，后面看到的就是街、栏杆和雾，看不到对岸，雾天正好。
+- **纸条**：小满自己在看，所以朝着我们的是背面，是空白的，不会出现字。
+- **铃**：在檐下，画面上沿再高一点的地方，这张不画，省得多出一只。
+- **天色**：雾天傍晚，外面是发亮的白雾，不是黑夜；灯在画面上沿外面，暖光照着三个人。
+- 剧情稿写的是篮子搁在柜台上。放柜台上，人就得背对着我们或者站到柜台里去，三张脸不好看全，所以改成中间那张桌子。台词里没提柜台，不用改。
+
+**挑图先看这三件**
+1. 纸条朝我们这面是空白的，一个笔画都没有。
+2. 看得出是生姜（疙疙瘩瘩的老姜，躺在篮子底）和两节整藕（切口有孔，孔里是白糯米），没有画成土豆、香肠。
+3. 外婆是真的哈哈笑；三个人的手没有多手指、没有接错；小满、阿舟的脸年轻，没有细纹。
+
+---
+
+#### E3-63　来，给您续上（结尾第 1 页，第 8 天夜里，打烊以后）
+
+- 贴图名 `story_c2_refill`；原图 `art_inbox/e3-63_story_refill_v1.png`、`_v2.png`；STYLE 用「夜」
+- 参考图（按顺序，4 张）：`art_ref/waipo.png`、`art_ref/boatman_wait.png`、`art_ref/ch2_pavilion_night.png`、`art_inbox/e2-23_clay_pot_v2.png`
+- 整条拼好的在 `full\e3-63.txt`
+
+内容段：
+```
+A few days later, on a clear, calm night, in the same tea pavilion after closing time. The customers have gone; only one guest is still sitting there. We look from behind the counter, from slightly above eye level, out through the open middle bay toward the canal. The middle tea table stands in the center of the picture, its top at about 50-66% of the picture height and fully visible.
+The old boatman sits on a small round stool at the left end of the table, at about 18-34% of the picture width, his body turned in three-quarter view toward the right, sitting steadily with both feet on the floor. With both hands he holds out his wide, low, ochre-brown pottery bowl over the edge of the table, level, asking for more. He looks up at the grandmother, calm and kind, with a small smile half hidden in his white beard. His bamboo hat is tipped back, so both of his eyes are in full light.
+The grandmother stands at the right end of the table, at about 62-80% of the picture width, turned toward him. She has come over to fill his bowl. She holds the big, dark clay pot by its high arched handle with one hand, a folded cream cloth between her hand and the hot handle, and steadies the lid with a second folded cloth in her other hand. The pot is turned so that its short spout points left, toward the bowl, and hangs just above it: she is just about to pour. Nothing is flowing yet, there is no stream of tea in the air, and the pot is almost level; one thin wisp of steam rises from the spout. She looks down at him with a friendly, polite smile, the way one looks at a guest one does not know well. Her small purple-clay teapot is not in the picture.
+The two faces are at about 14-46% of the picture height, hers a little higher than his because she is standing; the bowl and the pot are in the middle of the picture, at about 38-60%. Nothing else is on the table.
+The front beam with the rolled-up blind and the bell is just above the top edge of the picture. Behind them we see two of the square wooden posts, the empty street, the balustrade and the dark, calm canal, where a few small canopied boats rest far apart, each with one small round warm lamp and a long golden reflection. Along the top of the picture, across the canal and a little right of center, is the lower front of the Qingfeng teahouse, its double door wide open and glowing, a plain round red lantern on each side of it. The bottom 30% is only the front of the table, its legs and the plain stone floor.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. The second attached reference image shows the old river boatman: a full, soft, rounded snow-white beard and moustache, thick drooping white eyebrows, a tanned face with only the light wrinkles of the reference image; a cone-shaped woven bamboo hat tipped slightly back so that his whole face and both eyes are clearly visible; a thick, plain dark navy-blue padded jacket with frog buttons, a dark-grey cloth belt around the waist, loose charcoal-grey trousers and black padded cloth shoes. He keeps his bamboo hat on in this picture. Draw both of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The third attached reference image shows the plain view from the pavilion toward the canal at night, exactly as it is laid out: match the wooden posts, the tea tables and round stools, the stone street, the balustrade, the glowing teahouse with its two red lanterns across the canal and which thing is on the left and which on the right. It is only a layout guide: do not copy its flat look or its framing. The fourth attached reference image shows the dark clay pot: match its round, dark grey-brown, unglazed body, flat lid with a round knob, high arched clay handle and short spout. Draw only the pot, without the small red clay stove under it. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **船伯怎么来的**：他的船停在左边的埠头，上岸走几步进亭子，坐在桌子左头。阿舟在埠头看着船，在画面左边外面，所以这张没有他。小满也没画：开头、中间都有她，这一段先只看两位老人。
+- **外婆从哪儿拿的壶**：煮姜枣茶的泥炉在柜台右头，她从右边过来，站桌子右头，顺手。壶离开炉子了，炉子在镜头背后，不会出现第二只陶壶。
+- **烫不烫**：陶壶的提梁是陶的，刚离火，要垫布。一手提、一手按住盖子，碗伸到壶嘴底下。人是真的这样续茶的。
+- **为什么停在要倒没倒的那一下**：一画水流，就要对准碗、对准壶嘴，十张里八张会歪。
+- **表情**：这时候外婆还没认出他，是招呼客人的笑，客气。认出来留给下一张。
+- **铃**：船伯腰上那只被桌子挡着，不用看见；檐下那只在画面上沿外面。
+- **对岸**：镜头高，清风茶馆只看得到下半截，亮着灯、开着门，在中间偏右。它的位置和营业画面一样。
+
+**挑图先看这三件**
+1. 壶是那只深灰褐的陶壶、提梁高、手上垫着布；壶嘴朝着碗，没有水流，壶底下没有带着红泥炉。
+2. 船伯是坐在凳子上的，不是悬着；帽檐没有挡住眼睛；碗是他那只赭黄粗陶碗。
+3. 外婆是客气的笑，看着船伯；对岸的清风茶馆在中间偏右、亮着灯，灯笼上没有字。
+
+---
+
+#### E3-64　你就是那个小船娃（结尾第 2 页，紧接着上一张）
+
+- 贴图名 `story_c2_know`；原图 `art_inbox/e3-64_story_know_v1.png`、`_v2.png`；STYLE 用「夜」
+- 参考图（按顺序，5 张）：`art_ref/waipo.png`、`art_ref/boatman_wait.png`、`art_ref/ch2_pavilion_night.png`、`art_inbox/e2-23_clay_pot_v2.png`、挑中的 E3-63（`art_inbox/e3-63_story_refill_v?.png`）
+- 整条拼好的在 `full\e3-64.txt`
+
+内容段：
+```
+A moment later at the same tea table, on the same night, from the same side but a little closer. The two old people have just recognized each other: many years ago, when they were both children, she gave a freezing little boat boy his first bowl of hot tea right here, and he ran off after leaving her his bell.
+The old boatman is still sitting on his small round stool at the left end of the table, at about 17-36% of the picture width, but he has turned on the stool toward us and toward the grandmother, so that the table does not hide the front of his jacket and his belt. One small old brass bell hangs from the front of his belt on a short red cord. He has lifted it a little with one hand and lets it rest in his open palm to show it to her, still fastened to his belt, at about 56-66% of the picture height, bright gold against his dark blue jacket. His other hand rests on his knee. He looks up at her with a shy, very happy smile, his cheeks pink, his eyes narrowed with joy, like a boy who has been found out.
+The grandmother stands at the right end of the table, at about 58-78% of the picture width, and has bent forward toward him in delighted surprise: her eyebrows are raised, her eyes are wide and shining, her mouth is open in a laugh. One hand is pressed to her chest; the other is held out toward him, open, with the palm up, as if to say "so it was you!"; she is not pointing with a finger. She has put the pot down. They look straight at each other. Both are full of joy; there are no tears.
+Both faces are at about 14-46% of the picture height. On the table between them, at about 48-64%, the big dark clay pot stands on a small round woven straw mat, with its lid on, and next to it stands his ochre-brown pottery bowl, now full of clear amber ginger tea with a thin wisp of steam. Nothing else is on the table. There is only one pot and only one bell in the picture: the front beam with the other bell is above the top edge.
+Behind them, the same as in the fifth reference image: two square wooden posts, the empty street, the balustrade and the dark, calm canal with a few small lamp-lit boats, and across the canal, a little right of center along the top of the picture, the glowing open door of the teahouse with its two plain red lanterns. The bottom 30% is only the front of the table, its legs and the plain stone floor.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. The second attached reference image shows the old river boatman: a full, soft, rounded snow-white beard and moustache, thick drooping white eyebrows, a tanned face with only the light wrinkles of the reference image; a cone-shaped woven bamboo hat tipped slightly back so that his whole face and both eyes are clearly visible; a thick, plain dark navy-blue padded jacket with frog buttons, a dark-grey cloth belt around the waist, loose charcoal-grey trousers and black padded cloth shoes. He keeps his bamboo hat on in this picture. Draw both of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The third attached reference image shows the plain view from the pavilion toward the canal at night, exactly as it is laid out: match the wooden posts, the tea tables and round stools, the stone street, the balustrade, the glowing teahouse with its two red lanterns across the canal and which thing is on the left and which on the right. It is only a layout guide: do not copy its flat look or its framing. The fourth attached reference image shows the dark clay pot: match its round, dark grey-brown, unglazed body, flat lid with a round knob, high arched clay handle and short spout. Draw only the pot, without the small red clay stove under it. The fifth attached reference image shows the moment just before this one: keep the same table, the same two people, the same clothes, the same light and the same view, but change their poses and faces as described above. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **接得上吗**：同一张桌子、同一个方向，外婆还在右、船伯还在左。壶放下了，底下垫个草垫（刚离火，不能直接搁桌上），碗里满了。
+- **铃看得见吗**：坐在桌子后面，腰会被桌子挡住。所以写明他在凳子上转过身来，手心把铃托起一点。绳子短，不用解下来。解下来是下一张的事。
+- **铃的绳子**：这时候还是他自己的短红绳，和标准形象一样。
+- **外婆**：站着往前探，比坐下再起来自然，也来得及。手掌摊开，不用手指头指着人，长辈之间这样客气。剧情稿写的是「指着船伯」，这里改成摊手。
+- **不煽情**：写明了没有眼泪。
+
+**挑图先看这三件**
+1. 一眼看得到船伯手心里那只铃，还连在腰带上；全图只有一只铃、一只壶。
+2. 两个人眼睛对着眼睛；外婆是又惊又喜，船伯是不好意思地笑，没有眼泪，皱纹没有比标准形象多。
+3. 和 E3-63 放在一起看：桌子、柱子、对岸、衣服、光都是同一处；左右没有换。
+
+---
+
+#### E3-65　两只铃挂在一起（结尾第 3 页，过了一会儿）
+
+- 贴图名 `story_c2_bells`；原图 `art_inbox/e3-65_story_bells_v1.png`、`_v2.png`；STYLE 用「夜」
+- 参考图（按顺序，2 张）：`art_inbox/e2-13_eave_bell_v1.png`、`art_ref/ch2_pavilion_night.png`
+- 整条拼好的在 `full\e3-65.txt`
+
+内容段：
+```
+A quiet close view of two small bells, a little later on the same night. We are inside the tea pavilion, just behind its open front, with our eyes a little lower than the bells, looking out and slightly upward toward the canal.
+Two small old brass bells hang side by side from the underside of the pavilion's front beam, at about 36% and 53% of the picture width, both at exactly the same height, their bodies at about 24-46% of the picture height. Each bell is about one tenth of the picture width, and between the two there is a gap about as wide as one bell, so they do not touch. The two bells are twins: exactly the same size, the same small temple-bell shape with a softly flared rim, the same ring at the top, the same warm, golden, slightly worn old brass. Each hangs from its own small, dark iron hook by its own short piece of dark-brown twine; the two pieces of twine are the same color, the same thickness and the same length, and both hang perfectly straight down. Because we look from slightly below, a narrow dark oval of the opening shows under each rim, and in each of them the same small, round brass clapper peeks out. There are no red cords, no tassels, no paper strips and no marks on the bells. They hang still; the lamplight from inside the pavilion puts a soft golden highlight on each of them. There are exactly two bells.
+Along the top edge of the picture runs the honey-brown wooden beam, with the straw-colored bamboo blind rolled up tight against its outer side, behind the twine. Part of one square wooden post stands at the far left edge.
+Behind the bells everything is softer, paler and a little less detailed, so that the bells stand out clearly: the soft indigo night sky with its last narrow band of apricot glow; across the canal, a little right of center at about 50-72% of the picture width and 44-64% of the picture height, the Qingfeng teahouse with its double door wide open and glowing, one plain round red lantern on each side of the door and warm paper windows; low white-walled houses left and right of it; and below them the calm dark canal with five or six small canopied boats, each with one small round warm lamp and a long golden reflection. The bottom 30% is only calm dark water with soft golden reflections and the plain stone rail of the balustrade.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows a small old brass bell on a piece of dark-brown twine: match its shape, its color and its twine exactly. The second attached reference image shows the plain view from the pavilion toward the canal at night, exactly as it is laid out: match the wooden posts, the tea tables and round stools, the stone street, the balustrade, the glowing teahouse with its two red lanterns across the canal and which thing is on the left and which on the right. It is only a layout guide: do not copy its flat look or its framing. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **挂在哪儿**：中间那一间的檐下，前面那根横梁底下，和营业画面里那只同一个地方。原来那只往旁边让一点，两只并排。
+- **够得着吗**：横梁离地两米多，外面走路的人碰不到头；站在店里的小圆凳上，伸手就挂上了。第 1 天那只也是这么挂的。
+- **绳子**：船伯腰上那根红绳太短，挂在梁上会贴着梁，所以换成一根一样的麻绳。「一模一样！」才说得过去。红绳去哪儿了，台词没提，不用解释。
+- **铃舌**：现在两张图不一样，檐下那只看不见铃舌，船伯那只露出一点。这张从下面往上看，两只都露一点，正好都讲得通：平着看就看不见，从下面看就看得见。
+- **左右**：往外看，清风茶馆在中间偏右，和营业画面一样。
+- 没有风，两只都直直地垂着。不画人，最稳：小满、阿舟说话，他们在镜头旁边。
+
+**挑图先看这三件**
+1. 两只铃**真的一模一样**：并排放大看大小、口沿、圆环、铃舌、颜色、绳子的长短粗细。
+2. 两根绳子都挂在横梁上、直直往下，没有挂在空气里、挂在竹帘上。
+3. 只有两只；铃身上没有花纹、没有字；后面比前面淡，铃一眼就看得见。
+
+---
+
+#### E3-66　满河的船灯（结尾第 4 页，最后一张）
+
+- 贴图名 `story_c2_lights`；原图 `art_inbox/e3-66_story_lights_v1.png`、`_v2.png`；STYLE 用「夜」
+- 参考图（按顺序，4 张）：`art_ref/xiaoman.png`、`art_ref/waipo.png`、`art_ref/boatman_wait.png`、`art_ref/ch2_pavilion_night.png`
+- 整条拼好的在 `full\e3-66.txt`
+
+内容段：
+```
+The last picture of the chapter, a little later on the same night. We stand in front of the tea pavilion, on its steps, from slightly above eye level, and look across the street and the canal; the pavilion itself is behind us and is not in the picture, but its warm lamplight falls from behind us onto the paving and onto the three people.
+The three of them stand in a row on the level paving of the street, right beside the stone balustrade, in the left half of the picture, close together like family but with a small clear gap between their heads. Their heads are at about 30-52% of the picture height and the rail reaches to about their waists.
+Farthest left, at about 16-28% of the picture width, stands the old boatman in his bamboo hat, in three-quarter view facing right, holding his ochre-brown pottery bowl in both hands in front of his chest and looking at the other two with a quiet, contented smile. His dark-grey belt is plain: there is no bell and no cord on it any more.
+In the middle, at about 31-42%, stands Xiaoman, in three-quarter view facing right, so that her whole happy face is visible. She has just understood something and is delighted: her eyes are wide and shining, her smile is open. One of her hands rests lightly on her grandmother's arm, the other lies on the stone rail. She is looking across the water at the teahouse.
+On the right of the group, at about 44-55%, stands the grandmother, nearly in profile, facing right, so that her eye, her cheek and her soft smile are clearly visible. One hand rests on the stone rail, the other hangs relaxed at her side; she carries nothing. She too looks across the water at the teahouse, fondly, remembering. Nothing stands between her and the teahouse.
+Across the canal, at about 57-82% of the picture width and 16-38% of the picture height, stands the Qingfeng teahouse they are looking at: a low white-walled house with a dark tiled roof, its double door wide open with warm light pouring out, one plain round red lantern on each side of the door, warm paper windows and a completely blank wooden board above the door. It is clearly the brightest house on the opposite bank; the other houses have only a few softly glowing paper windows.
+The canal between is full of light: eight to ten small canopied boats come drifting in from the right edge, well spaced out across the water, all with their bows pointing left, each with one small round warm lamp hanging at the front of its bamboo canopy and a tiny faceless rower at the stern. The lamps and the bright door throw long, golden, softly rippling reflections across the dark water, at about 40-68% of the picture height. No boat is tied up on the near side in the picture, and none carries a flag. The sky above is soft indigo with a few faint stars. The feeling is peaceful, warm and full of promise. The bottom 30% is only level stone paving in warm lamplight and the foot of the balustrade.
+```
+
+REFERENCE 段：
+```
+REFERENCE: The first attached reference image shows Xiaoman, the young keeper of the teahouse: a cheerful girl with soft, wavy dark-brown hair and loose strands around her round face, one loose braid hanging over her right shoulder tied with a small vermilion-red cord and tassel, big warm brown eyes and rosy cheeks; a celadon-green Chinese jacket with a standing collar, cloth frog buttons and sleeves pushed up to show cream cuffs, a long tea-brown work apron with a front pocket, loose oatmeal-cream trousers gathered at the ankles, black cloth shoes. Her face is round, smooth and fresh like a child's, with a small, simple, gently curved mouth and no lines anywhere on it: no lines under her eyes, no creases beside her nose or mouth, no pressed or wavy lips. The second attached reference image shows Xiaoman's grandmother: fluffy, softly waved snow-white hair gathered up, with a small dark wooden comb on one side; no glasses; kind brown eyes and rosy cheeks, with only the few light laugh lines of the reference image and no more; a chestnut-brown Chinese jacket with a standing collar, a golden cloud pattern, cream trim and frog buttons; a pale jade bangle on her wrist; a long charcoal-grey skirt and black cloth shoes. The third attached reference image shows the old river boatman: a full, soft, rounded snow-white beard and moustache, thick drooping white eyebrows, a tanned face with only the light wrinkles of the reference image; a cone-shaped woven bamboo hat tipped slightly back so that his whole face and both eyes are clearly visible; a thick, plain dark navy-blue padded jacket with frog buttons, a dark-grey cloth belt around the waist, loose charcoal-grey trousers and black padded cloth shoes. He keeps his bamboo hat on in this picture. Draw all three of them exactly as in those images, with the same faces, hair, clothes, colors and chibi proportions of about 3 heads tall. The fourth attached reference image shows the plain view from the pavilion toward the canal at night, exactly as it is laid out: match the wooden posts, the tea tables and round stools, the stone street, the balustrade, the glowing teahouse with its two red lanterns across the canal and which thing is on the left and which on the right. It is only a layout guide: do not copy its flat look or its framing. Its posts, eave, bell, tables and stools are behind us in this picture and must not appear. Take the art style from the reference images too: the same soft watercolor washes, the same visible rice-paper grain and the same thin dark tea-brown outlines, so that the picture looks as if the same hand painted it.
+```
+
+**现实里走得通吗**
+- **他们站在哪儿**：出茶亭、过街、到栏杆边，六米，几步路。脚下是平的街，不是桥，也不是水边的台子。
+- **看得到清风茶馆吗**：它就在河对岸，中间偏右。三个人站在画面左半边，往右前方看，中间只隔着栏杆和河。外婆站最右头，前面没有人挡着。
+- **为什么说「从前守着炉子，就老望着对岸」**：茶亭正对着河，坐在里面抬头就是那间铺子。这张从茶亭台阶上看出去，正好是她当年看见的样子。
+- **船从哪儿来**：从右边桥那头划过来，船头都朝左，和游戏里一样。桥在画面右边外面；要是画出来，只能在最右边。
+- **铃**：船伯腰上**没有铃了**，两只都在身后的檐下。这张不画铃。
+- **埠头**：在画面左边外面，阿舟在那儿看着船，不画。
+- **天色**：和前三张同一个晚上。身后茶亭的灯照在他们背上和地上，对岸和船灯照着脸，脸不会黑。
+
+**挑图先看这三件**
+1. 船伯腰上没有铃、没有红绳，斗笠还戴着；三个人都站在平的街上，栏杆连着不断。
+2. 清风茶馆在右边、最亮、门开着，三个人（尤其外婆和小满）是真的朝它看；匾是空的，没有字。
+3. 船都是船头朝左、一船一盏灯、倒影在灯的正下方；没有两条叠在一起、没有船横在栏杆上。
+
+---
+
+#### 共用的几段
+
+PLACE（E3-65 不用，别的六条都用）：
+```
+THE PLACE, the same in every picture of this chapter: a small old open-sided tea pavilion standing on dry ground beside a canal in a Jiangnan water town. Its long front is open and faces the canal, with four square honey-brown wooden posts on square stone footings making three equal bays; a straw-colored bamboo blind is rolled up tight under the front beam of each bay. Just inside the front stand three small square honey-brown tea tables in a row, one in each bay, with small round wooden stools. At the back is a long wooden counter, and behind it a plain cream plaster wall. In front of the pavilion, two or three wide stone steps lead down to a level stone-paved street about as wide as the pavilion is deep; on the far side of the street an unbroken, waist-high stone balustrade with square posts and one smooth rail runs along the top of the stone embankment; below it lies the calm canal. The opposite bank is built the same way: embankment, balustrade, wide level street, then low white-walled houses with dark grey tiled roofs.
+```
+
+E3-62、63、64、66 带的底图左边有埠头，这两句改成：PLACE 的 `an unbroken, waist-high stone balustrade … embankment;` → `a waist-high stone balustrade … embankment, open only at the small boat landing far to the left;`；SCENE RULES 的 `no gap in the balustrade` 后面加 `other than the small boat landing at the far left shown in the layout reference`。
+
+SCENE RULES（`{people}` 那一处按每张换：
+- E3-60、61、62：`Each character described appears exactly once, and nobody else is anywhere in the picture.`
+- E3-63、64、66：`Each character described appears exactly once; the only other people are tiny, faceless rowers on the distant boats.`
+- E3-65：`There are no people in the picture, except for tiny, faceless rowers on the distant boats.`）
+```
+SCENE RULES: one finished, full-bleed story illustration for a game: a wide landscape picture exactly twice as wide as it is tall (2:1), opaque, painted edge to edge, with no border or frame. The bottom 30% of the picture will be covered by a dialogue box, so every face, every hand and every important object must be in the upper 70%; the bottom 30% holds only calm, simple ground, floor, table front or water. Keep the outer 10% on the left and right and the top right corner free of anything important. {people} Everything stands on something real: feet rest flat on level paving, on a stair tread or on the pavilion floor, and nothing floats. There are no narrow paths or ledges along the water, no steps leading down into the water and no gap in the balustrade. Do not add decorations that are not described: no strings of lanterns, no cloth valance under the eave, no flower pots or vases, no bench by the water, no birdcage, no gramophone, no quilted covers, no bamboo steamers. Paper windows glow softly and are not glass. There is no writing of any kind anywhere: no couplets, banners or labels, and no characters or symbols on boards, lanterns, jars, bells, paper or boats.
+```
+
+STYLE「晨雾」：
+```
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a clear, cool early morning in late autumn, just after sunrise: pale golden sunlight comes in low from the upper left, the sky is a soft cream-white fading into very pale blue, and thin white mist lies low on the water and between the far houses; shadows are light, warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream and pearly mist white, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+STYLE「雾天傍晚」：
+```
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a quiet, foggy dusk in late autumn: outside, thick soft fog fills the air, cream-white with a faint tint of apricot and lavender and gently glowing, never dark and never cold grey; inside, warm golden lamplight falls from a lamp just above the top edge of the picture onto the people and the table, bright enough to see every face clearly; shadows are warm brown or soft violet, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream and misty white, with small accents of celadon / jade green and vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+STYLE「夜」：
+```
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a calm, clear night in late autumn, never pitch dark: the sky is soft indigo and lavender with a last narrow band of apricot-and-rose glow low above the roofs, and the main light is warm and golden: lamplight inside the pavilion from a lamp just above the top edge of the picture, the glowing paper windows and open door of the teahouse across the canal, and the small lamps of the boats with their long reflections on the water. Faces and hands are warmly and clearly lit; shadows are warm brown or soft violet, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, glowing lamp gold, with small accents of celadon / jade green, a little vermilion red and soft indigo in the sky. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+---
+
+### 22.4　看过第一批以后，重画和只改一处的
+
+#### E3-1 v3、v4：重画，只画一条布，只带画风参考
+
+```
+A single piece of cloth and nothing else: one long, narrow cotton valance, the short decorative curtain that hangs under an eave, shown on its own on an empty background, seen exactly from the front. Only the cloth and the thin rod it hangs on are drawn. There is no building, no roof, no eave, no post, no bamboo blind, no furniture, no jar and no person in the picture.
+The cloth is traditional Chinese hand-printed indigo cotton: a deep, slightly faded indigo blue with small creamy-white resist-printed flowers and dots: one round five-petalled flower in the middle of each section, two or three tiny flowers around it, and one row of small white dots along the lower hem. The valance is one perfectly straight, level, horizontal band, nine times as wide as it is tall, and it stretches across almost the whole width of the picture. It is made of six equal sections with a small slit between them; each section hangs straight down with only a very slight, soft wave at the lower edge. A thin dark-brown wooden rod runs along the whole top edge, level from end to end, and ends exactly with the cloth on both sides. The cloth is matte and soft, lit evenly from end to end. The pattern is simple and bold with few, clearly separated flowers, because the valance is shown very small in the game. There are no characters, no symbols and no letters in the pattern.
+
+REFERENCE: Use the attached reference image for the art style only: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Do not copy anything that is shown in it.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-2 v3、v4：重画，收窄
+
+```
+One rough old stoneware jar standing on the ground, with a slender, tall bunch of dried reeds in it. The jar is a plain, slightly uneven, dark tea-brown country storage jar with a round belly, a narrower foot and a short, open neck; its glaze is matte, with one soft highlight on the upper left and a slightly lighter band around its shoulder. In it stand seven tall reeds of different heights, close together, with thin straw-colored stalks that rise almost straight up out of the opening, and soft, feathery, creamy-white plumes that droop only a little at their tips. The whole picture is tall and narrow: the bunch of reeds is NOT spread out like a fan. At its widest point the bunch is only a little wider than the belly of the jar, about one and a quarter times. The jar takes up the lower third of the height; the reeds rise to twice the height of the jar. Seen from the front and only very slightly from above, so the opening of the jar is a thin flat ellipse. The plumes form clear, soft, closed shapes with an outline, not loose single hairs, so that they can be cut out cleanly. No long leaves.
+
+REFERENCE: Use the attached reference image for the art style only: the same soft watercolor washes and rice-paper grain, the same thin dark tea-brown outline weight, the same warm upper-left afternoon light and the same palette. Do not copy anything that is shown in it.
+
+OBJECT RULES: a single isolated subject, centered, with about 10% empty margin on every side; nothing cut off by the edges. A clean, closed dark tea-brown outline around the whole silhouette so it can be cut out cleanly. No cast shadow, no ground, no table surface, no steam or smoke. Background: transparent if possible; otherwise a perfectly flat solid magenta #FF00FF, with no gradient, no texture and no vignette.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: warm golden afternoon sunlight coming from the upper left; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-8 v5、v6：拿 v3 改，石阶通到院门、扁担放好
+
+```
+Edit the attached picture. It is a finished map painting of a water town. Keep the whole picture exactly as it is: the same framing and size, the same sky, hills, mist, roofs, tea pavilion with its bell and three tables, bridge, wooden landing and boat, lotus pond with its basket on the stone rim, big red tree with the folding stool and the drawing board, covered walkway with the wet ground in front of it, the five small lamp-lit boats, the river and the house corner with the red lantern in the lower left. Change only these two things, both in the area between the tea pavilion and the red tree:
+
+1. The stone steps. In the picture they lead up to the trunk of the willow tree, so nobody could walk there. Change this: the same wide stone steps, in the same place and of the same size, now lead up to an open lane between two white-walled houses: at the top of the steps there is a flat stone landing, and behind it a plain open gateway in the white wall with a small tiled roof, through which the stone-paved lane goes on. The willow tree stands beside the steps, to the right of them, with its trunk growing out of the ground next to the steps, and its soft yellow-green branches still hang over the upper right part of the steps. Nothing blocks the way up.
+
+2. The two baskets with the carrying pole. In the picture the bamboo pole hovers in the air above the baskets with nobody holding it. Change this: the two round baskets, one full of oranges and one full of chestnuts, stand side by side flat on the paving at the foot of the steps, a little to the right so that the way up stays free, and the bamboo carrying pole has been laid down: it rests across the rims of the two baskets, touching both, with its short ropes hanging loosely down the sides of the baskets. Nothing hovers in the air.
+
+There are no people in the picture. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: soft light coming from the upper left, changing as described above; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-8 v7、v8：拿 v5 改，扁担靠着柳树干
+
+```
+Edit the attached picture. It is a finished picture-book illustration. Keep everything exactly as it is, in the same place and at the same size: the framing, the sky, hills, mist, roofs, tea pavilion with its bell and three tables, stone steps with the open gateway and the lane behind it, willow, bushes and stones, bridge, wooden landing and boat, lotus pond with its basket, red tree with the folding stool and the drawing board, covered walkway with the wet ground, the five small lamp-lit boats, the river and the house corner with the red lantern, all colors, the light and the paper grain. Change only what is described here:
+
+The two baskets with the carrying pole at the foot of the stone steps. In the picture the bamboo pole hovers above the baskets, held up by stiff ropes, which is not possible. Change this: take the pole and all the ropes away from the baskets. The two round baskets, one full of oranges and one full of chestnuts, stand on the paving in the same place as before, each with one low, arched bamboo handle and nothing above them. The bamboo carrying pole now leans against the trunk of the willow: its lower end stands on the ground beside the trunk and its upper end rests against the trunk, slightly slanted. Nothing hovers in the air.
+
+Do not add any people, objects or writing. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: soft light coming from the upper left, changing as described above; shadows are warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-60 v3、v4：拿 v2 改，桥顶是平的
+
+```
+Edit the attached picture. It is a finished picture-book illustration. Keep everything exactly as it is, in the same place and at the same size: the framing, both people with their faces, hair, clothes, hands and poses, the tea pavilion with its tables and shelves, the willow, the street, the houses, the far bridge, the water and the stone railings, all colors, the light and the paper grain. Change only what is described here:
+
+The floor of the bridge they are standing on. In the picture there are stone steps behind the young woman and under the grandmother that seem to climb upward, which is wrong. Take these steps away. The two women now stand on the flat top of the stone bridge: the whole floor between the two stone railings is one level surface of large, smooth, pale stone paving slabs, seen slightly from above, from the bottom edge of the picture up to about the second small railing post on the left. There the level floor simply ends in one straight stone edge; beyond that edge the bridge goes down to the street, so nothing more of it can be seen between the railings except the tops of the railings sloping down. There is not a single step or stair anywhere on the bridge floor. The grandmother stands with both feet flat on the same level paving as the young woman, just a little farther back, one hand on the railing as before. Both have soft shadows on the paving.
+
+Do not add any people, objects or writing. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a clear, cool early morning in late autumn, just after sunrise: pale golden sunlight comes in low from the upper left, the sky is a soft cream-white fading into very pale blue, and thin white mist lies low on the water and between the far houses; shadows are light, warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream and pearly mist white, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-61 v3、v4：拿 v1 改，石栏杆站在街上、凳子四条腿
+
+```
+Edit the attached picture. It is a finished picture-book illustration. Keep everything exactly as it is, in the same place and at the same size: the framing, both people with their faces, hair, clothes, hands and poses, the bell with its cord, the counter, the copper kettle, the stove, the cupboard with its jars and bowls, the tables, the rolled-up blinds, the wall, the floor and the willow branches, all colors, the light and the paper grain. Change only what is described here:
+
+1. The view outside on the left. In the picture the stone balustrade stands in the water. Change this: the level, stone-paved street continues from the pavilion floor all the way to the foot of the balustrade, and the balustrade stands on this dry stone street along its far edge. The misty water is visible only beyond the balustrade, above its rail and through its openings, never in front of it.
+2. The two stools that are upside down: the one in the grandmother's hands and the one on the table. Each of these round wooden stools has four round legs, exactly like the stools standing on the floor. Show all four legs of each, pointing up, joined by the same ring of thin wooden bars. Her two hands stay where they are, each closed around one leg.
+
+Do not add any people, objects or writing. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a clear, cool early morning in late autumn, just after sunrise: pale golden sunlight comes in low from the upper left, the sky is a soft cream-white fading into very pale blue, and thin white mist lies low on the water and between the far houses; shadows are light, warm brown, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream and pearly mist white, with small accents of celadon / jade green and a little vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-62 v3、v4：拿 v2 改，桌子底下看得到三个人的腿
+
+```
+Edit the attached picture. It is a finished picture-book illustration. Keep everything exactly as it is, in the same place and at the same size: the framing, all three people with their faces, hair, clothes, hands and poses, the basket with ginger and blue cloth, the sheet of paper, the brown bowl with the two lotus roots, the table with its four legs, the wooden posts, the blinds, the balustrade, the mist, the boat and the street, all colors, the light and the paper grain. Change only what is described here:
+
+The space under the table. In the picture nobody's legs can be seen there, as if the three people had no legs. Take away the round stool that stands under the table. Behind the table, between its front legs and under its front board, we now see the lower legs and feet of the three people, who stand on the paving behind the table, each directly below his or her own body: on the left the young man's dark-brown trousers rolled up below the knee, his bare lower legs and his flat black cloth shoes; in the middle the young woman's loose cream-white trousers gathered at the ankles and her flat black cloth shoes; on the right the lower part of the grandmother's long charcoal-grey skirt and the tips of her black cloth shoes. They are softly shaded by the table above, and all six shoes stand flat on the stone paving.
+
+Do not add any people, objects or writing. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a quiet, foggy dusk in late autumn: outside, thick soft fog fills the air, cream-white with a faint tint of apricot and lavender and gently glowing, never dark and never cold grey; inside, warm golden lamplight falls from a lamp just above the top edge of the picture onto the people and the table, bright enough to see every face clearly; shadows are warm brown or soft violet, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream and misty white, with small accents of celadon / jade green and vermilion red. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+
+#### E3-64 v3、v4：拿 v1 改，壶嘴朝左、铃在手心
+
+```
+Edit the attached picture. It is a finished picture-book illustration. Keep everything exactly as it is, in the same place and at the same size: the framing, both people with their faces, hair, hat, clothes, hands and poses, the bowl with the steam, the woven mat, the table, the stool, the posts, the balustrade, the boats, the teahouse with its lanterns, the houses, the trees and the bridge, all colors, the light and the paper grain. Change only what is described here:
+
+1. The dark clay pot on the woven mat is turned around: its short spout now points to the left, toward the bowl, and there is nothing on its right side. Its size, its place on the mat, its lid, its high arched handle, its color and the highlight on its upper left stay the same. It has exactly one spout.
+2. The old man's open hand is a little closer under the small bell, so that the bell clearly rests in his palm; its short red cord still ties it to his belt.
+
+Do not add any people, objects or writing. Everything else stays unchanged.
+
+STYLE: warm Chinese picture-book illustration in soft watercolor. Gentle watercolor washes with soft pigment blooms and a visible fine rice-paper grain. Thin, even outlines in dark tea-brown (#4A2E1C), never pure black. Lighting: a calm, clear night in late autumn, never pitch dark: the sky is soft indigo and lavender with a last narrow band of apricot-and-rose glow low above the roofs, and the main light is warm and golden: lamplight inside the pavilion from a lamp just above the top edge of the picture, the glowing paper windows and open door of the teahouse across the canal, and the small lamps of the boats with their long reflections on the water. Faces and hands are warmly and clearly lit; shadows are warm brown or soft violet, never grey or black. Palette: tea brown, warm honey wood, apricot yellow, rice-paper cream, glowing lamp gold, with small accents of celadon / jade green, a little vermilion red and soft indigo in the sky. Cozy, nostalgic, gentle. NOT photorealistic, NOT a 3D render, no hard cel-shaded shadows, no glossy anime look. Absolutely no text, letters, numbers, calligraphy, seal characters, signature, watermark or frame anywhere in the image.
+```
+

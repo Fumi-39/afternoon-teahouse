@@ -10,6 +10,7 @@ import { DAY_LINES, LINES, pickLine, type LineSituation } from '../../data/lines
 import { BODY_H, KIND_SIZE, SIT_H, figureOf } from '../../data/figures';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
+import type { Stroll } from './stroll';
 
 /** 气泡：宽、点单时的高、说话时的高 */
 const BUB_W = 300;
@@ -151,6 +152,7 @@ export class CustomerView {
   /** 第几天（有的天客人说的话换一套，src/data/lines.ts 的 DAY_LINES） */
   private readonly day: number;
 
+  /** _route：不从右边进来的客人（船伯）坐下以前走哪条路，走的时候倒着走回去（空壳：还不照它走） */
   constructor(
     scene: Phaser.Scene,
     L: DayLayout,
@@ -158,6 +160,7 @@ export class CustomerView {
     stool?: Phaser.GameObjects.Image,
     widestOrder = 1,
     day = 0,
+    _route?: Stroll,
   ) {
     this.scene = scene;
     this.stool = stool;
@@ -432,6 +435,9 @@ export class CustomerView {
     this.carrying = on;
     this.dress();
   }
+
+  /** 天气给人染的颜色；null 不染。气泡、桌上的东西不染。空壳：不染 */
+  setShade(_color: number | null): void {}
 
   /** 坐下了，想一想点什么 */
   seated(): void {

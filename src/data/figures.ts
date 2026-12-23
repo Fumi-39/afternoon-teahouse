@@ -16,18 +16,21 @@ export const SIT_H = 306;
  *
  * 第二章的图在 src/assets/later/ch2/。挑担大叔和小哥一样高（1），换了毛衣的学生妹妹还是 0.9：
  * tools/ch2_art.py 把每个姿势从头顶到脚底缩到同一个高度，tests/rules/ch2Figures.test.ts 量图核对。
- * 画画姑娘、船伯做客人时用的还是临时图（tools/ch2_placeholder.py 拿第一章的人改的）：船伯连斗笠和小哥一样高（1），
- * 画画姑娘是学生妹妹拉长到 300（站）、303（坐）高，是 0.97。换正式的图时重新量。
+ * 画画姑娘也是大人，和小哥一样高（1，站 310）。船伯写 1，是说斗笠下面的人和小哥一样高：
+ * 正式的图连斗笠量，站着 350、坐着 335，比这里算出来的高，气泡会盖住一点斗笠尖
  */
-export const KIND_SIZE: Record<CustomerKind, number> = { grandma: 1, worker: 1, student: 0.9, porter: 1, painter: 0.97, boatman: 1 };
+export const KIND_SIZE: Record<CustomerKind, number> = { grandma: 1, worker: 1, student: 0.9, porter: 1, painter: 1, boatman: 1 };
 
+/** 第二章冷的那三天（内部编号）：第 5 天大雾、第 7 天雨刚停、第 8 天晚上 */
+const COAT_DAYS: readonly number[] = [10, 12, 13];
 /** 从第几天起学生妹妹换上毛衣（第 6 天是第二章的第 1 天，入秋了） */
 const SWEATER_FROM = 6;
 
 /**
  * 贴图名的前半截（后面接 _walk、_sit_wait 这些）。全游戏换装只看这里：
- * 第二章的学生妹妹穿米白毛衣、杏色围巾（student_sweater）；大衣那套以后再加
+ * 第二章的学生妹妹穿米白毛衣、杏色围巾（student_sweater），冷的那三天穿大衣（student_coat）
  */
 export function figureOf(kind: CustomerKind, day: number): string {
-  return kind === 'student' && day >= SWEATER_FROM ? 'student_sweater' : kind;
+  if (kind !== 'student' || day < SWEATER_FROM) return kind;
+  return COAT_DAYS.includes(day) ? 'student_coat' : 'student_sweater';
 }

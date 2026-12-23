@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { DaySim } from '../../game/rules/daySim';
 import type { BoatState, CustomerState, DayEvent, DayPlan, DayResult, DayState, ItemId, Spot, TeaId } from '../../game/rules/types';
+import { chapterOf } from '../../data/chapters';
 import { CH2_CATALOG } from '../../data/ch2/catalog';
 import { CH2_HINTS, LEARNED_BY, PAVILION_WORDS } from '../../data/ch2/hints';
 import { AZHOU_FROM, CH2_FIRST_DAY, PAVILION_WEATHER } from '../../data/ch2/pavilionDays';
@@ -454,7 +455,8 @@ export class DayScene extends Phaser.Scene {
 
   /** 不玩这一天了，回哪里：正式的是地图，试玩版是试玩页 */
   private goHome(): void {
-    this.scene.start(isTrial ? 'Trial' : 'Map');
+    if (isTrial) this.scene.start('Trial');
+    else this.scene.start('Map', { chapter: chapterOf(this.plan.day) });
   }
 
   private homeLabel(): string | undefined {

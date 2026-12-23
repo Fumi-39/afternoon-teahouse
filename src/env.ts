@@ -44,3 +44,9 @@ export const isDebug = debugAllowed && params.get('debug') === '1';
  * mode 是 trial（给 Fumi 的，没有调试开关）或 trial-debug（自动测试用）
  */
 export const isTrial = import.meta.env.MODE.startsWith('trial');
+
+/**
+ * 第二章「河边茶亭」开没开：图、音乐、预下载都看它。现在只有试玩版开着；整章做完、放进正式的游戏时，这里改成 true。
+ * 「是不是试玩版」（存档的名字、顶上的试玩开关）还是看 isTrial
+ */
+export const ch2Open = isTrial;

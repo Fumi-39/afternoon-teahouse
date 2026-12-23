@@ -71,8 +71,11 @@ export class AzhouView {
   /** 这一趟有两块牌 */
   private two = false;
 
-  /** boats：河上的船。有船家正在这附近说话，阿舟等他说完再开口；提篮往船头飞，船头在哪里也问它 */
-  constructor(scene: Phaser.Scene, L: DayLayout, boats: Pick<BoatView, 'isTalkingNear' | 'bowOf'>) {
+  /**
+   * boats：河上的船。有船家正在这附近说话，阿舟等他说完再开口；提篮往船头飞，船头在哪里也问它。
+   * _opts.day：第几天（有几天说的话不一样）；_opts.tend：今天他看火（小铺的「阿舟看火」），平常站在炉边（空壳：都还不认）
+   */
+  constructor(scene: Phaser.Scene, L: DayLayout, boats: Pick<BoatView, 'isTalkingNear' | 'bowOf'>, _opts: { day?: number; tend?: boolean } = {}) {
     if (!L.pavilion) throw new Error('AzhouView 要用第二章的排法（computePavilionLayout）');
     this.P = L.pavilion;
     this.k = L.pavilion.boatScale * AZHOU_K;
@@ -135,6 +138,9 @@ export class AzhouView {
     if (this.fly && this.basket) this.throwBasket(this.basket, this.fly, ranMs);
     this.talk(ranMs);
   }
+
+  /** 天气给他染的颜色；null 不染。空壳：不染 */
+  setShade(_color: number | null): void {}
 
   /** 给浏览器测试看暂停时动没动：会动的东西现在的位置、透明度，排成一串数 */
   debugState(): number[] {

@@ -7,6 +7,9 @@ art_inbox/ 和 src/assets/day/ 里的图只读不写。
 
 前四天的图正在一样一样换成正式的（tools/ch2_art.py）：已经有正式图的（河、船、小旗一开始就有）这里重跑时跳过，不会盖掉。
 还没有正式图的由 ch2_art.py 来叫这里画（stand_in），大小和锚点照正式图的规格，正式图来了同名盖上，代码不用改。
+2026-12-24 加了后四天的（小铺的东西、空船、地图、剧情插图、换大衣的学生妹妹、阿舟看火……）。
+
+这里存的每一张都在文件里带一个记号（STAND_IN），成品放在那里也分得出是不是临时的（is_stand_in；ch2_art.py list 会列出来）。
 
 用法：python tools/ch2_placeholder.py            # 全部重做（跳过已经有正式图的）
       python tools/ch2_placeholder.py porter     # 只做名字里带 porter 的
@@ -22,10 +25,13 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ch2_map as cm  # noqa: E402
 import style_draft as sd  # noqa: E402
 
 DAY = sd.ROOT / "src" / "assets" / "day"
-OUT = sd.ROOT / "src" / "assets" / "later" / "ch2"
+CH2 = sd.ROOT / "src" / "assets" / "later" / "ch2"  # 第二章已经做好的成品从这里读
+OUT = CH2  # 往哪里存（ch2_art.py --out 试用时会改掉）
+STAND_IN = b"stand-in"  # 临时图的记号，写在 WebP 的 XMP 那一段里：不影响显示，正式的图没有
 
 K = 4  # 先按四倍画，最后缩小，边缘才平滑
 
@@ -129,8 +135,21 @@ def day(name: str) -> Image.Image:
     return Image.open(DAY / f"{name}.webp").convert("RGBA")
 
 
-def save(img: Image.Image, name: str, quality: int = 90) -> None:
-    img.save(OUT / f"{name}.webp", "WEBP", quality=quality, method=6)
+def ready(name: str) -> Image.Image:
+    """第二章里已经有正式图的那几张，拿来顶替别的姿势；这张自己也还是临时的，就现画"""
+    p = CH2 / f"{name}.webp"
+    return Image.open(p).convert("RGBA") if p.exists() and not is_stand_in(p) else JOBS[name]()
+
+
+def is_stand_in(path: Path) -> bool:
+    """这张成品是不是临时图"""
+    with Image.open(path) as img:
+        return img.info.get("xmp") == STAND_IN
+
+
+def save(img: Image.Image, name: str, quality: int = 90, alpha_quality: int = 100) -> None:
+    (OUT / f"{name}.webp").parent.mkdir(parents=True, exist_ok=True)  # 插图在 story/ 里
+    img.save(OUT / f"{name}.webp", "WEBP", quality=quality, alpha_quality=alpha_quality, method=6, xmp=STAND_IN)
     print(f"{name}: {img.width}×{img.height}，{(OUT / f'{name}.webp').stat().st_size / 1024:.1f}KB")
 
 
@@ -542,6 +561,13 @@ def from_worker(pose: str, who: str) -> Image.Image:
     return canvas
 
 
+def boatman(pose: str) -> Image.Image:
+    """船伯：正式的图连斗笠站着 350、坐着 335（整张图 349），比别人高出一截斗笠。临时的也放到这么高，气泡、站位才试得准"""
+    img = from_worker(pose, "boatman")
+    h = 349 if pose.startswith("sit") else 350
+    return resized(img, round(img.width * h / img.height), h)
+
+
 # 学生妹妹每个样子的（student_*.webp 上量的，像素）：贝雷帽的中心；袖子左边沿（背包在它左边）；
 # 两个头花（用多边形圈：脸颊、耳朵和头花颜色几乎一样，得贴着边圈）；领结（中心、半宽、半高；被手挡住的是 None）
 STUDENT_SPOTS = {
@@ -554,12 +580,14 @@ STUDENT_SPOTS = {
     "sit_impatient": ((78, 34), 52, [(14, 82), (40, 82), (52, 94), (56, 118), (14, 118)], [(134, 80), (147, 80), (147, 111), (134, 111), (130, 102), (134, 93)], None),
     "sit_happy": ((72, 28), 44, [(8, 76), (32, 76), (44, 86), (48, 112), (8, 112)], [(120, 68), (131, 68), (131, 103), (120, 103), (115, 93), (119, 84)], (90, 125, 13, 14)),
 }
-# 她是大姑娘，不是小孩：头不动，身子和裙子拉长（从第几行、到第几行、拉长几倍）。
-# 站着 280 → 300、坐着 286 → 303 高，KIND_SIZE 是 0.97（src/data/figures.ts）
+# 她是大姑娘，不是小孩：头不动，身子和裙子拉长（从第几行、到第几行、拉长几倍），站着 280 → 300、坐着 286 → 303；
+# 最后整张再放大一点点，和正式的图一样高（PAINTER_H）
 GROW_STAND = [(0, 100, 1.0), (100, 148, 1.04), (148, 206, 1.31), (206, 280, 1.0)]
 GROW_SIT = [(0, 105, 1.0), (105, 200, 1.18), (200, 286, 1.0)]
 # 画夹比背包宽，两边留够
 PAINTER_CANVAS = 228
+# 站着、坐着的图多高：和奶奶、小哥一样（KIND_SIZE 是 1，src/data/figures.ts）
+PAINTER_H = (310, 313)
 
 
 def grow(img: Image.Image, bands: list[tuple[int, int, float]]) -> tuple[Image.Image, "np.ndarray"]:
@@ -633,7 +661,8 @@ def painter(pose: str) -> Image.Image:
     p.line([(2, -21), (4, -23)], "#6b1f2d", 3.6)
     cap = sd.add_outline(sd.stylize(p.small(), False), 2.2, True).crop((5, 5, 5 + cw, 5 + h2))
     out.alpha_composite(cap)
-    return out
+    tall = PAINTER_H[sit]
+    return resized(out, round(cw * tall / h2), tall)
 
 
 # ---------------- 前四天新加的名字（2026-12-23）：正式图没来以前先顶着 ----------------
@@ -897,6 +926,298 @@ def boat_basket_tight() -> Image.Image:
     return tight(boat_basket())
 
 
+# ---------------- 后四天新加的名字（2026-12-24） ----------------
+# 大小、锚点照代码方案第 3 节的贴图表。形状来自场景稿的示意图
+
+def valance() -> Image.Image:
+    """蓝印花布檐帘，520×56：七片布，每片一朵大花、四朵小花，下边一排白点"""
+    w, h, n = 520, 56, 7
+    p = Pen(w, h)
+    p.rect(0, 0, w, 5, "#8a5a34")
+    for i in range(n):
+        x0, x1 = i * w / n + 1.2, (i + 1) * w / n - 1.2
+        cloth = [(x0, 3), (x1, 3)] + [(x1 - (x1 - x0) * k, h - 5 + 3.2 * math.sin(math.pi * k)) for k in np.linspace(0, 1, 16)]
+        p.poly(cloth, "#3f6390", "#345480")
+        m = p.mask(cloth)
+        c = (x0 + x1) / 2
+        for x, y, r in ((c, 27, 8), (c - 23, 17, 3.2), (c + 23, 17, 3.2), (c - 24, 38, 3.2), (c + 24, 38, 3.2)):
+            for a in range(0, 360, 60):
+                p.ell(x + r * 0.75 * math.cos(math.radians(a)), y + r * 0.75 * math.sin(math.radians(a)), r * 0.42, r * 0.42, "#ecefe6", clip=m)
+            p.ell(x, y, r * 0.22, r * 0.22, "#3f6390")
+        for x in np.linspace(x0 + 5, x1 - 5, 12):
+            p.ell(x, h - 10, 0.9, 0.9, "#ecefe6")
+        p.line([*cloth, cloth[0]], "#22324a", 1)
+    return sd.stylize(p.small(), False)
+
+
+def reed_urn() -> Image.Image:
+    """芦花陶瓮，120×236：瓮身 76 宽、80 高，芦花往上散开"""
+    p = Pen(120, 236)
+    rs = np.random.RandomState(7)
+    for dx, top, bend in ((-34, 34, -14), (-20, 12, -8), (-4, 4, 3), (12, 16, 10), (27, 40, 16), (-12, 48, -6), (18, 56, 12)):
+        stalk = [(60 + dx * k * k + bend * math.sin(k * 2.2) * 0.4, 168 - (138 - top) * k) for k in np.linspace(0, 1, 20)]
+        p.line(stalk, "#967e46", 2.2)
+        x, y = stalk[-1]
+        for k in rs.uniform(0, 1, 60):  # 花穗：一撮短短的毛，越往上越窄
+            ax, ay = x + bend * 0.5 * k + rs.normal(0, (1 - k) * 4.4 + 1), y + 26 - 54 * k
+            c = int(rs.randint(214, 244))
+            p.line([(ax, ay), (ax + bend * 0.1, max(1, ay - 8))], (c, c - 14, c - 48, 235), 1.8)
+    urn = curve([(41, 158), (60, 156), (79, 158), (96, 180), (98, 200), (84, 233), (60, 234), (36, 233), (22, 200), (24, 180)])
+    p.poly(urn, "#a8694a", "#6b3d28", across=True)
+    p.line([*urn, urn[0]], "#4a2e1c", 2)
+    p.line(ell_pts(60, 182, 35, 9, 10, 170), "#c4966a", 2.4, clip=p.mask(urn))
+    p.ell(60, 157, 21, 6, "#5c3622")
+    return sd.stylize(p.small(), False)
+
+
+def wind_lamp() -> Image.Image:
+    """风灯（没点亮），68×104：游戏里画一半大。木框、纸面，挂钩在最上面的正中"""
+    p = Pen(68, 104)
+    p.line([(34, 0), (34, 20)], "#4a2e1c", 3)
+    p.poly([(16, 18), (52, 18), (64, 32), (4, 32)], "#7a4a2a", "#5f3820")
+    p.poly([(8, 32), (60, 32), (56, 86), (12, 86)], "#fbf0d6", "#efdcb4")
+    for x in (10, 33, 56):
+        p.line([(x, 32), (34 + (x - 34) * 0.85, 86)], "#6e4224", 4)
+    p.line([(10, 58), (58, 58)], "#6e4224", 2.6)
+    p.rect(8, 86, 60, 94, "#7a4a2a", "#5f3820")
+    p.line([(34, 94), (34, 103)], "#b2281e", 4)
+    return sd.stylize(p.small(), False)
+
+
+def dock_bench() -> Image.Image:
+    """埠头长凳，208×80：游戏里画一半大。四只脚都踩在最下面一行"""
+    p = Pen(208, 80)
+    for x, lean in ((24, -10), (48, -4), (160, 4), (184, 10)):
+        p.poly([(x - 6, 20), (x + 6, 20), (x + lean + 6, 80), (x + lean - 6, 80)], "#a0683a", "#7d4c26")
+    p.rect(28, 46, 180, 54, "#8f5a30")
+    seat = [(2, 6), (206, 6), (206, 25), (2, 25)]
+    p.poly(seat, "#d09a60", "#b2743e")
+    p.line([*seat, seat[0]], "#4a2e1c", 2.4)
+    p.line([(10, 12), (198, 12)], rgb("#ecc290", 220), 3)
+    return sd.stylize(p.small(), False)
+
+
+def warm_cover() -> Image.Image:
+    """棉罩子，400×92：像盒盖那样掀起来，立在出餐台的托盘后面。蓝花棉布的厚边、米色的里子，下边是一条直线"""
+    w, h = 400, 92
+    p = Pen(w, h)
+    hood = lambda x0, y0, r: [(x0, h), *ell_pts(x0 + r, y0 + r, r, r, 180, 270, 12), *ell_pts(w - x0 - r, y0 + r, r, r, 270, 360, 12), (w - x0, h)]
+    p.poly(hood(6, 5, 40), "#4a6c98", "#3c5a86")
+    m = p.mask(hood(6, 5, 40))
+    for i in range(-5, 24):  # 绗缝的斜格子
+        p.line([(i * 22, 0), (i * 22 + h, h)], "#304a70", 1.2, clip=m)
+        p.line([(i * 22 + h, 0), (i * 22, h)], "#304a70", 1.2, clip=m)
+        for y in (11, 33, 55, 77):
+            p.ell(i * 22, y, 2.2, 2.2, "#ece8da", clip=m)
+    p.line(hood(6, 5, 40), "#4a2e1c", 2.4)
+    p.poly(hood(22, 24, 30), "#dcc6a4", "#efe0c4")
+    for i in range(1, 8):
+        x = 22 + (w - 44) * i / 8
+        p.line([(x, 27), (x, h)], "#ceb896", 1.4)
+    p.line(hood(22, 24, 30), "#967450", 1.6)
+    p.rect(w / 2 - 16, 0, w / 2 + 16, 13, "#c44a38")
+    return sd.stylize(p.small(), False)
+
+
+def good_charcoal() -> Image.Image:
+    """好炭，200×150：一只竹筐，装着一段段黑炭。只有小铺里用"""
+    p = Pen(200, 150)
+    rs = np.random.RandomState(3)
+    for i in range(13):
+        x, y = 50 + (i % 5) * 26 + rs.randint(-4, 5), 60 - (i // 5) * 15 + rs.randint(-3, 4)
+        p.rect(x - 12, y - 20, x + 12, y + 20, "#4c4344", "#2e2728", across=True)
+        p.ell(x, y - 20, 12, 5.5, "#6d6162", "#544a4b")
+        p.line([(x - 6, y - 20), (x + 6, y - 20)], "#2e2728", 1.2)
+    basket = [(18, 66), (182, 66), (164, 144), (36, 144)]
+    p.poly(basket, "#dcae68", "#b8843f")
+    m = p.mask(basket)
+    for y in range(80, 144, 14):
+        p.line([(10, y), (190, y)], rgb("#8c6030", 180), 2, clip=m)
+    for i in range(12):
+        p.line([(22 + i * 14, 66), (38 + i * 11.4, 144)], rgb("#8c6030", 150), 1.6, clip=m)
+    p.poly([*ell_pts(18, 66, 7, 7, 90, 270), *ell_pts(182, 66, 7, 7, 270, 450)], "#ecc480", "#c89650")
+    return resized(tight(p.done(2.0)), 200, 150)
+
+
+def boat_a_empty() -> Image.Image:
+    """没有人的红旗船，和 boat_a 一样大、同一个原点。只动船尾：人盖住的船板用左边的接过去，橹取下来平放在船舷上"""
+    import ch2_art  # 在这里才引：那边也要引这个文件
+
+    src = Image.open(sd.ROOT / "art_inbox" / "e2-55_boat_red_old_v2.png").convert("RGBA")
+    a = np.asarray(src).astype(np.float32)
+    rows = a.shape[0]
+    at = (1396, 1480, 1560, 1660, 1720, 1770, 1812)  # 船尾的上沿、下沿，原图里量的
+    top = lambda x: float(np.interp(x, at, (442, 447, 447, 443, 435, 424, 414))) - 12
+    bot = lambda x: float(np.interp(x, at, (528, 522, 513, 497, 484, 470, 452)))
+
+    def plank(x: int, frm: float) -> np.ndarray:
+        """第 frm 列的船板，按上下两条船舷对齐，挪到第 x 列"""
+        ys = np.arange(rows, dtype=np.float32)
+        yy = np.where(ys < top(x), ys - top(x) + top(frm), np.where(ys < bot(x), top(frm) + (ys - top(x)) * (bot(frm) - top(frm)) / (bot(x) - top(x)), ys - bot(x) + bot(frm)))
+        i, j = np.clip(yy, 0, rows - 2), int(frm)
+        f, g, i = (i % 1)[:, None], frm - j, i.astype(int)
+        return (a[i, j] * (1 - f) + a[i + 1, j] * f) * (1 - g) + (a[i, j + 1] * (1 - f) + a[i + 1, j + 1] * f) * g
+
+    out = a.copy()
+    for x in range(1462, 1826):
+        y0, y1 = int(top(x)) - 2, int(bot(x)) + (3 if x < 1722 else 60)
+        out[:y1, x] = 0
+        if x >= 1812:
+            continue
+        if x >= 1722:  # 船尾尖：下沿跟着船底的弧线收上来
+            y1 = min(y1, int(bot(x)) + int((1812 - x) * 0.62))
+            out[y1:, x] = 0
+        out[y0:y1, x] = plank(x, 1436 + (x - 1462) * 26 / 364)[y0:y1]
+    out[:, 1812:] = 0
+    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+    # 船尾尖补一圈墨线
+    corner = (1716, 380, 1840, 560)
+    fat = img.getchannel("A").crop(corner).filter(ImageFilter.MaxFilter(9))
+    inked = Image.new("RGBA", img.size)
+    inked.paste(Image.new("RGBA", fat.size, (70, 40, 22, 255)), corner[:2], fat)
+    inked.alpha_composite(img)
+    # 橹：从原图取手右边那一截（杆和桨叶），转平了搁在船舷上
+    p, q = np.array([1688, 388.0]), np.array([1998, 592.0])
+    n = np.array([-(q - p)[1], (q - p)[0]]) / np.hypot(*(q - p))
+    side = lambda s: [tuple(np.array(c) + n * s * r) for c, r in ((p, 24), ((1850, 495), 26), ((1900, 530), 44))]
+    shape = Image.new("L", src.size)
+    ImageDraw.Draw(shape).polygon([*side(1), (2016, 575), (2020, 610), (1960, 612), *side(-1)[::-1]], fill=255)
+    keep = np.minimum(np.asarray(shape), np.asarray(src.getchannel("A")))
+    grey = a[..., 0] - a[..., 2] < 38
+    grey[:, 1830:] = False
+    oar = src.copy()
+    oar.putalpha(Image.fromarray(np.where(grey, 0, keep).astype(np.uint8)))  # 袖子、裤子那些灰的不要
+    oar = oar.rotate(math.degrees(math.atan2(*(q - p)[::-1])) + 7, Image.BICUBIC, center=(1850, 495))
+    oar = oar.crop(oar.getbbox())
+    inked.alpha_composite(oar, (1856 - oar.width, 438))
+    return ch2_art.ship_like_a(inked)
+
+
+# ---------------- 地图的草图 ----------------
+
+def map_sketch() -> Image.Image:
+    """第二章地图的构图草图，1774×887：八处、桥、清风茶馆的屋角都在该在的地方，照场景稿第 7 节的比例"""
+    w, h = 1774, 887
+    im = Image.new("RGB", (w, h), (250, 238, 214))
+    d = ImageDraw.Draw(im, "RGBA")
+    roof, wall, wood, stone, water = (108, 100, 104), (244, 226, 200), (172, 108, 58), (206, 186, 162), (112, 152, 132)
+    green, brick = (190, 178, 88), (222, 104, 60)
+    pts = lambda *v: [(v[i] * w, v[i + 1] * h) for i in range(0, len(v), 2)]
+    box = lambda x0, y0, x1, y1: (x0 * w, y0 * h, x1 * w, y1 * h)
+
+    def house(x, y, a, b):
+        d.rectangle(box(x, y, x + a, y + b), fill=wall, outline=(120, 90, 70))
+        d.polygon(pts(x - 0.008, y, x + a * 0.12, y - b * 0.6, x + a * 0.88, y - b * 0.6, x + a + 0.008, y), fill=roof)
+
+    def tree(x, y, r, c):
+        d.line(pts(x, y, x, y - r * 1.2), fill=(120, 84, 56), width=9)
+        for dx, dy, k in ((0, -1.6, 1), (-0.45, -1.2, 0.7), (0.45, -1.2, 0.7)):
+            d.ellipse(box(x + dx * r * 0.5 - r * k * 0.5, y + dy * r - r * k, x + dx * r * 0.5 + r * k * 0.5, y + dy * r + r * k), fill=c)
+
+    def boat(x, y, k=1.0, lamp=False):
+        d.polygon(pts(x - 0.04 * k, y - 0.012 * k, x + 0.04 * k, y - 0.012 * k, x + 0.03 * k, y + 0.018 * k, x - 0.03 * k, y + 0.018 * k), fill=(128, 78, 44))
+        d.pieslice(box(x - 0.02 * k, y - 0.055 * k, x + 0.02 * k, y + 0.032 * k), 180, 360, fill=(222, 178, 104))
+        if lamp:
+            d.ellipse(box(x - 0.03 * k, y - 0.07 * k, x - 0.008 * k, y - 0.026 * k), fill=(255, 190, 90, 150))
+            d.ellipse(box(x - 0.022 * k, y - 0.054 * k, x - 0.016 * k, y - 0.042 * k), fill=(255, 240, 190))
+            d.line(pts(x - 0.019 * k, y + 0.03, x - 0.019 * k, y + 0.075), fill=(255, 200, 110, 170), width=6)
+
+    d.ellipse(box(0.1, 0.08, 0.55, 0.4), fill=(226, 214, 190))
+    d.ellipse(box(0.45, 0.05, 1.05, 0.4), fill=(222, 212, 192))
+    for i, x in enumerate((0.17, 0.24, 0.40, 0.45, 0.57, 0.62, 0.93)):
+        house(x, 0.21 + 0.02 * (i % 2), 0.05, 0.07)
+    # 亭子这边的岸；5 雾里的河湾；河
+    d.polygon(pts(0, 0.36, 0.2, 0.335, 0.6, 0.33, 0.63, 0.30, 0.80, 0.30, 1, 0.33, 1, 0.575, 0.845, 0.575, 0.83, 0.69, 0.805, 0.775, 0.72, 0.775, 0.69, 0.70, 0.52, 0.70, 0.2, 0.62, 0, 0.66), fill=stone)
+    d.polygon(pts(0.62, 0.335, 0.70, 0.262, 0.80, 0.262, 0.765, 0.335, 0.76, 0.40, 0.64, 0.40), fill=water)
+    d.ellipse(box(0.625, 0.30, 0.79, 0.375), fill=(255, 252, 244, 170))
+    boat(0.685, 0.385, 0.7, True)
+    d.polygon(pts(0, 0.66, 0.2, 0.62, 0.52, 0.70, 0.69, 0.70, 0.72, 0.775, 0.805, 0.775, 0.83, 0.69, 0.845, 0.575, 1, 0.575, 1, 1, 0, 1), fill=water)
+    for i in range(26):
+        x, y = (i * 0.37) % 1, 0.70 + 0.29 * i / 26
+        d.line(pts(x, y, x + 0.05, y), fill=(150, 184, 160), width=4)
+    # 4 荷塘
+    d.ellipse(box(0.535, 0.645, 0.675, 0.775), fill=(136, 166, 128), outline=(160, 140, 110), width=8)
+    for i in range(9):
+        x, y = 0.55 + 0.115 * ((i * 0.41) % 1), 0.675 + 0.07 * ((i * 0.63) % 1)
+        d.ellipse(box(x, y, x + 0.02, y + 0.02), fill=(150, 150, 74))
+        d.line(pts(x + 0.01, y, x + 0.013, y - 0.035), fill=(132, 104, 60), width=4)
+    # 石拱桥，左下角清风茶馆的屋角
+    d.polygon(pts(0.02, 0.80, 0.085, 0.50, 0.125, 0.475, 0.165, 0.49, 0.215, 0.60, 0.19, 0.64, 0.15, 0.56, 0.125, 0.54, 0.10, 0.56, 0.075, 0.84), fill=(214, 192, 166), outline=(130, 100, 80))
+    d.pieslice(box(0.085, 0.55, 0.17, 0.80), 180, 360, fill=(84, 118, 106))
+    house(-0.02, 0.775, 0.10, 0.2)
+    d.ellipse(box(0.066, 0.785, 0.082, 0.82), fill=(226, 70, 40))
+    # 1 茶亭
+    d.rectangle(box(0.235, 0.565, 0.44, 0.60), fill=(196, 172, 146), outline=(130, 100, 80))
+    for x in (0.25, 0.306, 0.363, 0.42):
+        d.rectangle(box(x, 0.44, x + 0.007, 0.567), fill=wood)
+    for x in (0.262, 0.318, 0.375):
+        d.rectangle(box(x, 0.525, x + 0.036, 0.535), fill=wood)
+        for q in (0.004, 0.028):
+            d.rectangle(box(x + q, 0.535, x + q + 0.004, 0.565), fill=wood)
+    d.polygon(pts(0.215, 0.45, 0.25, 0.395, 0.42, 0.395, 0.458, 0.45), fill=roof)
+    d.rectangle(box(0.245, 0.45, 0.427, 0.468), fill=(222, 188, 110))
+    d.ellipse(box(0.331, 0.468, 0.341, 0.498), fill=(206, 150, 50))
+    # 2 埠头和船
+    d.polygon(pts(0.43, 0.635, 0.50, 0.635, 0.515, 0.72, 0.44, 0.72), fill=(196, 150, 96))
+    boat(0.462, 0.655, 1.05)
+    for x in (0.442, 0.506):
+        d.rectangle(box(x, 0.655, x + 0.006, 0.735), fill=(130, 84, 50))
+    # 3 柳树下的歇脚石阶、担子
+    for i in range(6):
+        d.rectangle(box(0.488 - i * 0.003, 0.44 + i * 0.022, 0.556 + i * 0.003, 0.462 + i * 0.022), fill=(212 - i * 6, 190 - i * 6, 166 - i * 6), outline=(150, 122, 100))
+    tree(0.525, 0.46, 0.045, green)
+    d.ellipse(box(0.545, 0.53, 0.565, 0.565), fill=(214, 128, 50))
+    d.ellipse(box(0.567, 0.53, 0.587, 0.565), fill=(150, 104, 66))
+    d.line(pts(0.538, 0.527, 0.594, 0.527), fill=wood, width=6)
+    # 6 红叶乌桕，树下的小凳和画板
+    tree(0.762, 0.74, 0.075, brick)
+    d.polygon(pts(0.773, 0.74, 0.783, 0.67, 0.803, 0.675, 0.795, 0.745), fill=(214, 178, 124), outline=(90, 80, 60))
+    d.rectangle(box(0.735, 0.72, 0.752, 0.745), fill=wood)
+    # 7 廊棚；8 满河船灯
+    d.polygon(pts(0.79, 0.405, 0.81, 0.352, 0.90, 0.352, 0.925, 0.405), fill=roof)
+    for x in (0.80, 0.836, 0.872, 0.908):
+        d.rectangle(box(x, 0.405, x + 0.006, 0.53), fill=wood)
+    d.rectangle(box(0.79, 0.525, 0.925, 0.55), fill=(176, 170, 166))
+    for x, y, k in ((0.888, 0.66, 0.9), (0.962, 0.645, 0.7), (0.868, 0.74, 0.75), (0.932, 0.735, 0.85), (0.985, 0.715, 0.6)):
+        boat(x, y, k, True)
+    tree(0.20, 0.47, 0.05, green)
+    tree(0.965, 0.55, 0.06, green)
+    return cm.color(im)
+
+
+# ---------------- 剧情插图 ----------------
+
+# 每一页：后景从第几列开始取、调成什么颜色、站着谁（贴图名、脚的位置、多高、朝左要翻）。位置照剧情稿的示意图：左右、谁高谁低
+STORY = {
+    "bridge": (1190, (1.0, 0.98, 0.96), [("xiaoman", 250, 415, 300, False), ("waipo", 420, 370, 230, False)]),
+    "bell": (500, (1.0, 0.98, 0.96), [("waipo", 250, 430, 320, False), ("xiaoman", 640, 390, 260, True), ("eave_bell", 455, 150, 150, False)]),
+    "note": (820, (0.90, 0.86, 0.88), [("azhou_wait", 230, 430, 330, False), ("xiaoman", 470, 430, 330, False), ("waipo", 700, 430, 320, True)]),
+    "refill": (820, (0.50, 0.46, 0.66), [("boatman_wait", 250, 440, 330, False), ("waipo", 670, 440, 360, True)]),
+    "know": (980, (0.50, 0.46, 0.66), [("boatman_wait", 220, 470, 420, False), ("waipo", 700, 470, 420, True)]),
+    "bells": (1190, (0.50, 0.46, 0.66), [("eave_bell", 380, 270, 270, False), ("eave_bell", 540, 270, 270, False)]),
+    "lights": (1190, (0.50, 0.46, 0.66), [("boatman_wait", 210, 455, 270, False), ("xiaoman", 350, 455, 270, False), ("waipo", 480, 455, 265, False)]),
+}
+
+
+def story(page: str) -> Image.Image:
+    """剧情插图的临时图，940×470（正式的 1880×940）：用河景和现有的人摆出左右和远近，没有字"""
+    left, tint, who = STORY[page]
+    back = ready("river_back").crop((left, 0, left + 1218, 609)).resize((940, 470), Image.LANCZOS)
+    a = np.asarray(back).astype(np.float32).copy()
+    a[..., :3] *= np.array(tint)
+    out = Image.fromarray(a.astype(np.uint8), "RGBA")
+    for name, x, foot, tall, flip in who:
+        man = tight(day(name) if (DAY / f"{name}.webp").exists() else ready(name))
+        man = resized(man, round(man.width * tall / man.height), tall)
+        out.alpha_composite(man.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if flip else man, (round(x - man.width / 2), foot - tall))
+    return out.convert("RGB")
+
+
+def student_coat(pose: str) -> Image.Image:
+    """学生妹妹换大衣：标准形象已经有了（wait），别的姿势先用毛衣那套"""
+    return ready(f"student_sweater_{pose}")
+
+
 # ---------------- 名单 ----------------
 
 JOBS = {
@@ -931,15 +1252,32 @@ for _n in (1, 2, 3):
     JOBS[f"leaf_{_n}"] = lambda q=_n: leaf(q)
 for _pose in STAND + SIT:
     JOBS[f"porter_{_pose}"] = lambda q=_pose: from_worker(q, "porter")
-    JOBS[f"boatman_{_pose}"] = lambda q=_pose: from_worker(q, "boatman")
+    JOBS[f"boatman_{_pose}"] = lambda q=_pose: boatman(q)
     JOBS[f"painter_{_pose}"] = lambda q=_pose: painter(q)
     JOBS[f"student_sweater_{_pose}"] = lambda q=_pose: student_sweater(q)
+    JOBS[f"student_coat_{_pose}"] = lambda q=_pose: student_coat(q)
+# 后四天的：小铺的东西、空船、地图、插图
+JOBS |= {f.__name__: f for f in (valance, reed_urn, wind_lamp, dock_bench, warm_cover, good_charcoal, boat_a_empty)}
+JOBS |= {"map2": map_sketch, "map2_line": lambda: cm.line(ready("map2"))}
+for _n in cm.SPOTS:
+    JOBS[f"map2_zone_{_n}"] = lambda q=_n: cm.zone(q)
+for _page in STORY:
+    JOBS[f"story/c2_{_page}"] = lambda q=_page: story(q)
+# 换了动作、还没画的：先用站着等的那张（船伯慢慢喝的先用开心的）
+JOBS["boatman_sit_sip"] = lambda: ready("boatman_sit_happy")
+for _name in ("azhou_fire", "azhou_stove", "azhou_walk"):
+    JOBS[_name] = lambda: ready("azhou_wait")
+JOBS["azhou_far_walk"] = lambda: ready("azhou_far")
+
+# 存多细（不写就是 90）
+QUALITY = {"pavilion_eave": 82, "map2": 78, "map2_line": 55, **{f"map2_zone_{n}": 60 for n in cm.SPOTS}, **{f"story/c2_{p}": 70 for p in STORY}}
+
 
 def stand_in(name: str) -> bool:
     """给一个名字画临时图；这里没有它的画法就返回 False"""
     if name not in JOBS:
         return False
-    save(JOBS[name](), name, 82 if name == "pavilion_eave" else 90)
+    save(JOBS[name](), name, QUALITY.get(name, 90), 60 if name.startswith("map2_zone") else 100)
     return True
 
 
@@ -957,12 +1295,13 @@ def main() -> None:
     for name in JOBS:
         if only not in name:
             continue
-        if name in done:
+        # 原图到了、还没处理的，成品还是临时图：照样重做，不能当成已经有正式图了
+        if name in done and (OUT / f"{name}.webp").exists() and not is_stand_in(OUT / f"{name}.webp"):
             print(f"{name}: 跳过（已经有正式图）")
         else:
             stand_in(name)
-    total = sum(f.stat().st_size for f in OUT.glob("*.webp"))
-    print(f"一共 {len(list(OUT.glob('*.webp')))} 张，{total / 1024:.0f}KB")
+    files = list(OUT.rglob("*.webp"))
+    print(f"一共 {len(files)} 张，{sum(f.stat().st_size for f in files) / 1024:.0f}KB")
 
 
 if __name__ == "__main__":

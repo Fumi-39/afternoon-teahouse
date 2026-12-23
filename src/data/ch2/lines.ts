@@ -1,10 +1,10 @@
-// 第二章「河边茶亭」里只在某一天说的话、阿舟在埠头边喊的话。
+// 第二章「河边茶亭」里只在某一天说的话、阿舟在埠头边喊的话、船家在雾里喊的话。
 // 不放进 src/data/lines.ts 的 DAY_LINES：那张表只管第一章的天
-import type { CustomerKind } from '../../game/rules/types.ts';
+import type { CustomerKind, ItemId } from '../../game/rules/types.ts';
 import type { LineSituation } from '../lines.ts';
 
 /**
- * 某一天客人换一套话（键是内部编号 6～9；没写的用 PAVILION_LINES、LINES 里的）。
+ * 某一天客人换一套话（键是内部编号 6～13；没写的用 PAVILION_LINES、LINES 里的）。
  * 每句不超过 12 个字，断成两行以后一行不超过 8 个字（原因见 src/data/lines.ts 的 LINES 里第二章那一段）
  */
 export const CH2_DAY_LINES: Partial<Record<number, Partial<Record<CustomerKind, Partial<Record<LineSituation, string[]>>>>>> = {
@@ -17,17 +17,123 @@ export const CH2_DAY_LINES: Partial<Record<number, Partial<Record<CustomerKind, 
   9: {
     student: { enter: ['小满姐姐，看我新围巾！', '一过桥，就看见你啦！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'] },
   },
+  // 第 5 天大雾：不说看河、看船
+  10: {
+    grandma: { enter: ['雾大，奶奶慢慢走来的。', '白茫茫一片，像仙境。', '小满，奶奶来坐坐。'] },
+    worker: { enter: ['雾里闻着香味找来的！', '雾真大，差点走过头！', '走不快，索性歇会儿！', '小满，我过桥来啦！'] },
+    porter: { enter: ['好大的雾，路都看不清！', '挑着担，摸过桥来的。', '雾大急不得，歇个脚。', '姑娘，来碗热的！'] },
+    student: { enter: ['小满姐姐，看我新大衣！', '雾好大，像在云里走！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'] },
+  },
+  // 第 6 天午后斜阳
+  11: {
+    grandma: { enter: ['太阳暖暖的，蛮好蛮好。', '来晒晒太阳，看看河。', '小满，奶奶来坐坐。'] },
+    worker: { enter: ['下午犯困，来提提神！', '晒着太阳，真舒坦！', '小满，我过桥来啦！', '坐这儿看船，真不错！'] },
+    porter: { enter: ['太阳偏西了，歇个脚。', '担子放外头，不碍事。', '走了大半天，坐会儿。', '姑娘，来碗热的！'] },
+    student: { enter: ['小满姐姐，我放学啦！', '太阳照得河水金闪闪！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'] },
+  },
+  // 第 7 天雨刚停
+  12: {
+    grandma: { enter: ['雨停了，出来走走。', '路还湿着，奶奶慢慢走。', '小满，奶奶来坐坐。'] },
+    worker: { enter: ['雨可算停了，来坐坐！', '雨后空气真清爽！', '小满，我过桥来啦！', '路还湿着，歇会儿再走！'] },
+    porter: { enter: ['雨一停，赶紧上路！', '路滑走不快，歇会儿。', '担子放外头，不碍事。', '姑娘，来碗热的！'] },
+    student: { enter: ['小满姐姐，雨停啦！', '石板亮亮的，真好看！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'] },
+    painter: {
+      enter: ['雨后的颜色，真干净。', '石板上有倒影，我要画！', '这儿看河，真好看。'],
+      impatient: ['画完一张了，还没好呀？', '我的茶点快好了吗？'],
+      angry: ['我先收笔了，下次再来。', '今天先不画了，再见。'],
+    },
+  },
+  // 第 8 天日落到点灯：不说早上、上班、迟到、开会、买菜、赶集去
+  13: {
+    grandma: {
+      enter: ['奶奶来看船灯啦。', '好些年没这么热闹喽。', '小满，奶奶来坐坐。'],
+      impatient: ['小满呀，还要等一会儿吗？', '奶奶伸长脖子等着呢。'],
+      bye: ['蛮好蛮好，下回再来坐。', '吃好喝好，看灯去喽。'],
+      angry: ['看你正忙，奶奶下回再来。', '没关系，奶奶明天再过来。'],
+    },
+    worker: {
+      enter: ['下了班，来看船灯！', '今晚可真热闹！', '小满，我过桥来啦！', '忙了一天，来歇会儿！'],
+      impatient: ['小满，快好了吧？', '肚子饿得咕咕叫啦。', '哎呀，家里还等着我呢。'],
+      happy: ['哇，一端上来就香得很！', '小满，你手艺真好！', '忙了一天，就盼这口！', '边吃边看灯，真美！'],
+      bye: ['钱放桌上了，不用找啦！', '多付了点，给小满捧个场！', '真舒坦，回家去啦！', '小满再见，明天还来！'],
+      angry: ['家里等着呢，先走啦。', '可惜没赶上，明天早点来！', '今天太赶了，周末再来坐！'],
+    },
+    porter: {
+      enter: ['赶完集了，歇个脚！', '忙了一天，来碗热的！', '担子放外头，不碍事。', '喝碗热的，再往家走。'],
+      impatient: ['快些啊，家里等着呢。', '好了没有？担子等着呢。', '到家还有十里路呢。'],
+      bye: ['钱搁桌上，走了！', '谢了，回头见！', '挑上担子，回家喽！'],
+      angry: ['等不了了，得回家了。', '下回吧，走了！'],
+    },
+    student: {
+      enter: ['小满姐姐，我来看灯啦！', '船灯好漂亮呀！', '今天有什么甜点呀？', '小满姐姐，我要吃甜的！'],
+      bye: ['好吃！明天还来！', '小满姐姐再见啦！', '看完灯，回家啦！'],
+    },
+    // 「总算画完啦」：打完这一天，地图八块都上了颜色
+    painter: {
+      enter: ['晚上的河，也好看呀。', '今晚要画一河的灯！', '借张桌子，画会儿画。'],
+      impatient: ['我的茶点快好了吗？', '画着画着，肚子饿啦。'],
+      bye: ['这张画，总算画完啦！', '今晚的灯，画下来啦！', '谢谢你，我还会来的。'],
+      angry: ['天不早了，我先走啦。', '今天先不画了，再见。'],
+    },
+    // 船伯不会生气走。告别的话要接得上结尾第一张（他又坐了回来）
+    boatman: {
+      enter: ['今天走得开，上来坐坐。', '闻着姜味，上岸来啦。'],
+      impatient: ['不急，船拴牢了。', '慢慢来，姜要煮透。'],
+      happy: ['嗯，够辣，舒坦！', '姜放得足，好！', '一碗下肚，浑身热！'],
+      bye: ['我去去就来，还没喝够！', '碗别收，回头还要喝！'],
+    },
+  },
+};
+
+/**
+ * 画画姑娘头几样上齐以后（docs/rules.md 12.5 的 drinking）：sip 边吃边画的时候说；more 快续茶了，先喊一声。
+ * 不放进 LINES：那张表要求每种客人都有，这两种情况只有她用得到。
+ * 不写「红茶」：万一哪天她续的是熏豆茶，也说得通
+ */
+export const PAINTER_EAT: Record<'sip' | 'more', string[]> = {
+  sip: ['边吃边画……', '画两笔，吃一口……'],
+  more: ['再来杯热茶！', '画渴了，添杯茶！'],
 };
 
 /**
  * 阿舟喊的话，每句不超过 7 个字（他站在左上角的纸牌和第一桌的气泡中间，只放得下短短一行），同一种情况的几句轮着用。
- * accept 接下一条船；full 装满了；leave 装满的船走了（红旗船用 leaveGrandpa）；partial 没装满就走了；missed 两条都没接
+ * accept 接下一条船；full 装满了；leave 装满的船走了（红旗船用 leaveGrandpa）；partial 没装满就走了；missed 两条都没接。
+ * 只在某一天说的：fogBoat 第 5 天挂牌时（看见船灯了）；rain 第 7 天混进 leave 里轮；nightLeave 第 8 天顶掉 leave 里的「一路顺风」；
+ * nightGrandpa 第 8 天代替 leaveGrandpa（天已经黑了，不能再说「晚上见」）；grandpaAshore 船伯上岸，头一句他走出来时说，第二句他坐下时说。
+ * tend、tendBack（买了「阿舟看火」，站在炉子边说的）先留着不用：炉子边头上都是客人的气泡，没地方放字框
  */
-export const AZHOU_LINES: Record<'accept' | 'full' | 'leave' | 'leaveGrandpa' | 'partial' | 'missed', string[]> = {
+export const AZHOU_LINES: Record<
+  | 'accept' | 'full' | 'leave' | 'leaveGrandpa' | 'partial' | 'missed'
+  | 'tend' | 'tendBack' | 'fogBoat' | 'rain' | 'nightLeave' | 'nightGrandpa' | 'grandpaAshore',
+  string[]
+> = {
   accept: ['好嘞，就接它！', '篮子备好啦！', '这条归咱们！'],
   full: ['齐啦，我拎去！', '篮子满啦！', '装好喽，真快！'],
   leave: ['慢走，下趟见！', '一路顺风！', '划稳些！'],
   leaveGrandpa: ['爷爷，慢点划！', '爷爷，晚上见！'],
   partial: ['有几样算几样！', '下趟装满它！'],
   missed: ['哎，划远啦！', '没事，不着急！', '先顾桌上的！'],
+  tend: ['火我来看！', '炉子交给我！'],
+  tendBack: ['回来看火啦！'],
+  fogBoat: ['有船灯，来啦！'],
+  rain: ['石阶滑，慢点！'],
+  nightLeave: ['灯真亮，慢走！'],
+  nightGrandpa: ['爷爷，等您来！'],
+  grandpaAshore: ['爷爷上岸啦！', '船有我看着！'],
 };
+
+/**
+ * 大雾天船近了，船家喊的话（docs/rules.md 12.10），每句不超过 7 个字。items 和牌上写的三样一样、先后也一样；
+ * 每种组合固定一句，不轮换，玩家三趟就能听熟。名字和柜台上贴的一样：「蜜藕」是淋了蜜的那碟
+ */
+export const FOG_CALLS: { items: ItemId[]; say: string }[] = [
+  { items: ['gingerTea', 'gingerTea', 'gingerTea'], say: '三碗姜枣茶！' },
+  { items: ['dingsheng', 'dingsheng', 'dingsheng'], say: '三份定胜糕！' },
+  { items: ['dingsheng', 'dingsheng', 'smokedBean'], say: '两糕一熏豆！' },
+  { items: ['dingsheng', 'dingsheng', 'lotus'], say: '两糕一糖藕！' },
+  { items: ['dingsheng', 'dingsheng', 'lotusHoney'], say: '两糕一蜜藕！' },
+  { items: ['lotus', 'lotus', 'smokedBean'], say: '两藕一熏豆！' },
+];
+
+/** 牌上是这几样时船家喊哪一句；没写过这种组合是 undefined（画面就不喊，牌照样写上） */
+export const fogCall = (items: readonly ItemId[]): string | undefined => FOG_CALLS.find((c) => c.items.join() === items.join())?.say;

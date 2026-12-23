@@ -1,4 +1,4 @@
-// 第二章的几天：试玩的两天（src/data/ch2/trialDays.ts）、第 1～4 天（src/data/ch2/pavilionDays.ts）。
+// 第二章的几天：试玩的两天（src/data/ch2/trialDays.ts）、第 1～8 天（src/data/ch2/pavilionDays.ts）。
 // 用机器人（ch2robot.ts）守住「打得完、目标够得着、挑船有得挑」。
 // 数字怎么来的见 docs/rules.md 12.8；完整的表用 node tools/botplay-ch2.ts 打印。
 // 机器人的钱数对几百毫秒很敏感，所以要紧的几条不只看到店表上那一局，还看到店时刻前后晃 1.5 秒的几局（shake）。
@@ -126,7 +126,7 @@ test('热闹：一条船都不接，一般手速拿不到两星，手再快也�
   for (const t of totals(plan, { tapMs: 500, style: 'sharp', pick: 'none' })) assert.ok(t < BUSY.targets[2], `${t} 文`);
 });
 
-// ---------------- 第 1～4 天 ----------------
+// ---------------- 第 1～8 天 ----------------
 
 /** 机器人量出来写进 docs/rules.md 12.8 的数。改了到店表、船牌、目标，这里和那张表要一起改 */
 const MEASURED: Record<number, { perfect: number; best: number; answer: string }> = {
@@ -135,15 +135,19 @@ const MEASURED: Record<number, { perfect: number; best: number; answer: string }
   7: { perfect: 822, best: 820, answer: 'aba' },
   8: { perfect: 965, best: 961, answer: 'bab' },
   9: { perfect: 1033, best: 1033, answer: 'abb' },
+  10: { perfect: 1041, best: 1041, answer: 'aba' },
+  11: { perfect: 1077, best: 1077, answer: 'aab' },
+  12: { perfect: 1178, best: 1176, answer: 'baab' },
+  13: { perfect: 1271, best: 1271, answer: 'abba' },
 };
-const FOUR_DAYS = Object.values(PAVILION_DAYS);
+const ALL_DAYS = Object.values(PAVILION_DAYS);
 /** 数「几局里有几局」用的：比上面多晃几次 */
 const MANY = Array.from({ length: 25 }, (_, i) => i);
 const mean = (list: number[]) => list.reduce((x, y) => x + y, 0) / list.length;
 /** 不带升级、会安排、0.8 秒一下：25 局里几局三星 */
 const threeStars = (base: DayPlan) => MANY.filter((s) => playCh2Day(shake(replayPlan(base), s), { tapMs: 800, style: 'sharp' }).result.stars === 3).length;
 
-for (const base of FOUR_DAYS) {
+for (const base of ALL_DAYS) {
   const name = PAVILION_LABELS[base.day].short;
   const plan = replayPlan(base);
   const trips = base.boats!.trips;
@@ -189,14 +193,14 @@ for (const base of FOUR_DAYS) {
     }
   });
 
-  test(`${name}：很慢（2～3 秒一下）照常玩也有一星；2 秒一下最多走一位（第 1～3 天一位都不走）`, () => {
+  test(`${name}：很慢（2～3 秒一下）照常玩也有一星；2 秒一下最多走一位（第 1～3 天一位都不走，第 6 天姑娘占座久，最多两位）`, () => {
     for (const tapMs of [2000, 2250, 2500, 2750, 3000]) {
       for (const pick of PICKS) {
         for (const s of SEEDS) {
           const run = playCh2Day(shake(plan, s), { tapMs, pick });
           assert.ok(run.finished);
           assert.ok(run.result.stars >= 1, `${tapMs} 毫秒一下、${pick}、晃法 ${s} 只挣了 ${run.result.total} 文`);
-          if (tapMs === 2000 && pick === 'look') assert.ok(run.result.angryCount <= (base.board ? 1 : 0), `走了 ${run.result.angryCount} 位`);
+          if (tapMs === 2000 && pick === 'look') assert.ok(run.result.angryCount <= (base.day === 11 ? 2 : base.board ? 1 : 0), `走了 ${run.result.angryCount} 位`);
         }
       }
     }
@@ -212,12 +216,14 @@ for (const base of FOUR_DAYS) {
     }
   });
 
+  // 后四天客人、船多一些，放宽到 3 分钟、3 分 50
   test(`${name}：一天多长：会安排 0.7 秒一下 2 分 20～2 分 45，照常 1.2 秒一下不超过 3 分 25`, () => {
+    const [most, slow] = chapterDay(base.day) <= 6 ? [165, 205] : [180, 230];
     for (const s of SEEDS) {
       const quick = playCh2Day(shake(plan, s), { tapMs: 700, style: 'sharp' }).ms / 1000;
-      assert.ok(quick >= 140 && quick <= 165, `会安排 ${quick.toFixed(0)} 秒`);
+      assert.ok(quick >= 140 && quick <= most, `会安排 ${quick.toFixed(0)} 秒`);
       const usual = playCh2Day(shake(plan, s), { tapMs: 1200 }).ms / 1000;
-      assert.ok(usual <= 205, `照常 ${usual.toFixed(0)} 秒`);
+      assert.ok(usual <= slow, `照常 ${usual.toFixed(0)} 秒`);
     }
   });
 
@@ -255,31 +261,42 @@ for (const base of FOUR_DAYS) {
   }
 }
 
-test('第 1～4 天：满分和三星一天比一天高，都低于热闹的一天；三星都比热闹那天好拿', () => {
-  const days = [...FOUR_DAYS, BUSY];
+test('第 1～8 天：满分和三星一天比一天高；前七天低于热闹的一天，第 8 天不超过它太多；三星都比热闹那天好拿', () => {
+  assert.ok(ch2Perfect(ALL_DAYS[7]) - ch2Perfect(BUSY) <= 30);
+  for (const base of ALL_DAYS.slice(0, 7)) assert.ok(ch2Perfect(base) < ch2Perfect(BUSY));
+  const days = ALL_DAYS;
   for (let i = 1; i < days.length; i++) {
     assert.ok(ch2Perfect(days[i]) > ch2Perfect(days[i - 1]), `第 ${i} 天和下一天`);
     assert.ok(days[i].targets[2] > days[i - 1].targets[2], `第 ${i} 天和下一天`);
   }
   const busy = threeStars(BUSY);
-  for (const base of FOUR_DAYS) assert.ok(threeStars(base) > busy, `${PAVILION_LABELS[base.day].short}不比热闹那天（25 局里 ${busy} 局三星）好拿`);
+  for (const base of ALL_DAYS) assert.ok(threeStars(base) > busy, `${PAVILION_LABELS[base.day].short}不比热闹那天（25 局里 ${busy} 局三星）好拿`);
 });
 
-test('第 1～3 天没有案板和蜜罐，没有人、没有船牌要糖藕；第 4 天才有，一碟切 2 秒', () => {
-  for (const base of FOUR_DAYS) {
+test('第 1～3 天没有案板和蜜罐，没有人、没有船牌要糖藕；第 4 天起才有，一碟切 2 秒；续点第 6 天起，船伯只有第 8 天最后一位', () => {
+  for (const base of ALL_DAYS) {
     const items = [...base.customers.flatMap((c) => c.order), ...base.boats!.trips.flatMap((t) => t.cards.flat())];
     const lotus = items.some((x) => x === 'lotus' || x === 'lotusHoney');
-    const fourth = chapterDay(base.day) === 4;
+    const fourth = chapterDay(base.day) >= 4;
     assert.equal(lotus, fourth);
     assert.deepEqual(base.board, fourth ? { item: 'lotus', cutMs: 2000 } : undefined);
     assert.equal(base.honey ?? false, fourth);
-    // 续点、船伯自己上岸，后面几天才有
-    for (const c of base.customers) assert.ok(!c.then && !c.staysCalm);
+    base.customers.forEach((c, i) => {
+      // 画画姑娘才续点，续的总是红茶（玩家学得会、可以先泡）
+      assert.deepEqual(c.then, c.kind === 'painter' ? ['red'] : undefined);
+      if (c.kind === 'painter') assert.ok(chapterDay(base.day) >= 6);
+      const last = chapterDay(base.day) === 8 && i === base.customers.length - 1;
+      assert.equal(c.kind === 'boatman', last);
+      assert.equal(c.staysCalm ?? false, last);
+      assert.deepEqual(c.byBoat, last ? { sailMs: 10000, restMs: 4000 } : undefined);
+      if (last) assert.ok(c.order.includes('gingerTea'));
+    });
+    if (chapterDay(base.day) === 6) assert.ok(base.customers[0].kind === 'painter' && base.customers[0].tutorial);
   }
 });
 
 test('只有第 1 天是教学船（一块牌、一直等着）；别的天每趟两块牌，红旗船总要姜枣茶', () => {
-  for (const base of FOUR_DAYS) {
+  for (const base of ALL_DAYS) {
     for (const t of base.boats!.trips) {
       const teach = base === PAVILION_DAY1;
       assert.equal(t.waits ?? false, teach);
@@ -291,22 +308,23 @@ test('只有第 1 天是教学船（一块牌、一直等着）；别的天每�
   }
 });
 
-test('船的规则和台面，前四天和试玩的两天一样（两个文件各抄了一份）', () => {
+test('船的规则和台面，八天和试玩的两天一样（两个文件各抄了一份）；只有第 5 天雾大，船多划 6 秒', () => {
   assert.deepEqual(PAVILION_DAY2.boats!.rules, PRACTICE.boats!.rules);
   const table = ({ seats, seatPreference, seatDepth, brewSpots, serveSlots, brewMs, steamers, pot, queueSpots, coolMs }: DayPlan) =>
     ({ seats, seatPreference, seatDepth, brewSpots, serveSlots, brewMs, steamers, pot, queueSpots, coolMs });
-  for (const base of FOUR_DAYS) {
-    assert.deepEqual(base.boats!.rules, PRACTICE.boats!.rules);
+  for (const base of ALL_DAYS) {
+    const slow = chapterDay(base.day) === 5 ? { approachMs: 24000 } : {};
+    assert.deepEqual(base.boats!.rules, { ...PRACTICE.boats!.rules, ...slow });
     assert.deepEqual(table(base), table(PRACTICE));
   }
 });
 
 test('名字、天气：每一天都有，写的是章内的第几天，不漏内部编号', () => {
-  assert.deepEqual(Object.keys(PAVILION_DAYS).map(Number), [6, 7, 8, 9]);
+  assert.deepEqual(Object.keys(PAVILION_DAYS).map(Number), [6, 7, 8, 9, 10, 11, 12, 13]);
   assert.equal(CH2_FIRST_DAY, LAST_DAY + 1);
   assert.equal(PAVILION_FROM_DAY, CH2_FIRST_DAY);
   assert.equal(chapterDay(AZHOU_FROM), 2);
-  assert.deepEqual(Object.values(PAVILION_LABELS).map((l) => l.title), ['掸灰开张', '桥洞里来船', '歇脚的挑担人', '甜藕切片']);
+  assert.deepEqual(Object.values(PAVILION_LABELS).map((l) => l.title), ['掸灰开张', '桥洞里来船', '歇脚的挑担人', '甜藕切片', '雾里认船灯', '画里的茶亭', '雨停了', '满河船灯']);
   for (const [key, plan] of Object.entries(PAVILION_DAYS)) {
     assert.equal(plan.day, Number(key));
     assert.equal(PAVILION_LABELS[plan.day].short, `第 ${chapterDay(plan.day)} 天`);
@@ -316,24 +334,22 @@ test('名字、天气：每一天都有，写的是章内的第几天，不漏�
   }
 });
 
-test('打开哪一天：试玩版 6～9 是第 1～4 天，13 是热闹，乱写的给第 1 天；正式版照旧', () => {
-  for (const plan of FOUR_DAYS) assert.deepEqual(dayInfo(plan.day, true), { plan, label: `第 ${chapterDay(plan.day)} 天`, title: PAVILION_LABELS[plan.day].title });
-  assert.deepEqual(dayInfo(13, true), { plan: BUSY, label: '热闹', title: TRIAL_LABELS[13].title });
-  for (const odd of [undefined, 0, 1, 5, 10, 99, -1, 6.5, NaN]) assert.equal(dayInfo(odd, true).plan, PAVILION_DAY1, String(odd));
+test('打开哪一天：试玩版 6～13 是第 1～8 天，热闹打不开，乱写的给第 1 天；正式版照旧', () => {
+  for (const plan of ALL_DAYS) assert.deepEqual(dayInfo(plan.day, true), { plan, label: `第 ${chapterDay(plan.day)} 天`, title: PAVILION_LABELS[plan.day].title });
+  for (const odd of [undefined, 0, 1, 5, 14, BUSY.day, 99, -1, 6.5, NaN]) assert.equal(dayInfo(odd, true).plan, PAVILION_DAY1, String(odd));
   for (const plan of Object.values(DAYS)) assert.deepEqual(dayInfo(plan.day, false), { plan, label: `第 ${plan.day} 天`, title: DAY_TITLES[plan.day] });
   for (const odd of [undefined, 0, 6, 7, 13]) assert.equal(dayInfo(odd, false).plan, DAYS[1], String(odd));
 });
 
-test('打完接着玩哪一天：试玩版拿到过星才有下一天，第 4 天打完没有；正式版的算法没变', () => {
+test('打完接着玩哪一天：试玩版拿到过星才有下一天，第 8 天打完没有；正式版的算法没变', () => {
   const rec = (bestStars: DayRecord['bestStars']): DayRecord => ({ bestStars, bestTotal: 100, plays: 1 });
-  for (const day of [6, 7, 8]) {
+  for (const day of [6, 7, 8, 9, 10, 11, 12]) {
     assert.equal(nextDay(day, true, {}), null);
     assert.equal(nextDay(day, true, { [day]: rec(0) }), null, '没拿到星');
     assert.equal(nextDay(day, true, { [day]: rec(1) }), day + 1);
-    // 四天一开始都能点：直接从第 3 天玩起，前面没打过也接得下去
+    // 都能点：直接从第 3 天玩起，前面没打过也接得下去
     assert.equal(nextDay(day, true, { [day]: rec(3), 1: rec(0) }), day + 1);
   }
-  assert.equal(nextDay(9, true, { 9: rec(3) }), null);
   assert.equal(nextDay(13, true, { 13: rec(3) }), null);
 
   // DayScene 原来写在结算单里的那一行

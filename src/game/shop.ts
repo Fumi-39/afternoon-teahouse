@@ -1,6 +1,8 @@
 // 小铺的买卖（docs/rules.md 第 10 节）：哪样上架了、买不买得起、买下、收起来 / 摆出来。只是几个纯函数，不碰画面，单元测试直接用。
 import type { DayRecord, SaveData } from '../systems/save/types.ts';
 import { DECOR_TIP, SHOP, type ShopItem } from '../data/shop.ts';
+import { PAVILION_SHOP } from '../data/ch2/shop.ts';
+import { isPavilion } from './dayPlans.ts';
 import { effectivePlan } from './rules/upgrades.ts';
 import type { DayPlan } from './rules/types.ts';
 
@@ -40,9 +42,14 @@ export function setOn(save: SaveData, id: string, on: boolean): SaveData {
   return { ...save, off: on ? off : [...off, id] };
 }
 
-/** 用着的东西：买了、没收起来的（只算这一版认识的） */
-export function activeIds(save: SaveData): string[] {
-  return SHOP.filter((it) => save.owned.includes(it.id) && !save.off.includes(it.id)).map((it) => it.id);
+/** 这一边的小铺里有哪些，看每一样的 chapters：老店是原来的八样；茶亭是带过来的四样加新的七样 */
+export function shopList(pavilion = false): ShopItem[] {
+  return [...SHOP, ...PAVILION_SHOP].filter((it) => (it.chapters ?? [1]).includes(pavilion ? 2 : 1));
+}
+
+/** 用着的东西：买了、没收起来的（只算这一版认识的、这一边有的） */
+export function activeIds(save: SaveData, pavilion = false): string[] {
+  return shopList(pavilion).filter((it) => save.owned.includes(it.id) && !save.off.includes(it.id)).map((it) => it.id);
 }
 
 /** 这一样现在用着吗 */
@@ -50,17 +57,18 @@ export function isActive(save: SaveData, id: string): boolean {
   return save.owned.includes(id) && !save.off.includes(id);
 }
 
-/** 摆出来的装修有几件 */
-export function decorCount(save: SaveData): number {
-  return SHOP.filter((it) => it.kind === 'decor' && isActive(save, it.id)).length;
+/** 摆出来的装修有几件（老店的只在老店算，茶亭的只在茶亭算） */
+export function decorCount(save: SaveData, pavilion = false): number {
+  return shopList(pavilion).filter((it) => it.kind === 'decor' && isActive(save, it.id)).length;
 }
 
 /** 照存档里买的东西，算出今天实际的设定 */
 export function planWithShop(base: DayPlan, save: SaveData): DayPlan {
-  return effectivePlan(base, activeIds(save), decorCount(save), DECOR_TIP);
+  const pavilion = isPavilion(base);
+  return effectivePlan(base, activeIds(save, pavilion), decorCount(save, pavilion), DECOR_TIP);
 }
 
 /** 上架了、买得起、还没买的有几样（地图上「小铺」按钮的「新」字用） */
-export function buyableCount(save: SaveData): number {
-  return SHOP.filter((it) => shopStatus(it, save).state === 'buyable').length;
+export function buyableCount(save: SaveData, pavilion = false): number {
+  return shopList(pavilion).filter((it) => shopStatus(it, save).state === 'buyable').length;
 }

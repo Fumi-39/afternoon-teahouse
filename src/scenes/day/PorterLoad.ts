@@ -52,7 +52,8 @@ export class PorterLoad {
   /** 见过的大叔：没占到地方的不会半路上又冒出一副担子 */
   private readonly seen = new Set<number>();
 
-  constructor(scene: Phaser.Scene, L: DayLayout) {
+  /** _tend：今天阿舟看火，炉边要让他站，担子换个地方放（riverPlace.ts 的 tendLoads；空壳：还放在老地方） */
+  constructor(scene: Phaser.Scene, L: DayLayout, _tend = false) {
     this.queueX = L.door.queueX;
     this.beside = BESIDE * L.ss;
     const has = scene.textures.exists('porter_load');
@@ -85,6 +86,9 @@ export class PorterLoad {
     const p = this.porters.get(id);
     return p !== undefined && p.step !== 'down';
   }
+
+  /** 天气给地上的担子染的颜色；null 不染。空壳：不染 */
+  setShade(_color: number | null): void {}
 
   /** 给浏览器测试看暂停时动没动：会动的东西现在的位置，排成一串数 */
   debugState(): number[] {

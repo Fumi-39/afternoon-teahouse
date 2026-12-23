@@ -569,7 +569,7 @@ def process_trio(src: str | list[str], names: list[str], height_px: int) -> None
     original.load()
     cut, method = sd.cut_out(original)
     cut = sd.clean_alpha(cut)
-    parts = sd.split_parts(cut, 3)
+    parts = sd.split_parts(cut, len(names))  # 第二章的船伯一排坐着四个
     alphas = [np.asarray(p)[..., 3] > 40 for p in parts]
     # 缩放按第一个姿势（等着）的高度定
     ys0 = np.where(alphas[0].any(1))[0]

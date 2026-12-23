@@ -1,6 +1,6 @@
 // 游戏里的图：src/assets/day/ 下的全部 webp（tools/day1_art.py 处理好放进来的），文件名就是贴图的名字
 import Phaser from 'phaser';
-import { isTrial } from '../env';
+import { ch2Open } from '../env';
 
 export { teaTexture, itemTexture, steamerTexture, isHoneyed } from './textureNames';
 
@@ -17,13 +17,13 @@ export function queueImages(scene: Phaser.Scene): void {
   }
 }
 
-// 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp，文件名就是贴图名。第二章还在试玩，
-// 所以只有试玩版里才有内容，正式的游戏里是空的，不会去载入。以后第二章进正式版时把 isTrial 去掉。
+// 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp（只这一层），文件名就是贴图名，多大、怎么切见 tools/ch2_art.py。
+// 第二章还没开（env.ts 的 ch2Open）的时候是空的，不会去载入。
 // 注意：Vite 只要看到下面这个 glob 就会把图放进 dist（不管用没用到），所以正式版打包时 vite.config.ts 的 dropUnusedCh2
 // 会把没用到的拿掉，不然离线缓存会把还用不到的图也下到妈妈手机上
 const ch2Files = import.meta.glob('../assets/later/ch2/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-export const CH2_IMAGES: Record<string, string> = isTrial
+export const CH2_IMAGES: Record<string, string> = ch2Open
   ? Object.fromEntries(Object.entries(ch2Files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]))
   : {};
 
@@ -38,9 +38,15 @@ export function queueCh2Images(scene: Phaser.Scene): void {
 // 放在 later 里：第一次打开不用下，后台慢慢下（第一次能玩的下载量不超过 8MB）；第 5 天营业时先下载好，看结尾时就不用等
 const storyFiles = import.meta.glob('../assets/later/story/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-/** 插图的贴图名是 story_<文件名> */
+// 第二章的插图单独放 later/ch2/story/（文件名都以 c2_ 开头）：放进上面那个文件夹的话，第二章还没开，正式版也会把它们打进去。
+// 试玩版里它们也在后台下，不算进第一次的下载（vite.config.ts 的 isCh2FirstAsset）
+const ch2StoryFiles = ch2Open
+  ? (import.meta.glob('../assets/later/ch2/story/c2_*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)
+  : {};
+
+/** 插图的贴图名是 story_<文件名>（第二章的就是 story_c2_…） */
 export const STORY_IMAGES: Record<string, string> = Object.fromEntries(
-  Object.entries(storyFiles).map(([path, url]) => [`story_${path.slice(path.lastIndexOf('/') + 1, -'.webp'.length)}`, url]),
+  Object.entries({ ...storyFiles, ...ch2StoryFiles }).map(([path, url]) => [`story_${path.slice(path.lastIndexOf('/') + 1, -'.webp'.length)}`, url]),
 );
 
 /** 把还没载入的插图排上队（keys 是贴图名），返回排了几张：0 就是都载入过了（或者还没画出来） */

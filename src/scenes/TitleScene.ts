@@ -118,7 +118,7 @@ export class TitleScene extends Phaser.Scene {
     const fresh = !playedAny(services.save.days);
     button(this, cx, by, {
       kind: 'wood', label: fresh ? '开张营业' : '继续营业', w: bw, h: bh, pt: 22,
-      onTap: () => (fresh ? this.go('Day', { day: 1 }) : this.go('Map')),
+      onTap: () => (fresh ? this.go('Day', { day: 1 }) : this.go('Map', { chapter: 1 })),
     });
 
     // 右下：设置（轻松模式、音量、静音提醒）

@@ -3,7 +3,9 @@
 // 右上角「跳过」：先问一句，免得误点（跳过也会看到最后的纸签）。
 // 转屏、工具栏伸缩时整页重排，停在同一句上（和标题画面一样的做法）。
 import Phaser from 'phaser';
+import { chapterOf } from '../data/chapters';
 import { ENDING_AFTER_DAY, endingSeenId, type Ending } from '../data/ending';
+import type { StoryId } from '../data/stories';
 import { queueStoryImages } from '../game/images';
 import { rememberSeen, services } from '../game/services';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
@@ -53,7 +55,8 @@ export class StoryScene extends Phaser.Scene {
     super('Story');
   }
 
-  init(data: { afterDay?: number }): void {
+  /** afterDay：打完哪一天看的结尾；story：指名放哪一段（空壳：还不认，照旧放第一章的结尾） */
+  init(data: { afterDay?: number; story?: StoryId }): void {
     this.ending = ENDING_AFTER_DAY[data.afterDay ?? 5] ?? Object.values(ENDING_AFTER_DAY)[0];
     this.page = 0;
     this.line = 0;
@@ -409,6 +412,6 @@ export class StoryScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(400, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map'));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map', { chapter: chapterOf(this.ending.afterDay) }));
   }
 }

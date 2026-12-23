@@ -4,9 +4,11 @@
 // 远处的老茶亭上也插一枚印章，点它再看一遍结尾。
 // 转屏、工具栏伸缩时整页重排，开着的面板重排以后接着开（和标题画面一样的做法）。
 import Phaser from 'phaser';
+import { CHAPTERS, type Chapter, type ChapterId } from '../../data/chapters';
 import { DAYS, DAY_TITLES, LAST_DAY } from '../../data/days';
 import { ENDING_AFTER_DAY } from '../../data/ending';
-import { MAP_CHAPTER, MAP_DAYS, MAP_ENDING, type MapSpot } from '../../data/map';
+import { MAP_DAYS, MAP_ENDING, type MapSpot } from '../../data/map';
+import type { StoryId } from '../../data/stories';
 import { isDebug } from '../../env';
 import { dayCleared, latestOpenDay } from '../../game/progress';
 import { addWallet, hasSeen, rememberSeen, services, shopReset } from '../../game/services';
@@ -19,15 +21,15 @@ import { noteDialog } from '../day/panels';
 import { openSettings, type SettingsPanel } from '../settingsPanel';
 import { dexNewCount, openDex, type DexPanel } from './dexPanel';
 import { SEAL_R, TAIL, mapLayout, pinCenter, spotAt, type MapLayout } from './mapLayout';
-import { openShop, shopStartTab, type ShopPanel } from './shopPanel';
-import type { ShopKind } from '../../data/shop';
+import { openShop, shopStartTab, type ShopPanel, type ShopTab } from './shopPanel';
 
 const FADE = { r: 0x3b, g: 0x26, b: 0x18 };
 
 type Open =
-  | { kind: 'shop'; tab: ShopKind }
+  | { kind: 'shop'; tab: ShopTab }
   | { kind: 'dex'; id: string | null }
   | { kind: 'day'; day: number }
+  | { kind: 'story'; id: StoryId }
   | { kind: 'settings' }
   | null;
 
@@ -38,6 +40,8 @@ function starLine(stars: number): string {
 }
 
 export class MapScene extends Phaser.Scene {
+  /** 这是哪一章的地图（空壳：只有章名和用法说明跟着它，别的还是第一章的） */
+  private ch: Chapter = CHAPTERS[1];
   private leaving = false;
   private shop?: ShopPanel;
   private dex?: DexPanel;
@@ -59,9 +63,11 @@ export class MapScene extends Phaser.Scene {
     super('Map');
   }
 
-  create(): void {
+  /** chapter 每次都要写明：不写的话，Phaser 会沿用上一次进来时的那一章 */
+  create(data: { chapter?: ChapterId } = {}): void {
     // 别的页面换上了新版本：地图和标题画面一样，是可以马上刷新的地方（src/systems/pwa/swap.ts）
     if (enterSafeStop()) return;
+    this.ch = CHAPTERS[data.chapter ?? 1];
     this.leaving = false;
     this.dirty = false;
     this.redrawQueued = false;
@@ -94,11 +100,12 @@ export class MapScene extends Phaser.Scene {
     // 会弹出两张一样的说明（Astra 审查 D7 第 15 条）。removeEvent 连还没生效的也删
     if (this.introTimer) this.time.removeEvent(this.introTimer);
     this.introTimer = undefined;
-    if (hasSeen('map-intro')) return;
+    const { seen, say } = this.ch.intro;
+    if (hasSeen(seen)) return;
     this.introTimer = this.time.delayedCall(450, () => {
       this.introTimer = undefined;
-      if (this.leaving || this.isPanelOpen() || hasSeen('map-intro')) return;
-      noteDialog(this, '这是老街的地图：点一下印章，再点「开门营业」，就去那一天营业', () => rememberSeen('map-intro'));
+      if (this.leaving || this.isPanelOpen() || hasSeen(seen)) return;
+      noteDialog(this, say, () => rememberSeen(seen));
     });
   }
 
@@ -159,7 +166,7 @@ export class MapScene extends Phaser.Scene {
 
     // 左上：章名和钱包（一张纸签）
     const inset = paperInset(0.5);
-    const chapter = text(this, 0, 0, MAP_CHAPTER, 20, { bold: true }).setOrigin(0, 0);
+    const chapter = text(this, 0, 0, this.ch.name, 20, { bold: true }).setOrigin(0, 0);
     const wallet = text(this, 0, 0, `钱包里有 ${services.save.wallet} 文`, 18, { bold: true, color: COLOR.red }).setOrigin(0, 0);
     const plateW = Math.max(chapter.width, wallet.width) + 2 * inset + 30;
     const plateH = chapter.height + wallet.height + 2 * inset + 6;
@@ -356,7 +363,7 @@ export class MapScene extends Phaser.Scene {
     card.panel.add([title, place, stars, best, goal, close, go]);
   }
 
-  private openShopPanel(tab: ShopKind, sound: boolean): void {
+  private openShopPanel(tab: ShopTab, sound: boolean): void {
     if (this.leaving || this.isPanelOpen()) return;
     this.shop = openShop(this, () => this.refreshBehind(), tab, sound);
   }

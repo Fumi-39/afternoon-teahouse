@@ -256,6 +256,40 @@ test('前两版试玩过的人：第一次进来把设置和升级搬过来，�
   assert.equal(p.local.data.get(OLD_TRIAL_NAMES.save), again, '旧的那份只读，不改');
 });
 
+test('第 3 版试玩过的人（四天三星）：进来原样都在；老四样「带上 / 不带」来回点，茶亭里买的、关掉的都不动', async (t) => {
+  const p = phone(t);
+  const days = Object.fromEntries([6, 7, 8, 9].map((d) => [d, { bestStars: 3, bestTotal: 800 + d, plays: 2 }]));
+  const old = {
+    version: SAVE_VERSION, wallet: 5320, days: { ...days, 13: { bestStars: 3, bestTotal: 1252, plays: 1 } },
+    settings: { relaxed: false, musicVolume: 0.4, sfxVolume: 0.7 }, seen: ['story-6', 'tut-6', 'ch2-pot', 'tut-13'], owned: ['kettle', 'fire', 'layers', 'dish'], off: [],
+  };
+  p.local.data.set(TRIAL_NAMES.save, JSON.stringify(old));
+  const { services, ...s } = await open('game/services.ts', 'trial');
+  s.initServices();
+  // 只少了旧「热闹」（以前的 13）的成绩和教学记录
+  const kept = { ...old, days, seen: ['story-6', 'tut-6', 'ch2-pot'] };
+  assert.deepEqual(services.save, kept);
+  s.initServices();
+  assert.deepEqual(services.save, kept, '拿掉以后存进手机了');
+
+  // 在茶亭的小铺里买两样，把「阿舟看火」关掉
+  const { PAVILION_SHOP } = await open('data/ch2/shop.ts', 'trial');
+  for (const id of ['charcoal', 'helper']) assert.equal(s.shopBuy(PAVILION_SHOP.find((it: { id: string }) => it.id === id)), true, id);
+  s.shopSetOn('helper', false);
+  const wallet = services.save.wallet;
+  s.setTrialOwned([]);
+  assert.deepEqual([services.save.owned, services.save.off], [['charcoal', 'helper'], ['helper']]);
+  s.setTrialOwned(['kettle', 'fire', 'layers', 'dish']);
+  s.setTrialOwned([]);
+  s.setTrialOwned(['kettle', 'fire', 'layers', 'dish']);
+  assert.deepEqual([...services.save.owned].sort(), ['charcoal', 'dish', 'fire', 'helper', 'kettle', 'layers']);
+  assert.deepEqual(services.save.off, ['helper']);
+  assert.equal(services.save.wallet, wallet);
+  const played = structuredClone(services.save);
+  s.initServices();
+  assert.deepEqual(services.save, played);
+});
+
 test('对照：正式的游戏照旧用原来的名字、照旧登记离线缓存，试玩版的名字一个都不碰', async (t) => {
   const p = phone(t);
   p.session.data.clear(); // 这一次打开还没点过「知道了」
