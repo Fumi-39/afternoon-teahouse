@@ -7,6 +7,7 @@
       python tools/ch2_pick_page.py --images --tex 甲 乙  再把「手机上大约这么大」的小图也重做；甲、乙是没选的那几张做成的成品，
                                                           用 tools/ch2_art.py --pick … --out 甲 做出来，文件夹里要有一个 picks.json 写明用的号
       python tools/ch2_pick_page.py --shots 现在 换号     把两份营业画面的截图也重做
+      python tools/ch2_pick_page.py --scenes 文件夹       分组的那几样（groups）：每张候选放进真的游戏里截的图，里面是「编号-号.png」
 
 红框读的是 tools/ch2_art.py 的 PICKS，不在这里另外写一遍；说明文字里的「小克挑几号」也从那里填。
 """
@@ -37,12 +38,16 @@ AZHOU = 0.85  # riverPlace.ts 的 AZHOU_K
 
 
 class Item:
-    """一样东西。why：为什么挑现在这张；other：没挑的那张怎么样。tex、k：手机上大约这么大的小图（贴图名，缩放）"""
+    """一样东西。why：为什么挑现在这张；other：没挑的那张怎么样。tex、k：手机上大约这么大的小图（贴图名，缩放）。
+    groups：候选分几种画法摆，一种一行（标题、说明、号）；每张底下另外放一小块真的营业画面。
+    drop：画过、不放上来的号。art_inbox 里有、这里两边都没写的号，出页面时会停下来问"""
 
-    def __init__(self, no: str, name: str, why: str, other: str = "", *, where: str = "", shape: str = "", only: tuple[int, ...] = (),
-                 tex: str = "", k: float = 1.0, cut: tuple[float, float] | None = None, note: str = ""):
+    def __init__(self, no: str, name: str, why: str, other: str = "", *, where: str = "", shape: str = "",
+                 tex: str = "", k: float = 1.0, cut: tuple[float, float] | None = None, note: str = "",
+                 groups: tuple[tuple[str, str, tuple[int, ...]], ...] = (), drop: tuple[int, ...] = ()):
         self.no, self.name, self.why, self.other, self.where, self.shape = no, name, why, other, where, shape
-        self.only, self.tex, self.k, self.cut, self.note = only, tex, k, cut, note
+        self.tex, self.k, self.cut, self.note = tex, k, cut, note
+        self.groups, self.drop = groups, drop
 
     @property
     def pick(self) -> int:
@@ -52,12 +57,21 @@ class Item:
         found = []
         for p in art.INBOX.glob(f"{self.no}_{art.FILES[self.no]}_v*.png"):
             v = int(re.search(r"_v(\d+)$", p.stem)[1])
-            if not self.only or v in self.only:
+            if v not in self.drop:
                 found.append((v, p))
         return sorted(found)
 
 
 SECTIONS: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
+    ("redo", "重新画的", "Fumi 说阿舟拎着提篮那张姿势有点奇怪，所以重画了：人站直，篮子直直地往下坠。三种站法，每种两张。", (), [
+        Item("e2-53", "阿舟拎着提篮", "和他空着手站着的样子几乎一样。接了船，只是手里多了一只篮子，人不会跳一下。",
+             where="接下船以后，站在埠头边等着装满。大图里他朝右；游戏里船在左边，所以翻过来朝左。", tex="azhou_far_basket", k=AZHOU,
+             note="从 4 号开始，是因为 1～3 号是原来斜着身子、张开手的那种，不用了。",
+             groups=(("单手拎着，另一只手叉腰", "两张几乎一样。", (4, 5)),
+                     ("两只手一起提在身前", "7 号的篮子低一点、大一点。接船换图的那一下，人会稍微挪一点点。", (6, 7)),
+                     ("挎在臂弯里", "篮子在离船远的那一边。红腰带平时垂在叉腰那一边，8 号垂到了中间，9 号垂到了另一边；接船换图的那一下会看出来一点，人也会稍微挪一点点。"
+                                    "8 号扶着篮子的那只胳膊画长了一点，要用的话小克先请人改好。", (8, 9))), drop=(1, 2, 3)),
+    ]),
     ("food", "台面上的茶和点心", "左边两只罐子、右边的小泥炉和蒸笼，还有端给客人的东西。", ("d4-06-busy", "d3-07-busy"), [
         Item("e2-20", "熏豆茶罐", "叶子大一点，罐子瘦一点点。缩小了一眼认得出是豆子。", "几乎一样，叶子小一点，罐子胖一点点。", tex="canister_bean", k=TABLE),
         Item("e2-21", "熏豆茶", "左边是干料，右边是冲好的。汤色清，豆子一颗颗看得清楚，不会看成茶叶。", "杯子矮一点、宽一点，汤色深一些。",
@@ -100,9 +114,8 @@ SECTIONS: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
         Item("e2-46", "大叔失望地走了", "摆摆手，是失望，不是凶。", "几乎一样，手抬得高一点。", where="普通模式里等太久才会看到。", tex="porter_angry"),
         Item("e2-44", "大叔开心", "左手包着右拳，笑得开。", "几乎一样。", where="先备着，现在游戏里还看不到：他开心的时候都是坐着的。", tex="porter_happy"),
     ]),
-    ("azhou", "阿舟", "人是 Fumi 定的 3 号，这里挑的是他的动作。", ("d2-08-docked",), [
-        Item("e2-53", "阿舟拎着提篮", "两只手的手指都画全了。", "2 号张开的那只手少一根手指，3 号拎篮子的那只手少一根手指。别的地方三张差不多。", where="接下船以后。", tex="azhou_far_basket", k=AZHOU),
-        Item("e2-54", "阿舟挥手", "扣子正好四颗，和站着的时候一样。", "4 号多画了一颗扣子；5 号和 3 号差不多。", where="船走的时候。", only=(3, 4, 5),
+    ("azhou", "阿舟挥手", "人是 Fumi 定的 3 号。拎着提篮的那张在最上面。", ("d2-12-leaving",), [
+        Item("e2-54", "阿舟挥手", "扣子正好四颗，和站着的时候一样。", "4 号多画了一颗扣子；5 号和 3 号差不多。", where="船走的时候。", drop=(1, 2),
              tex="azhou_far_wave", k=AZHOU, note="没有 1 号、2 号：那两张是照原来的阿舟画的，换成现在这个阿舟以后就不能用了。"),
     ]),
     ("student", "学生妹妹的毛衣", "衣服和黑色裤袜是 Fumi 定的，这里挑的是她的动作。", ("d4-06-busy",), [
@@ -124,7 +137,7 @@ SAID = {
     "e2-2": 1, "e2-3": 1, "e2-4": 2, "e2-5": 1, "e2-6": 2, "e2-7": 1, "e2-8": 2, "e2-9": 1, "e2-10": 1, "e2-11": 2, "e2-12": 1, "e2-13": 1,
     "e2-20": 2, "e2-21": 2, "e2-22": 2, "e2-23": 2, "e2-24": 1, "e2-25": 1, "e2-26": 1, "e2-27": 2, "e2-28": 1,
     "e2-40": 1, "e2-41": 3, "e2-42": 1, "e2-43": 1, "e2-44": 1, "e2-45": 1, "e2-46": 1, "e2-47": 2,
-    "e2-48": 2, "e2-49": 1, "e2-50": 1, "e2-51": 2, "e2-52": 2, "e2-53": 1, "e2-54": 3, "e2-55": 2, "e2-56": 1,
+    "e2-48": 2, "e2-49": 1, "e2-50": 1, "e2-51": 2, "e2-52": 2, "e2-53": 4, "e2-54": 3, "e2-55": 2, "e2-56": 1,
 }
 
 # 已经定了的：只给看，不放按钮。（名字、说明、[(号, 原图文件名)]、用的号、排法、谁定的）
@@ -218,6 +231,15 @@ def make_textures(folders: list[Path]) -> None:
                 (IMG / f"real_{it.no}_{v}.webp").write_bytes(src.read_bytes())
 
 
+SCENE = (330, 372, 330 + 510, 372 + 300)  # 埠头那一块：15 Plus 的截图（3 倍）上的框，170×100pt
+
+
+def make_scenes(folder: Path) -> None:
+    for it in (i for s in SECTIONS for i in s[4] if i.groups):
+        for v, _ in it.sources():
+            put(Image.open(folder / f"{it.no}-{v}.png").convert("RGB").crop(SCENE), f"scene_{it.no}_{v}", 88)
+
+
 def make_shots(now: Path, other: Path) -> None:
     for name in dict.fromkeys(n for s in SECTIONS for n in s[3]):
         for tag, folder in (("now", now), ("other", other)):
@@ -241,7 +263,7 @@ def item_html(it: Item) -> str:
     src = it.sources()
     if it.pick not in [v for v, _ in src]:
         raise SystemExit(f"{it.name}：游戏里用的 {it.pick} 号不在页面的候选里")
-    figs = []
+    figs = {}
     for v, _ in src:
         now = v == it.pick
         real = ""
@@ -249,9 +271,13 @@ def item_html(it: Item) -> str:
             w, h = size(f"real_{it.no}_{v}")
             real = (f'<div class="real"><img loading="lazy" src="img/real_{it.no}_{v}.webp" width="{w}" height="{h}" style="width:{w * it.k / 2:.1f}px" alt="">'
                     f'<span>手机上大约这么大</span></div>')
+        if it.groups:
+            w, h = size(f"scene_{it.no}_{v}")
+            real += (f'<div><a class="scene" href="img/scene_{it.no}_{v}.webp" style="width:{w / 3:.0f}px"><img loading="lazy" src="img/scene_{it.no}_{v}.webp" width="{w}" height="{h}" alt="{it.name} {v} 号，放进营业画面里"></a></div>'
+                     f'<div class="real"><span>放进游戏里，也是手机上的大小</span></div>')
         label = f"{v} 号<small>现在用的</small>" if now else f"换成 {v} 号"
-        figs.append(f'<figure class="cand{" now" if now else ""}">{pic(f"{it.no}_{v}", f"{it.name} {v} 号")}'
-                    f'<button type="button" data-v="{v}" aria-pressed="{"true" if now else "false"}">{label}</button>{real}</figure>')
+        figs[v] = (f'<figure class="cand{" now" if now else ""}">{pic(f"{it.no}_{v}", f"{it.name} {v} 号")}'
+                   f'<button type="button" data-v="{v}" aria-pressed="{"true" if now else "false"}">{label}</button>{real}</figure>')
     others = [v for v, _ in src if v != it.pick]
     # 只有一张没挑时，前面补上「没挑的 X 号」；有好几张时说明里自己写了号
     other = (f"没挑的 {others[0]} 号：{it.other}" if len(others) == 1 else it.other) if it.other else ""
@@ -259,10 +285,14 @@ def item_html(it: Item) -> str:
     if it.note:
         lines.append(f'<span class="note">{it.note}</span>')
     where = f'<p class="where">{it.where}</p>' if it.where else ""
-    return (f'<section class="item" id="{it.no}" data-no="{it.no}" data-name="{it.name}" data-now="{it.pick}">\n<h3>{it.name}</h3>\n{where}'
-            f'<div class="cands n{len(src)} {it.shape}">\n' + "\n".join(figs) + "\n</div>\n"
+    rows = [(f'<h4>{t}</h4>\n<p class="where">{say}</p>\n', vs) for t, say, vs in it.groups] or [("", tuple(figs))]
+    if sorted(v for _, vs in rows for v in vs) != sorted(figs):
+        raise SystemExit(f"{it.name}：分组里的号和候选对不上。候选是 {sorted(figs)}；不要的号写进 drop")
+    cands = "\n".join(f'{head}<div class="cands n{len(vs)} {it.shape}">\n' + "\n".join(figs[v] for v in vs) + "\n</div>" for head, vs in rows)
+    many = {2: "两", 3: "三"}.get(len(src), "这几")
+    return (f'<section class="item" id="{it.no}" data-no="{it.no}" data-name="{it.name}" data-now="{it.pick}">\n<h3>{it.name}</h3>\n{where}{cands}\n'
             + f'<p class="why">{"<br>".join(lines)}</p>\n'
-            + f'<button type="button" class="none" data-v="0" aria-pressed="false">{"两" if len(src) == 2 else "三"}张都不喜欢，想重画</button>\n</section>')
+            + f'<button type="button" class="none" data-v="0" aria-pressed="false">{many}张都不喜欢，想重画</button>\n</section>')
 
 
 def shots_html(names: tuple[str, ...]) -> str:
@@ -328,6 +358,8 @@ STYLE = """
   .none[aria-pressed="true"] { color: #fff; background: #6b4b33; }
   .real { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 16px; color: #7a5a40; }
   .real img { flex: none; background: none; border-radius: 0; }
+  .item h4 { font-size: 18px; margin: 22px 0 2px; }
+  .scene { display: block; max-width: 100%; margin-top: 8px; }
   .why { margin: 10px 0; }
   details { margin: 12px 0; }
   summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; color: var(--green); }
@@ -437,11 +469,15 @@ def page() -> str:
 <p class="sub">前四天新画的东西，一共 {count} 样 · 2026-12-23 · 小克整理</p>
 
 <div class="card pick">
+  <p><strong>这次只要挑一样：阿舟拎着提篮</strong>，就在下面第一栏。别的 {count - 1} 样 Fumi 看过，说都没问题，就用红框的那张，留在后面当记录。想改也可以再点。</p>
+</div>
+
+<div class="card">
   <ul>
     <li><strong>红框</strong>是游戏里现在用的那张。图片点一下可以单独打开、放大看。</li>
-    <li>想换哪样，就点那张下面的按钮。屏幕底下会写好一句话，<strong>复制下来发给小克</strong>就行。直接打字说「陶壶换 1 号」也可以。</li>
+    <li>想换哪样，就点那张下面的按钮。屏幕底下会写好一句话，<strong>复制下来发给小克</strong>就行。直接打字说「提篮换 6 号」也可以。</li>
     <li>没点的就是不换。都不喜欢的，点「想重画」，再告诉小克哪里不对。</li>
-    <li>这次每样大多只画了 <strong>2 张</strong>（第一章是 3 张），有几样两张很像。想多看几张也可以说。</li>
+    <li>除了阿舟这两样，别的都只画了 <strong>2 张</strong>（第一章是 3 张）。想多看几张也可以说。</li>
   </ul>
   <a class="go" href="../">▶ 打开第二章试玩</a>
 </div>
@@ -479,6 +515,7 @@ def main() -> None:
     ap.add_argument("--images", action="store_true", help="重做候选大图")
     ap.add_argument("--tex", nargs="*", type=Path, default=[], help="没选的那几张做成的成品（文件夹，里面有 picks.json）")
     ap.add_argument("--shots", nargs=2, type=Path, help="营业画面：现在的、换号的（两个文件夹）")
+    ap.add_argument("--scenes", type=Path, help="分组的那几样：每张候选放进游戏里截的图（文件夹）")
     args = ap.parse_args()
     IMG.mkdir(parents=True, exist_ok=True)
     if args.images:
@@ -487,6 +524,8 @@ def main() -> None:
         make_textures(args.tex)
     if args.shots:
         make_shots(*args.shots)
+    if args.scenes:
+        make_scenes(args.scenes)
     text = page()
     (PAGE / "index.html").write_text(text, encoding="utf-8", newline="\n")
     used = set(re.findall(r'(?:src|href)="img/([^"]+)"', text))

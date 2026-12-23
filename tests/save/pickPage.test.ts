@@ -24,12 +24,24 @@ test('红框是游戏里用的号，每样正好一个；说明里写的也是�
       const v = figure.match(/data-v="(\d+)"/)?.[1];
       assert.ok(figure.includes(`href="img/${no}_${v}.webp"`) && figure.includes(`src="img/${no}_${v}.webp"`), `${name} ${v} 号的图和按钮对不上`);
       assert.ok(!figure.includes('real_') || figure.includes(`src="img/real_${no}_${v}.webp"`), `${name} ${v} 号的小图不对`);
+      // 放进营业画面里的那一小块也是；分几种画法摆的（页面里有 h4），每张都要有
+      assert.equal(figure.includes(`src="img/scene_${no}_${v}.webp"`), body.includes('<h4>'), `${name} ${v} 号的营业画面不对`);
+      assert.equal(figure.split('src="img/scene_').length - 1, body.includes('<h4>') ? 1 : 0, `${name} ${v} 号的营业画面不对`);
       // Fumi 看得到的字也是这个号
       const label = figure.match(/<button[^>]*>([\s\S]*?)<\/button>/)?.[1];
       assert.equal(label, v === now ? `${v} 号<small>现在用的</small>` : `换成 ${v} 号`, name);
     }
     for (const [, v] of body.matchAll(/没挑的 (\d+) 号/g)) assert.ok(v !== now && body.includes(`data-v="${v}"`), `${name}：没挑的写成了 ${v} 号`);
   }
+});
+
+test('分几种画法摆的：每张在自己那种的标题底下，和当初要的画法一样（ART_PROMPTS.md 写的文件名）', () => {
+  const asked = [...read('ART_PROMPTS.md').matchAll(/^\*\*E2-53[甲乙丙]　(.+)\*\*\n- 文件名：`art_inbox\/e2-53_azhou_basket_v(\d+)\.png`、`_v(\d+)\.png`$/gm)].map((m) => [m[1], m[2], m[3]]);
+  assert.equal(asked.length, 3);
+  const body = items.find((i) => i.no === 'e2-53')?.body ?? '';
+  const shown = body.split('<h4>').slice(1).map((part) => [part.split('</h4>')[0], ...[...part.matchAll(/<figure[\s\S]*?data-v="(\d+)"/g)].map((m) => m[1])]);
+  assert.deepEqual(shown, asked);
+  assert.equal(items.filter((i) => i.body.includes('<h4>')).length, 1, '又有别的分了组：这里也要核对');
 });
 
 test('「手机上大约这么大」的小图，现在用的那张就是游戏里的成品', () => {

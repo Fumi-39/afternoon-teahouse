@@ -26,7 +26,7 @@ const BOATS = [
 /** 船底下那张图里，船身正中、吃水线在哪里（tools/ch2_river.py 的 WATER_ORIGIN：376×60 里的 188、12） */
 const WATER_ORIGIN = { x: 188 / 376, y: 12 / 60 };
 /** 提篮在船头画多大；船要走了，过多久落到船头（阿舟手里那只正好飞过来，AzhouView）；从多高落下来 */
-const BASKET_K = 0.85;
+export const BASKET_K = 0.63;
 export const BASKET_MS = 280;
 const BASKET_DROP = 10;
 const BASKET_DROP_MS = 90;

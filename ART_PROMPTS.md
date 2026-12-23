@@ -2003,6 +2003,8 @@ Use the first attached reference image as the character model. Draw exactly the 
 ```
 
 ##### E2-53　阿舟：拎着提篮（接了船以后）
+**这一版不用了**：Fumi 2026-12-23 说姿势有点奇怪。毛病在提示词：让他往另一边斜、张开手找平衡，画出来像弓步；篮子也被甩到身子外面，没有垂直往下坠。换成下面的「第二版」。
+
 站着等东西装齐，不是在走路。一篮子茶点有分量，人往另一边斜一点，另一只手张开找平衡。
 - 文件名：`art_inbox/e2-53_azhou_basket_v1.png`～`_v3.png`
 ```
@@ -2010,6 +2012,31 @@ Only his pose changes, and he now carries one basket. The basket is a round, stu
 ```
 - **用法**：贴图 `azhou_far_basket`。和 `azhou_far` 用同一个缩放（头一样大），按脚底对齐，换图时人不跳。
 - **审图**：篮子是手拎着的，不能悬空，也不能碰地；篮子和 E2-8 是同一只（装好以后它会从他手边飞到船头，图换成 E2-8 那张）。
+
+##### E2-53 第二版　阿舟：拎着提篮（三种站法，各画 2 张）
+人站直、站稳，篮子垂直往下坠，不斜身子、不张开手。三种都是现实里拎着东西等人的样子，Fumi 挑一种。
+参考图和【REF-阿舟】同上（一共三张：`art_ref/azhou_wait.png`、`art_ref/grandma_happy.png`、`art_inbox/e2-8_basket_cloth_v2.png`）。
+
+**E2-53甲　单手拎着，另一只手叉腰**
+- 文件名：`art_inbox/e2-53_azhou_basket_v4.png`、`_v5.png`
+```
+Only his pose changes, and he now carries one basket. The basket is a round, sturdy woven-bamboo carrying basket with one tall arched handle; it is packed full and covered with a plain indigo-blue cotton cloth, which bulges up gently over the contents and is tucked in all around the rim, so nothing inside can be seen. The third attached reference image shows this very basket standing on the ground: draw the same weave, the same handle and the same blue cloth. The basket is about as wide as his hips and, together with its handle, a little less than one third of his height. He stands upright and at ease, just as in the first reference image: his feet the same small distance apart and flat on the ground, his back straight, and the hand at the left side of the picture still resting on his hip. The arm at the right side of the picture hangs straight down from the shoulder, close to his body, and that hand is closed around the top of the arched handle. Gravity pulls the basket straight down: the top of the handle, the hand and the shoulder are in one vertical line, and the basket hangs level, right beside his leg, covering a little of the trouser leg. Its bottom is at the height of the middle of his calves, clearly above the ground. The only signs of the weight are that this arm is completely straight and this shoulder is very slightly lower than the other. He looks toward the right side of the picture with a bright, friendly, open-mouthed smile. Relaxed, natural and believable: exactly how a real young man stands while he waits a moment with a full basket. He is standing still. He does not lean over to one side, does not step, lunge or squat, and does not stretch an arm out into the air. Full body, the same three-quarter view as the reference, both feet fully visible. Simple, clear silhouette, easy to read when he is shown about 80 points tall on a phone.
+```
+
+**E2-53乙　两只手一起提在身前**
+- 文件名：`art_inbox/e2-53_azhou_basket_v6.png`、`_v7.png`
+```
+Only his pose changes, and he now carries one basket. The basket is a round, sturdy woven-bamboo carrying basket with one tall arched handle; it is packed full and covered with a plain indigo-blue cotton cloth, which bulges up gently over the contents and is tucked in all around the rim, so nothing inside can be seen. The third attached reference image shows this very basket standing on the ground: draw the same weave, the same handle and the same blue cloth. The basket is about as wide as his hips and, together with its handle, a little less than one third of his height. He stands upright with his feet a small, comfortable distance apart and flat on the ground. He holds the basket in front of himself with both hands: both arms hang down in front of his body, almost straight, and both hands are closed side by side around the top of the arched handle, just below his red sash. Gravity pulls the basket straight down: it hangs level in front of his thighs and knees, in the middle of his body, and its bottom is at the height of the top of his calves, clearly above the ground. His lower legs and both shoes can be seen below the basket. His shoulders are level, and his back is straight, leaning back only a tiny bit against the weight. The knot and the two short ends of the red sash stay visible beside the handle. He looks toward the right side of the picture with a bright, friendly, open-mouthed smile. Relaxed, natural and believable: exactly how a real young man stands while he waits a moment with a full basket. He is standing still. He does not lean over to one side, does not step, lunge or squat, and does not stretch an arm out into the air. Full body, the same three-quarter view as the reference, both feet fully visible. Simple, clear silhouette, easy to read when he is shown about 80 points tall on a phone.
+```
+
+**E2-53丙　挎在臂弯里**
+- 文件名：`art_inbox/e2-53_azhou_basket_v8.png`、`_v9.png`
+```
+Only his pose changes, and he now carries one basket. The basket is a round, sturdy woven-bamboo carrying basket with one tall arched handle; it is packed full and covered with a plain indigo-blue cotton cloth, which bulges up gently over the contents and is tucked in all around the rim, so nothing inside can be seen. The third attached reference image shows this very basket standing on the ground: draw the same weave, the same handle and the same blue cloth. The basket is about as wide as his hips and, together with its handle, a little less than one third of his height. He stands upright and at ease with his feet a small, comfortable distance apart and flat on the ground, his back straight and his shoulders level. He carries the basket on his arm: the arm at the right side of the picture is bent at the elbow, with the upper arm close to his body and the forearm held level in front of him, and the top of the arched handle rests in the crook of that elbow. Gravity pulls the basket straight down from the elbow: it hangs level beside his hip, covering a little of his jacket and trouser leg, and its bottom is at about the height of his knee. His other hand rests lightly on the near edge of the basket's rim to keep it steady. All the fingers of both hands are simple and clear. He looks toward the right side of the picture with a bright, friendly, open-mouthed smile. Relaxed, natural and believable: exactly how a real young man stands while he waits a moment with a full basket. He is standing still. He does not lean over to one side, does not step, lunge or squat, and does not stretch an arm out into the air. Full body, the same three-quarter view as the reference, both feet fully visible. Simple, clear silhouette, easy to read when he is shown about 80 points tall on a phone.
+```
+
+- **用法**：同上，贴图还是 `azhou_far_basket`。换了姿势，`AzhouView.ts` 的 `HAND`（提篮飞出去的位置）要跟着量。
+- **审图**：篮子垂直往下，不能悬空、不能碰地；手真的握着（或挎着）提梁；人站直。
 
 ##### E2-54　阿舟：挥手（船走的时候）
 篮子已经上船了，手空着。

@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { AZHOU_LINES } from '../../data/ch2/lines';
 import type { DayEvent } from '../../game/rules/types';
 import { text } from '../../ui/widgets';
-import { BASKET_MS, drawShout, type BoatView } from './BoatView';
+import { BASKET_K, BASKET_MS, drawShout, type BoatView } from './BoatView';
 import type { DayLayout } from './dayLayout';
 import { HUD_H } from './Hud';
 import { AZHOU_K, azhouShoutAt, SHOUT, talkArea, type TalkArea } from './riverPlace';
@@ -20,11 +20,9 @@ const DEPTH_WORDS = 8.5;
 const HOP_MS = 380;
 const HOP_UP = 14;
 const WAVE_MS = 2400;
-/** 手里的提篮底边在哪里（离两脚正中，图翻成朝左以后，还没乘缩放）；飞的时候中间拱起来多高 */
-const HAND = { x: -48, y: -22 };
+/** 手里的提篮底边在哪里（离两脚正中，图翻成朝左以后，还没乘缩放）、是 boat_basket 的几倍大，跟着 azhou_far_basket 那张图量的；飞的时候中间拱起来多高 */
+const HAND = { x: -28, y: -22, size: 0.74 };
 const FLY_UP = 46;
-/** 提篮在船头画多大（和 BoatView 一样）；在他手里跟着他一样大 */
-const BOW_K = 0.85;
 /** 落到船头之前最后一小段由 BoatView 接着放下去（它从高 10 的地方落） */
 const BOW_UP = 10;
 
@@ -178,7 +176,9 @@ export class AzhouView {
     const from = { x: azhou.x + HAND.x * this.k, y: azhou.y + HAND.y * this.k };
     const to = { x: bow.x, y: bow.y - BOW_UP * k };
     img.setPosition(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - FLY_UP * k * 4 * t * (1 - t));
-    img.setScale(this.k + (BOW_K * k - this.k) * t).setVisible(true);
+    const small = this.k * HAND.size;
+    // 船头那只多大由 BoatView 定；船比他远，所以 BASKET_K 不能比手里的（AZHOU_K × HAND.size）大
+    img.setScale(small + (BASKET_K * k - small) * t).setVisible(true);
   }
 
   /** 排上一句（后来的顶掉还没说的） */
