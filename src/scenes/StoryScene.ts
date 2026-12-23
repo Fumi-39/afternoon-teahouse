@@ -1,13 +1,12 @@
-// 章末剧情：整幅插图铺满屏幕（慢慢地推近一点），下面一张纸写对话，一句一页，点一下翻页；
-// 换插图时新图淡入。最后弹出「第一章　老街小茶馆　完」的纸签，点「回到地图」回到老街的地图。
-// 右上角「跳过」：先问一句，免得误点（跳过也会看到最后的纸签）。
+// 整幅插图的剧情（src/data/stories.ts）：插图铺满屏幕（慢慢地推近一点），下面一张纸写对话，一句一页，点一下翻页；
+// 换插图时新图淡入。一章的结尾最后弹出「第一章　老街小茶馆　完」的纸签，点「回到地图」回到这一章的地图；
+// 开头、中间的剧情没有纸签，说完就淡出回地图。右上角「跳过」：先问一句，免得误点（有纸签的，跳过也会看到纸签）。
 // 转屏、工具栏伸缩时整页重排，停在同一句上（和标题画面一样的做法）。
 import Phaser from 'phaser';
-import { chapterOf } from '../data/chapters';
-import { ENDING_AFTER_DAY, endingSeenId, type Ending } from '../data/ending';
-import type { StoryId } from '../data/stories';
+import { STORIES, storyAfter, type StoryId, type StoryScript } from '../data/stories';
 import { queueStoryImages } from '../game/images';
 import { rememberSeen, services } from '../game/services';
+import { musicFor } from '../game/sound';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
 import { COLOR, blocker, button, paper, paperInset, popIn, text } from '../ui/widgets';
 import { petals } from './day/panels';
@@ -27,7 +26,8 @@ const LOAD_WAIT_MS = 8000;
 const HOME_GUARD_MS = 750;
 
 export class StoryScene extends Phaser.Scene {
-  private ending!: Ending;
+  /** 放的是哪一段（不一定是结尾；浏览器测试读这个名字，不改） */
+  private ending!: StoryScript;
   private page = 0;
   private line = 0;
   /** 到了最后的纸签 */
@@ -55,9 +55,9 @@ export class StoryScene extends Phaser.Scene {
     super('Story');
   }
 
-  /** afterDay：打完哪一天看的结尾；story：指名放哪一段（空壳：还不认，照旧放第一章的结尾） */
+  /** story：放哪一段；不写就看 afterDay，放打完那一天（内部编号）以后的那一段，没有就放第一章的结尾 */
   init(data: { afterDay?: number; story?: StoryId }): void {
-    this.ending = ENDING_AFTER_DAY[data.afterDay ?? 5] ?? Object.values(ENDING_AFTER_DAY)[0];
+    this.ending = data.story ? STORIES[data.story] : (storyAfter(data.afterDay ?? 5) ?? STORIES['ending-5']);
     this.page = 0;
     this.line = 0;
     this.atEnd = false;
@@ -76,8 +76,8 @@ export class StoryScene extends Phaser.Scene {
       this.load.off('filecomplete', this.onImageLoaded, this);
       this.load.off('complete', this.begin, this);
     });
-    services.audio.playMusic('title');
-    // 插图一般早就在了（第 5 天营业时已经下载好，离线缓存里也有）；还没有的话这里载入，屏幕中间写一行字。
+    services.audio.playMusic(musicFor(this.ending.music, 'title'));
+    // 插图一般早就在了（打那一天的时候已经下载好，离线缓存里也有）；还没有的话这里载入，屏幕中间写一行字。
     // 不放在 preload 里等：网卡住时 preload 会一直等下去，没有能点的东西
     if (queueStoryImages(this, this.ending.pages.map((p) => p.image)) === 0) {
       this.begin();
@@ -225,7 +225,7 @@ export class StoryScene extends Phaser.Scene {
     const lineText = this.lineText!;
     const pw = this.box!.width;
     const narration = l.who === '旁白';
-    // 旁白没有名牌，字放在中间、颜色淡一点；小满、外婆有红底的名牌，字靠左
+    // 旁白没有名牌，字放在中间、颜色淡一点；别人有红底的名牌，字靠左
     name.setText(narration ? '' : l.who).setVisible(!narration);
     nameBg.setVisible(!narration).setPosition(name.x - 14, name.y - 4).setSize(name.width + 28, name.height + 8);
     lineText.setColor(narration ? COLOR.dim : COLOR.ink);
@@ -249,7 +249,7 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
-  /** 点了一下：字还在出来就整句显示；不然翻到下一句（这一张图说完了就换下一张；都说完了就是纸签） */
+  /** 点了一下：字还在出来就整句显示；不然翻到下一句（这一张图说完了就换下一张；都说完了就收尾） */
   private next(): void {
     if (this.leaving || this.atEnd || this.confirmOpen || this.fading) return;
     const lineText = this.lineText!;
@@ -300,12 +300,18 @@ export class StoryScene extends Phaser.Scene {
     });
   }
 
+  /** 说完了、或者跳过了：有纸签的弹纸签，没有的直接回地图 */
   private finish(): void {
+    this.typing?.remove();
+    // 存档里记一笔「看过了」（看完、跳过都算；看到一半关掉不算）。第二章的开头看它：看过了才不再自动放，地图上才有「开头」的印章；
+    // 结尾的印章不看它，只看那一天拿没拿到过星星（看没看过都能看）
+    rememberSeen(this.ending.id);
+    if (!this.ending.card) {
+      this.goHome();
+      return;
+    }
     this.atEnd = true;
     this.endOpenedAt = this.time.now;
-    this.typing?.remove();
-    // 存档里记一笔「看过结尾了」（看完、跳过都算）。现在没有地方用它：地图上老茶亭的印章只看第 5 天拿没拿到过星星（看没看过都能看）
-    rememberSeen(endingSeenId(this.ending));
     this.tweens.add({ targets: this.box!, alpha: 0, duration: 250, onComplete: () => this.box?.setVisible(false) });
     // 「跳过」也一起收起来（纸签上只有「回到地图」一个按钮）
     const skip = this.skip;
@@ -327,6 +333,8 @@ export class StoryScene extends Phaser.Scene {
    * 对话已经说完了，最后这一下盖住人物没关系（v0.5.1 改回来）
    */
   private showEndCard(animate: boolean): void {
+    const words = this.ending.card;
+    if (!words) return;
     const w = this.scale.width;
     const h = this.scale.height;
     const canvas = this.game.canvas;
@@ -339,9 +347,9 @@ export class StoryScene extends Phaser.Scene {
     const card = this.add.container((safe.left + w - safe.right) / 2, (safe.top + h - safe.bottom) / 2).setDepth(31);
     card.add(paper(this, pw, ph));
     let y = -ph / 2 + inset + 16;
-    const chapter = text(this, 0, y, this.ending.chapter, 20, { color: COLOR.dim }).setOrigin(0.5, 0);
+    const chapter = text(this, 0, y, words.chapter, 20, { color: COLOR.dim }).setOrigin(0.5, 0);
     y += chapter.height + 6;
-    const title = text(this, 0, y, this.ending.title, 34, { bold: true }).setOrigin(0.5, 0);
+    const title = text(this, 0, y, words.title, 34, { bold: true }).setOrigin(0.5, 0);
     y += title.height + 20;
     // 「完」：朱红的方印（形状加字，不只靠颜色）
     const seal = 140;
@@ -351,7 +359,7 @@ export class StoryScene extends Phaser.Scene {
     const done = text(this, 0, y + seal / 2, '完', 36, { bold: true, color: COLOR.cream }).setOrigin(0.5);
     const sealBox = this.add.container(0, 0, [g, done]);
     y += seal + 18;
-    const note = text(this, 0, y, this.ending.note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
+    const note = text(this, 0, y, words.note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     // 纸签刚弹出来时点到的不算（连点翻页时多出来的那一下正好落在按钮上，印章还没盖下来就回去了）。
     // 按弹出来的时刻算（finish 里记的），刚弹出就转屏重排也照样等
     const home = button(this, 0, ph / 2 - inset - bh / 2 - 4, {
@@ -412,6 +420,6 @@ export class StoryScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(400, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map', { chapter: chapterOf(this.ending.afterDay) }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map', { chapter: this.ending.chapter }));
   }
 }

@@ -18,6 +18,6 @@ export const CH2_CATALOG = {
     porter: { name: '挑担大叔', patienceMs: 40000, tipPerCup: 3, walkBaseMs: 1600 },
     // 坐着画画，等得起；喝完还要续一杯
     painter: { name: '画画姑娘', patienceMs: 70000, tipPerCup: 2, walkBaseMs: 2400 },
-    boatman: { name: '船伯', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 3200 },
+    boatman: { name: '船伯', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 4200 },
   } as Record<CustomerKind, KindInfo>,
 } satisfies Catalog;

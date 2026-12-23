@@ -290,18 +290,16 @@ export interface ResultsOpts {
   result: DayResult;
   onAgain: () => void;
   onHome: () => void;
-  /** 拿到星星、后面还有下一天时才有：「下一天」按钮（这一章最后一天是「看结尾」） */
+  /** 拿到星星、后面还有下一天时才有：「下一天」按钮（打完有剧情的一天，换成去看剧情） */
   onNext?: () => void;
-  /** 「下一天」按钮上面写的一行（下一天叫什么，或者「接下来：第一章的结尾」） */
+  /** 「下一天」按钮上面写的一行（下一天叫什么，或者接下来是哪一段剧情） */
   nextTitle?: string;
   /** 按钮上写什么（不写是「下一天 ▶」） */
   nextLabel?: string;
   /** 小费里有多少是装修多给的（「店面雅致」，docs/rules.md 第 10 节）；0 或不写就不显示 */
   decorTips?: number;
-  /** 「回到地图」按钮上写什么（试玩版没有地图，写「回到试玩页」） */
-  homeLabel?: string;
-  /** 没有「下一天」、拿到星星时，星星下面写的一行（不写是「明天的故事还在准备中」） */
-  endNote?: string;
+  /** 哪里雅致：第一章是「店面」（不写就是它），第二章是「茶亭」 */
+  decorPlace?: string;
   /** 右边星星下面再写一行（比如「小铺里有 2 样东西买得起了」） */
   shopNote?: string;
 }
@@ -354,7 +352,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   }
   if (o.decorTips && o.decorTips > 0) {
     y += 40;
-    box.add(text(scene, lx, y, `店面雅致：客人多给了 ${o.decorTips} 文小费`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
+    box.add(text(scene, lx, y, `${o.decorPlace ?? '店面'}雅致：客人多给了 ${o.decorTips} 文小费`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
   }
 
   // 右边：三颗星，一颗一颗亮
@@ -369,7 +367,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   const verdict = text(scene, rx, starY + 110, '', 22, { bold: true }).setOrigin(0.5, 0);
   box.add(verdict);
   box.add(
-    text(scene, rx, starY + 170, o.onNext ? (o.nextTitle ?? '') : good ? (o.endNote ?? '明天的故事还在准备中') : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
+    text(scene, rx, starY + 170, o.onNext ? (o.nextTitle ?? '') : good ? '明天的故事还在准备中' : '多试几次就熟练啦', 16, { color: COLOR.dim }).setOrigin(0.5, 0),
   );
   if (o.shopNote) box.add(text(scene, rx, starY + 220, o.shopNote, 16, { bold: true, color: COLOR.red }).setOrigin(0.5, 0));
 
@@ -380,7 +378,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
     // 按钮之间隔 40，两边离纸边的红框还留一点（不压在红框上）
     const gap = 40;
     const bw = Math.min(bh * 3.3, (pw - 2 * inset - 2 * gap - 24) / 3);
-    const home = button(scene, -(bw + gap), by, { kind: 'paper', label: o.homeLabel ?? '回到地图', w: bw, h: bh, pt: 20, onTap: o.onHome });
+    const home = button(scene, -(bw + gap), by, { kind: 'paper', label: '回到地图', w: bw, h: bh, pt: 20, onTap: o.onHome });
     const again = button(scene, 0, by, { kind: 'paper', label: good ? '再玩一次' : '再试一次', w: bw, h: bh, pt: 20, onTap: o.onAgain });
     const next = button(scene, bw + gap, by, { kind: 'wood', label: o.nextLabel ?? '下一天 ▶', w: bw, h: bh, pt: 20, onTap: o.onNext });
     box.add([home, again, next]);
@@ -389,7 +387,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
       kind: 'wood', label: good ? '再玩一次' : '再试一次', w: bh * 3.3, h: bh, pt: 20, onTap: o.onAgain,
     });
     const home = button(scene, pw / 4 - 10, by, {
-      kind: 'paper', label: o.homeLabel ?? '回到地图', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
+      kind: 'paper', label: '回到地图', w: bh * 3.3, h: bh, pt: 20, onTap: o.onHome,
     });
     box.add([again, home]);
   }

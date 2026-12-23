@@ -77,7 +77,7 @@ export interface CounterOpts {
   pot?: PotPlan;
   /** 切糖藕的案板（第二章，L.boardX 有数时才画） */
   board?: BoardPlan;
-  /** 好炭（茶亭的小铺）：陶壶炉口的火画大一点、亮一点（空壳：还没画） */
+  /** 好炭（茶亭的小铺）：陶壶炉口的火画大一点、亮一点 */
   goodCoal?: boolean;
 }
 /** 凉了的东西乘上去的颜色（发灰发蓝）；飞去小木桶的那一个也用 */
@@ -158,6 +158,7 @@ export class CounterView {
   readonly clayPot: Phaser.GameObjects.Image | null = null;
   readonly board: Phaser.GameObjects.Image | null = null;
   private readonly potCookMs: number = 1;
+  private readonly goodCoal: boolean;
   /** 炉口的火：一团光和里面的火苗 */
   private readonly potFire: { glow: Phaser.GameObjects.Image; flame: Phaser.GameObjects.Graphics } | null = null;
   private readonly potRing: Phaser.GameObjects.Graphics | null = null;
@@ -178,6 +179,8 @@ export class CounterView {
    * 另外画一样在它前面、抬高一点，看得出手上拿着什么
    */
   private readonly inHand: Phaser.GameObjects.Image | null = null;
+  /** 跟着天气染色的：炉子、茶罐、托盘这些家什。做好的吃的、写的字不在里面 */
+  private readonly wares: Phaser.GameObjects.Image[];
 
   constructor(scene: Phaser.Scene, L: DayLayout, steamers: SteamerPlan[] = [], opts: CounterOpts = {}) {
     this.scene = scene;
@@ -185,6 +188,7 @@ export class CounterView {
     const s = L.s;
     const D = 40;
     this.layers = Math.max(1, Math.floor(opts.layers ?? 1));
+    this.goodCoal = opts.goodCoal === true;
 
     this.teas = (opts.teas ?? TEAS).slice(0, L.canisterX.length);
     this.teas.forEach((tea, i) => {
@@ -197,14 +201,16 @@ export class CounterView {
     });
     const kettleTex = opts.kettle && scene.textures.exists(opts.kettle) ? opts.kettle : 'kettle';
     this.kettle = scene.add.image(L.kettleX, L.baseY, kettleTex).setOrigin(0.5, 1).setScale(s).setDepth(D);
-    scene.add.image(L.teaTrayX, L.baseY, 'tray_tea').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
+    const teaTray = scene.add.image(L.teaTrayX, L.baseY, 'tray_tea').setOrigin(0.5, 1).setScale(s).setDepth(D - 1);
     // 第 3 天起窄屏上托盘横着拉宽一点（dayLayout 的 serveTrayScaleX），三格才放得下
-    scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(L.serveTrayScaleX, s).setDepth(D - 1);
+    const serveTray = scene.add.image(L.serveTrayX, L.baseY, 'tray_serve').setOrigin(0.5, 1).setScale(L.serveTrayScaleX, s).setDepth(D - 1);
     this.bucket = scene.add.image(L.bucketX, L.baseY, 'bucket').setOrigin(0.5, 1).setScale(s).setDepth(D);
+    this.wares = [...this.canisters, this.kettle, teaTray, serveTray, this.bucket];
     if (L.honeyX !== null) {
       // 深度 D + 4.5：拿起来时后面那团暖光（D + 4）画在蜜罐后面，不盖住蜜罐；比出餐台上的东西（D + 5）低
       this.honey = scene.add.image(L.honeyX, L.baseY, 'honey_pot').setOrigin(0.5, 1).setScale(s).setDepth(D + 4.5);
       // 蜜罐下面也写名字（和茶罐、蒸笼一样，不只靠图认）
+      this.wares.push(this.honey);
       text(scene, L.honeyX, L.baseY + 2, '桂花蜜', 18, { bold: true, color: COLOR.ink, stroke: COLOR.cream, strokePx: 7 })
         .setOrigin(0.5, 0)
         .setDepth(D);
@@ -212,6 +218,7 @@ export class CounterView {
 
     if (opts.board && L.boardX !== null) {
       this.board = scene.add.image(L.boardX, L.baseY, 'lotus_board').setOrigin(0.5, 1).setScale(s).setDepth(D);
+      this.wares.push(this.board);
       this.nameTag(L.boardX, '糖藕', D);
       this.cutMs = opts.board.cutMs ?? 1;
       this.boardPlate = scene.add.image(L.boardX, L.baseY, 'lotus').setOrigin(0.5, 1).setDepth(D + 0.5).setVisible(false);
@@ -220,6 +227,7 @@ export class CounterView {
     if (opts.pot && L.potX !== null) {
       const pot = scene.add.image(L.potX, L.baseY, 'clay_pot').setOrigin(0.5, 1).setScale(s).setDepth(D);
       this.clayPot = pot;
+      this.wares.push(pot);
       this.potCookMs = opts.pot.cookMs;
       this.nameTag(L.potX, CH2_CATALOG.items[opts.pot.item].name, D);
       const fire = this.potPoint('fire');
@@ -258,7 +266,8 @@ export class CounterView {
       // 锅的前沿和外壁（stove_front，tools/day1_art.py 从泥炉的图里切出来的）再画一层盖在蒸笼上面：
       // 笼底藏在锅沿后面，看起来是坐在锅里，不是摆在锅前面（2026-12-19）。它只留泥炉完全不透明的地方、
       // 颜色和泥炉逐像素一样，空着时叠上去看不出来（泥炉边上半透明的那一圈不会叠两遍变深）
-      scene.add.image(x, L.baseY, 'stove_front').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.5);
+      const front = scene.add.image(x, L.baseY, 'stove_front').setOrigin(0.5, 1).setScale(s).setDepth(D + 5.5);
+      this.wares.push(stove, front);
       this.baskets.push(scene.add.image(x, this.basketBottom(), 'steamer_lid').setOrigin(0.5, 1).setScale(s).setDepth(D + 5).setVisible(false));
       // 两层：上面那一笼画在锅前沿（D + 5.5）上面，它不在锅里；它的底压在下面那一笼的口沿上（画在下面那一笼上面）
       if (this.layers >= 2) {
@@ -533,13 +542,16 @@ export class CounterView {
 
     // 火苗跟着时间一跳一跳（两个快慢不一样的摆动叠起来，不像钟摆）
     const cooking = pot.phase === 'cooking';
-    const big = cooking ? 1 : 0.68;
+    // 好炭：火大一圈、光亮一截，芯子发白；再大就烧到炉口外面去了
+    const coal = this.goodCoal ? { size: 1.22, glow: 1.3, bright: 1.3 } : { size: 1, glow: 1, bright: 1 };
+    const big = (cooking ? 1 : 0.68) * coal.size;
     const flick = 0.9 + 0.07 * Math.sin(now / 83) + 0.05 * Math.sin(now / 47);
     // 光只照亮炉口那一圈，再大整只炉子都会发橙
-    const w = (cooking ? 88 : 66) * s * flick;
-    fire.glow.setDisplaySize(w, w * 0.85).setAlpha((cooking ? 0.75 : 0.5) * flick);
+    const w = (cooking ? 88 : 66) * coal.glow * s * flick;
+    fire.glow.setDisplaySize(w, w * 0.85).setAlpha((cooking ? 0.75 : 0.5) * coal.bright * flick);
     this.drawFlame(fire.flame, 12 * s * big, 20 * s * big * flick, 0xf07a24, 2 * s * Math.sin(now / 131));
     this.drawFlame(fire.flame, 7 * s * big, 12 * s * big * flick, 0xffd76a, 1.2 * s * Math.sin(now / 97));
+    if (this.goodCoal) this.drawFlame(fire.flame, 4 * s * big, 7 * s * big * flick, 0xfff3c4, 0.6 * s * Math.sin(now / 97));
 
     const frac = cooking ? Math.min(1, pot.elapsedMs / Math.max(1, this.potCookMs)) : 1;
     if (frac >= POT_BOIL && now >= this.nextPotSteam) {
@@ -1143,8 +1155,16 @@ export class CounterView {
     return img;
   }
 
-  /** 天气给柜台上的炉子、茶罐、案板染的颜色；null 不染。做好的吃的不能染：凉了的已经在用 COLD_TINT，再染就分不出来了。空壳：不染 */
-  setShade(_color: number | null): void {}
+  /**
+   * 天气给柜台上的家什染的颜色；null 不染。只染炉子、茶罐、托盘这些，做好的吃的不染：
+   * 凉了的已经用 COLD_TINT 染过，再乘一层就看不出凉没凉了
+   */
+  setShade(color: number | null): void {
+    for (const img of this.wares) {
+      if (color === null) img.clearTint();
+      else img.setTint(color);
+    }
+  }
 
   /** 一缕热气往上飘；big：大小（蒸笼的热气大一点）；alpha：浓淡（快凉了淡一点） */
   steam(x: number, y: number, big = 1, alpha = 1): void {

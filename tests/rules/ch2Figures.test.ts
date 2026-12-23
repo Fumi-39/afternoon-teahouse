@@ -31,6 +31,8 @@ function webpSize(name: string): { w: number; h: number } {
 const FIGURES: { figure: string; kind: CustomerKind }[] = [
   { figure: 'porter', kind: 'porter' },
   { figure: 'student_sweater', kind: 'student' },
+  { figure: 'student_coat', kind: 'student' },
+  { figure: 'painter', kind: 'painter' },
 ];
 
 for (const { figure, kind } of FIGURES) {
@@ -78,8 +80,22 @@ test('学生妹妹说「看我新围巾」「看我新大衣」的那两天，�
   assert.equal(figureOf('student', 10), 'student_coat');
 });
 
-test('毛衣的每一种姿势都有图', () => {
-  for (const p of ['walk', 'wait', 'impatient', 'happy', 'angry', 'sit_wait', 'sit_impatient', 'sit_happy']) {
-    assert.ok(existsSync(fileOf(`student_sweater_${p}`)), `少了 student_sweater_${p}.webp`);
+for (const figure of ['student_sweater', 'student_coat', 'painter']) {
+  test(`${figure}：每一种姿势都有图`, () => {
+    for (const p of ['walk', 'wait', 'impatient', 'happy', 'angry', 'sit_wait', 'sit_impatient', 'sit_happy']) {
+      assert.ok(existsSync(fileOf(`${figure}_${p}`)), `少了 ${figure}_${p}.webp`);
+    }
+  });
+}
+
+/**
+ * 船伯的 KIND_SIZE 是说斗笠下面的人，图要高出一顶斗笠：CustomerView 的气泡照 KIND_SIZE 放，小尾巴挪到斗笠的斜边上（HAT_RIGHT）。
+ * 他坐下以前就走路这一种站着的样子，不会生气走（staysCalm），所以没有生气的图
+ */
+test('船伯：走路、坐着的图都在，连斗笠比 KIND_SIZE 高 35～45，换姿势不跳', () => {
+  const sit = ['wait', 'impatient', 'happy', 'sip'].map((p) => webpSize(`boatman_sit_${p}`));
+  assert.equal(new Set(sit.map((s) => `${s.w}x${s.h}`)).size, 1, `坐着的大小不一样：${sit.map((s) => `${s.w}×${s.h}`).join('、')}`);
+  for (const [what, hat] of [['站着', webpSize('boatman_walk').h - BODY_H * KIND_SIZE.boatman], ['坐着', sit[0].h - SIT_IMG_H * KIND_SIZE.boatman]] as const) {
+    assert.ok(hat >= 35 && hat <= 45, `${what}的图比人高 ${hat}`);
   }
 });

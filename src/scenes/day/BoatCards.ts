@@ -3,6 +3,7 @@
 // 一块牌上：左上角小旗（和船上的一样）、要的东西、底下一条水线——小船（就是河上那条船的图，缩小了）沿着线从右划到埠头的木桩边；
 // 靠岸以后线往回缩，是还剩多久。
 // 哪一样装上了、谁接了、谁走了跟着事件走（DayScene 收到事件时调用）；水线每帧照规则的状态画（sync），暂停时自己就停了。
+// 大雾那天有一块牌挂出来是空的（12.10）：船家喊了，牌翻过来，要的几样才写上。
 // 装满和「船走了」常常是同一刻的事：每块牌自己记着还有什么没演完（busyUntil），演完才收走；要收走的牌马上就不能点了。
 import Phaser from 'phaser';
 import type { BoatState, ItemId } from '../../game/rules/types';
@@ -43,13 +44,19 @@ const HURRY = 0xd2602f;
 const HURRY_AT = 1 / 3;
 /** 装满以后「满」字印停多久再收走 */
 const FULL_HOLD_MS = 750;
+/** 空着的牌上那一小片雾：多宽多高、多浓、左右轻轻飘多远 */
+const FOG = { w: 236, h: 66, alpha: 0.85, drift: 7 };
+/** 空牌写出来：整块牌翻一下；要的几样从左到右一样一样冒出来，第一样什么时候开始、隔多久、各冒多久 */
+const FLIP_MS = 260;
+const POP = { from: 170, gap: 110, ms: 200 };
 
 type Rect = { x: number; y: number; w: number; h: number };
 
 /** 一块牌 */
 class Card {
   readonly root: Phaser.GameObjects.Container;
-  readonly items: ItemId[];
+  /** 雾里还没写出来时是空的 */
+  private items: ItemId[] = [];
   /** 从这个时刻以后才能收走（东西还在飞、「满」字印还没看清） */
   busyUntil = 0;
   private readonly scene: Phaser.Scene;
@@ -57,6 +64,7 @@ class Card {
   private readonly glow: Phaser.GameObjects.Graphics;
   private readonly line: Phaser.GameObjects.Graphics;
   private readonly mini: Phaser.GameObjects.Image;
+  private readonly flag: Phaser.GameObjects.Image;
   private readonly icons: Phaser.GameObjects.Image[] = [];
   private readonly badges: Phaser.GameObjects.Container[] = [];
   private readonly checks: Phaser.GameObjects.Text[] = [];
@@ -66,10 +74,13 @@ class Card {
   private held = false;
   /** 已经在翻下去收走了：迟到的「落到牌上」「盖印」不再动它（卡顿很久时会挤在同一帧） */
   private going = false;
+  /** 还空着：正中的问号和一小片雾，写出来以后就没有了 */
+  private blank: { mark: Phaser.GameObjects.Text; fog: Phaser.GameObjects.Image | null; age: number } | null = null;
+  /** 正翻过来写上：翻了多久；没在翻是 null */
+  private opening: number | null = null;
 
-  constructor(scene: Phaser.Scene, readonly r: Rect, readonly index: number, items: ItemId[]) {
+  constructor(scene: Phaser.Scene, readonly r: Rect, readonly index: number, items: ItemId[], hidden = false) {
     this.scene = scene;
-    this.items = [...items];
     this.root = scene.add.container(r.x + r.w / 2, r.y + r.h / 2).setDepth(DEPTH);
     this.glow = scene.add.graphics().setVisible(false);
     // 牌的影子淡淡地落在木架和柜台上
@@ -83,14 +94,38 @@ class Card {
     this.mini = scene.add.image(0, 0, mini.key).setOrigin(mini.x, mini.y);
     this.root.add([this.glow, shade, this.frame, this.line, dock, this.mini]);
     this.drawGlow();
+    if (hidden) this.leaveBlank();
+    else this.fill(items);
+    this.flag = scene.add.image(-r.w / 2 + 27, -r.h / 2 + 31, FLAG_TEX[index] ?? FLAG_TEX[0]);
+    this.flag.setScale(Math.min(29 / this.flag.width, 42 / this.flag.height));
+    this.root.add(this.flag);
+  }
 
-    // 要的东西：左边让出小旗的位置，剩下的平分
-    const left = -r.w / 2 + 38;
-    const right = r.w / 2 - 12;
+  /** 要的东西画在牌上哪里：左边让出小旗的位置，底下让出水线 */
+  private paper(): { left: number; right: number; y: number; h: number } {
+    const { w, h } = this.r;
+    return { left: -w / 2 + 38, right: w / 2 - 12, y: -h / 2 + 11 + (h - 50) / 2, h: h - 50 };
+  }
+
+  /** 雾里看不清要什么：纸上只有一个大问号，蒙着一小片雾 */
+  private leaveBlank(): void {
+    const { scene } = this;
+    const { left, right, y } = this.paper();
+    const x = (left + right) / 2;
+    const fog = scene.textures.exists('fx_fog') ? scene.add.image(x, y, 'fx_fog').setDisplaySize(FOG.w, FOG.h).setAlpha(FOG.alpha) : null;
+    const mark = text(scene, x, y, '？', 32, { bold: true, color: COLOR.dim }).setOrigin(0.5);
+    if (fog) this.root.add(fog);
+    this.root.add(mark);
+    this.blank = { mark, fog, age: 0 };
+  }
+
+  /** 写上要的几样 */
+  private fill(items: ItemId[]): void {
+    const { scene } = this;
+    this.items = [...items];
+    const { left, right, y, h: boxH } = this.paper();
     const pitch = (right - left) / Math.max(3, items.length);
     const boxW = pitch - 4;
-    const boxH = r.h - 50;
-    const y = -r.h / 2 + 11 + boxH / 2;
     const mid = (left + right) / 2;
     items.forEach((item, i) => {
       const x = mid + (i - (items.length - 1) / 2) * pitch;
@@ -114,13 +149,52 @@ class Card {
         this.root.add(badge);
       }
     });
-    this.addFlag(-r.w / 2 + 27, -r.h / 2 + 31);
   }
 
-  private addFlag(x: number, y: number): void {
-    const img = this.scene.add.image(x, y, FLAG_TEX[this.index] ?? FLAG_TEX[0]);
-    img.setScale(Math.min(29 / img.width, 42 / img.height));
-    this.root.add(img);
+  /** 船家喊了：牌翻过来，写上要的几样（翻、冒出来都在 tick 里推进）。这时就能装了，位置先算好 */
+  reveal(items: ItemId[]): void {
+    if (!this.blank) return;
+    this.settle();
+    this.fill(items);
+    this.root.bringToTop(this.flag);
+    this.opening = 0;
+    this.showItems(0);
+  }
+
+  /** 每帧：空牌上的雾轻轻飘；牌翻过来、东西冒出来。要在 tween 之后叫（翻的时候高矮由这里说了算） */
+  tick(ran: number): void {
+    const b = this.blank;
+    if (b) {
+      b.age += ran;
+      b.fog?.setX(b.mark.x + FOG.drift * Math.sin(b.age / 900));
+    }
+    if (this.opening === null || ran <= 0) return;
+    const flipping = this.opening < FLIP_MS;
+    this.opening += ran;
+    const t = Math.min(1, this.opening / FLIP_MS);
+    // 前一半翻过去（还是空的那一面），后一半翻过来
+    if (b && t >= 0.5) {
+      b.fog?.destroy();
+      b.mark.destroy();
+      this.blank = null;
+    }
+    if (flipping) this.root.scaleY = this.root.scaleX * Math.max(0.06, Math.abs(1 - 2 * t));
+    this.showItems(this.opening);
+    if (this.opening >= POP.from + POP.gap * (this.items.length - 1) + POP.ms) {
+      this.opening = null;
+      // 手上正拿着牌上要的东西：现在才开始跳
+      this.applyPulse();
+    }
+  }
+
+  /** 翻开以后过了 age：每一样冒出来多少 */
+  private showItems(age: number): void {
+    this.icons.forEach((icon, i) => {
+      const t = Math.max(0, Math.min(1, (age - POP.from - POP.gap * i) / POP.ms));
+      const k = t < 1 ? t * (1 + 0.6 * (1 - t)) : 1;
+      icon.setVisible(t > 0).setScale((icon.getData('base') as number) * k);
+      this.badges[i]?.setVisible(t > 0).setScale(k);
+    });
   }
 
   /** 拿起来时外面一圈亮边（两层：外面淡、里面实） */
@@ -253,6 +327,8 @@ class Card {
   private applyPulse(): void {
     for (const tw of this.pulsing) tw.stop();
     this.pulsing = [];
+    // 还没冒完：图多大由 showItems 管，冒完了再跳
+    if (this.opening !== null) return;
     this.icons.forEach((icon, i) => {
       if (!icon.active) return;
       const base = icon.getData('base') as number;
@@ -332,23 +408,25 @@ export class BoatCards {
 
   /**
    * 挂出这一趟的牌。只有一块时放在下面那一块的位置（离手近）。
-   * _hidden：雾里还没写出来的是第几块，那一块的 cards 是空的（空壳：现在就是一块空白的牌）
+   * hidden：雾里还没写出来的是第几块，那一块的 cards 是空的
    */
-  show(cards: ItemId[][], _hidden?: number): void {
+  show(cards: ItemId[][], hidden?: number): void {
     const slots = this.L.pavilion?.cards ?? [];
     if (slots.length === 0) return;
     this.clear();
     this.held = null;
     this.cards = cards.map((items, i) => {
       const slot = slots[cards.length === 1 ? slots.length - 1 : i] ?? slots[slots.length - 1];
-      const c = new Card(this.scene, slot, i, items);
+      const c = new Card(this.scene, slot, i, items, i === hidden);
       c.appear(i * 90);
       return c;
     });
   }
 
-  /** 雾里那块牌写出来了：掀开，要的几样冒出来。空壳：什么都不做 */
-  reveal(_card: number, _items: ItemId[]): void {}
+  /** 雾里那块牌写出来了：翻过来，要的几样冒出来 */
+  reveal(card: number, items: ItemId[]): void {
+    this.cards[card]?.reveal(items);
+  }
 
   /** 点在哪块牌上（整块都算，包括盖在柜台上的那一截）；没有就是 null */
   cardAt(x: number, y: number): number | null {
@@ -428,10 +506,13 @@ export class BoatCards {
 
   /**
    * 每帧：照规则的状态画水线。收走途中的牌不再动（停在最后的样子）。
-   * _ranMs：这一帧营业时间走了多少，暂停是 0（掀开那一下照它推进，不用 tween：暂停时要停住）
+   * ranMs：这一帧营业时间走了多少，暂停是 0（空牌翻过来照它推进，不用 tween：暂停时要停住）
    */
-  sync(boat: BoatState | null, _ranMs = 0): void {
+  sync(boat: BoatState | null, ranMs = 0): void {
     if (!boat) return;
-    for (const c of this.cards) c?.drawLine(boat, this.scene.time.now);
+    for (const c of this.cards) {
+      c?.tick(ranMs);
+      c?.drawLine(boat, this.scene.time.now);
+    }
   }
 }

@@ -7,8 +7,8 @@ import { test } from 'node:test';
 const at = (path: string) => new URL(`../../${path}`, import.meta.url);
 const read = (path: string) => readFileSync(at(path), 'utf8');
 const page = read('trial-pages/pick/index.html');
-const picks = new Map([...read('tools/ch2_art.py').matchAll(/^ {4}"(e2-\d+)": (\d+),/gm)].map((m) => [m[1], m[2]]));
-const items = [...page.matchAll(/<section class="item" id="(e2-\d+)" data-no="(e2-\d+)" data-name="([^"]+)" data-now="(\d+)">([\s\S]*?)<\/section>/g)]
+const picks = new Map([...read('tools/ch2_art.py').matchAll(/^ {4}"(e[23]-\d+[ab]?)": (\d+),/gm)].map((m) => [m[1], m[2]]));
+const items = [...page.matchAll(/<section class="item" id="(e[23]-\d+[ab]?)" data-no="(e[23]-\d+[ab]?)" data-name="([^"]+)" data-now="(\d+)">([\s\S]*?)<\/section>/g)]
   .map(([, id, no, name, now, body]) => ({ id, no, name, now, body }));
 
 test('红框是游戏里用的号，每样正好一个；说明里写的也是这个号', () => {
@@ -16,7 +16,7 @@ test('红框是游戏里用的号，每样正好一个；说明里写的也是�
   for (const { id, no, name, now, body } of items) {
     assert.equal(id, no);
     assert.equal(now, picks.get(no), `${name}：换了 PICKS 以后要重跑 tools/ch2_pick_page.py`);
-    const framed = [...body.matchAll(/<figure class="cand now"><a href="img\/(e2-\d+)_(\d+)\.webp">/g)];
+    const framed = [...body.matchAll(/<figure class="cand now"><a href="img\/(e[23]-\d+[ab]?)_(\d+)\.webp">/g)];
     assert.deepEqual(framed.map((m) => [m[1], m[2]]), [[no, now]], name);
     assert.ok(body.includes(`<strong>小克挑 ${now} 号</strong>`), name);
     // 按钮的号和上面那张图是同一张
@@ -45,7 +45,7 @@ test('分几种画法摆的：每张在自己那种的标题底下，和当初�
 });
 
 test('「手机上大约这么大」的小图，现在用的那张就是游戏里的成品', () => {
-  const tex = new Map([...read('tools/ch2_pick_page.py').matchAll(/Item\("(e2-\d+)"[\s\S]*?\),\n(?= {4}\]| {8}Item)/g)].map(([text, no]) => [no, text.match(/tex="([a-z0-9_]+)"/)?.[1]]));
+  const tex = new Map([...read('tools/ch2_pick_page.py').matchAll(/Item\("(e[23]-\d+[ab]?)"[\s\S]*?\),\n(?= {4}\]| {8}Item)/g)].map(([text, no]) => [no, text.match(/tex="([a-z0-9_]+)"/)?.[1]]));
   assert.equal(tex.size, items.length);
   for (const { no, name, now } of items) {
     const real = `trial-pages/pick/img/real_${no}_${now}.webp`;
@@ -61,7 +61,20 @@ test('已经定了的三位新人物，红框也是游戏里用的号', () => {
   }
 });
 
-test('前四天的图一样不漏：能挑的加上已经定了的三位新人物，正好是全部', () => {
+test('后四天新画的放在外面，前四天定了的收在折起来的那一段里，没有放错', () => {
+  const at0 = page.indexOf('<h2 id="before">');
+  const end = page.indexOf('</details>', at0);
+  assert.ok(at0 > 0 && page.indexOf('<details>') > at0 && end < page.indexOf('<h2 id="done">'));
+  for (const { no, name } of items) {
+    const i = page.indexOf(`<section class="item" id="${no}"`);
+    assert.equal(i < at0 ? '后四天' : i < end ? '前四天' : '别处', no.startsWith('e3-') ? '后四天' : '前四天', name);
+  }
+  // 说了有几样，就是几样
+  assert.ok(page.includes(`后四天新画的东西，一共 ${items.filter((i) => i.no.startsWith('e3-')).length} 样`));
+  assert.ok(page.includes(`前四天的 ${items.filter((i) => i.no.startsWith('e2-')).length} 样，Fumi 都定了`));
+});
+
+test('八天的图一样不漏：能挑的加上已经定了的三位新人物，正好是全部', () => {
   const settled = ['e2-40', 'e2-41', 'e2-42'];
   assert.deepEqual([...items.map((i) => i.no), ...settled].sort(), [...picks.keys()].sort());
   assert.equal(new Set(items.map((i) => i.name)).size, items.length, '名字重了，Fumi 说「某某换 1 号」会分不清');

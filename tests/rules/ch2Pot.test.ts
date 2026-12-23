@@ -69,7 +69,7 @@ test('12.1 第二章新加的五样东西、三种客人的数；第一章的价
   assert.deepEqual({ porter, painter, boatman, grandma }, {
     porter: { name: '挑担大叔', patienceMs: 40000, tipPerCup: 3, walkBaseMs: 1600 },
     painter: { name: '画画姑娘', patienceMs: 70000, tipPerCup: 2, walkBaseMs: 2400 },
-    boatman: { name: '船伯', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 3200 },
+    boatman: { name: '船伯', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 4200 },
     grandma: { name: '街坊奶奶', patienceMs: 75000, tipPerCup: 1, walkBaseMs: 3200 },
   });
 });

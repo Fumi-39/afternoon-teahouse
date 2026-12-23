@@ -11,25 +11,26 @@ export const MAP2_CHAPTER = '第二章　河边茶亭';
 
 /** 键是内部编号（6 是第 1 天）。日卡的话不提前说破：第 6 天不说地图是谁画的，第 8 天不说船伯会上岸 */
 export const MAP2_DAYS: Record<number, MapSpot> = {
-  6: { fx: 0.355, fy: 0.385, place: '老茶亭', note: '茶亭开张，煮姜枣茶，蒸定胜糕' },
-  7: { fx: 0.462, fy: 0.6, place: '埠头', note: '桥洞里划出两条船，挑一条来接' },
-  8: { fx: 0.525, fy: 0.385, place: '歇脚石阶', note: '挑担的大叔来歇脚，一次要两碗' },
-  9: { fx: 0.605, fy: 0.665, place: '荷塘边', note: '荷塘挖了新藕，来碟桂花糖藕' },
-  10: { fx: 0.685, fy: 0.345, place: '雾里河湾', note: '大雾天，听船家喊，才知道要什么' },
-  11: { fx: 0.762, fy: 0.6, place: '红叶乌桕', note: '姑娘来写生，吃完再添一杯热茶' },
-  12: { fx: 0.845, fy: 0.345, sx: -0.005, place: '廊棚下', note: '雨停了，过路的人一拨一拨来' },
+  6: { fx: 0.345, fy: 0.385, place: '老茶亭', note: '茶亭开张，煮姜枣茶，蒸定胜糕' },
+  7: { fx: 0.437, fy: 0.62, place: '埠头', note: '桥洞里划出两条船，挑一条来接' },
+  8: { fx: 0.492, fy: 0.42, place: '歇脚石阶', note: '挑担的大叔来歇脚，一次要两碗' },
+  9: { fx: 0.585, fy: 0.645, place: '荷塘边', note: '荷塘挖了新藕，来碟桂花糖藕' },
+  10: { fx: 0.692, fy: 0.285, place: '雾里河湾', note: '大雾天，听船家喊，才知道要什么' },
+  11: { fx: 0.735, fy: 0.615, place: '红叶乌桕', note: '姑娘来写生，吃完再添一杯热茶' },
+  12: { fx: 0.86, fy: 0.36, sx: -0.005, place: '廊棚下', note: '雨停了，过路的人一拨一拨来' },
   13: { fx: 0.885, fy: 0.625, sx: -0.01, place: '船灯河面', note: '天黑了，满河船灯，来四趟船' },
 };
 
 /** 三枚剧情印章。「纸条」挂在埠头下面，往右挪一点，和「结尾」、第 2 天的错开 */
 export const MAP2_STORIES: StorySpot[] = [
   { id: 'c2-open', seal: '开头', spot: { fx: 0.125, fy: 0.475, place: '石拱桥' }, below: false, after: null, label: '开头：过桥看茶亭' },
-  { id: 'c2-note', seal: '纸条', spot: { fx: 0.5, fy: 0.725, sx: 0.02, place: '埠头边' }, below: true, after: 10, label: '第 5 天晚上：篮底的纸条' },
-  { id: 'c2-end', seal: '结尾', spot: { fx: 0.41, fy: 0.6, place: '茶亭台基' }, below: true, after: 13, label: '结尾：两只铜铃' },
+  { id: 'c2-note', seal: '纸条', spot: { fx: 0.48, fy: 0.725, sx: 0.02, place: '埠头边' }, below: true, after: 10, label: '第 5 天晚上：篮底的纸条' },
+  { id: 'c2-end', seal: '结尾', spot: { fx: 0.325, fy: 0.575, place: '茶亭台基' }, below: true, after: 13, label: '结尾：两只铜铃' },
 ];
 
-/** 剧情印章点开的小卡上，进去看的那个按钮 */
+/** 剧情印章点开的小卡上，进去看的那个按钮：看过了的；还没看过的（结算单上点了「回到地图」，没去看） */
 export const STORY_AGAIN = '再看一遍 ▶';
+export const STORY_FIRST = '去看看 ▶';
 
 /** 第一次打开这张地图时的用法说明。编号和第一章的 map-intro 分开，玩过第一章的人也看得到 */
 export const MAP2_INTRO = { seen: 'map2-intro', say: '茶亭里有张没画完的画：点一下印章，再点「开门营业」，就去那一天' };

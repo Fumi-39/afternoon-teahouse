@@ -7,7 +7,7 @@ import type { BoatState, DayEvent } from '../../game/rules/types';
 import { COLOR, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
 import { HUD_H } from './Hud';
-import { BOATMAN, boatShoutAt, laneAt, PASS_LANE, SHOUT, smooth, talkArea, type TalkArea } from './riverPlace';
+import { BOATMAN, boatShoutAt, laneAt, PASS_LANE, SHOUT, smooth, talkArea, type RiverPlace, type TalkArea } from './riverPlace';
 
 /** 船在 4（pavilion.ts：桥洞的前面，楼梯、埠头、栏杆的后面）；让开的那条走远一点的水道，画在后面 */
 const DEPTH = 4;
@@ -77,12 +77,9 @@ interface Shout {
   bye: boolean;
 }
 
-interface Boat {
+interface Boat extends BoatParts {
   trip: number;
   card: number;
-  root: Phaser.GameObjects.Container;
-  /** 跟着浪上下浮的部分（水里的影子不浮） */
-  hull: Phaser.GameObjects.Container;
   basket: Phaser.GameObjects.Image | null;
   /** 提篮还有多久落到船头；还没要走是 null */
   basketIn: number | null;
@@ -111,20 +108,35 @@ export interface BoatPose {
   scale: number;
 }
 
-/**
- * 一条船：root 是船身正中和吃水线（位置、大小都动它），hull 是跟着浪浮的船身，水里的影子不浮。
- * 船伯的空船（GuestBoat.ts）也用它。图还没进来的不画，不出现缺图的绿方块
- */
-export function boatParts(scene: Phaser.Scene, tex: BoatTex): { root: Phaser.GameObjects.Container; hull: Phaser.GameObjects.Container } {
-  const art = BOATS[tex === 'boat_b' ? 1 : 0];
-  const has = (key: string) => scene.textures.exists(key);
-  const hull = scene.add.container(0, 0);
-  if (has(tex)) hull.add(scene.add.image(0, 0, tex).setOrigin(art.origin.x, art.origin.y));
-  const root = scene.add.container(0, 0).setDepth(DEPTH);
-  if (has(art.water)) root.add(scene.add.image(0, 0, art.water).setOrigin(WATER_ORIGIN.x, WATER_ORIGIN.y));
-  root.add(hull);
-  return { root, hull };
+/** 一条船的几个零件：root 是船身正中和吃水线（位置、大小都动它），hull 是跟着浪浮的船身，水里的影子不浮 */
+export interface BoatParts {
+  root: Phaser.GameObjects.Container;
+  hull: Phaser.GameObjects.Container;
+  /** 船的图；还没进来是 null */
+  ship: Phaser.GameObjects.Image | null;
+  /** 船、影子、提篮的图，天气一起染 */
+  imgs: Phaser.GameObjects.Image[];
 }
+
+/** 搭一条船。船伯的船（GuestBoat.ts）也用它。图还没进来的不画，不出现缺图的绿方块 */
+export function boatParts(scene: Phaser.Scene, tex: BoatTex): BoatParts {
+  const art = BOATS[tex === 'boat_b' ? 1 : 0];
+  const put = (key: string, origin: Pt) => (scene.textures.exists(key) ? scene.add.image(0, 0, key).setOrigin(origin.x, origin.y) : null);
+  const ship = put(tex, art.origin);
+  const water = put(art.water, WATER_ORIGIN);
+  const hull = scene.add.container(0, 0, ship ? [ship] : []);
+  const root = scene.add.container(0, 0, water ? [water, hull] : [hull]).setDepth(DEPTH);
+  return { root, hull, ship, imgs: [ship, water].filter((img) => img !== null) };
+}
+
+/** 从桥后面划到埠头，路走了 t（0～1）时在哪里：刚挂牌时整条藏在楼梯后面，靠岸那一刻正好在 dockX；快到时慢一点 */
+export const sailX = (t: number, { hiddenX, dockX }: RiverPlace): number => hiddenX + (dockX - hiddenX) * (1.2 * t - 0.2 * t * t);
+
+/** 船身跟着浪上下浮、左右晃；划着的时候多一点前后点头（橹画在船的图里，不单独摇）。sec：船自己的钟，几秒 */
+export const sway = (sec: number, rowing: boolean): { y: number; angle: number } => ({
+  y: Math.sin(sec * 1.9) * 1.6 + 0.6,
+  angle: Math.sin(sec * 1.3) * 0.8 + (rowing ? Math.sin(sec * 4.2) * 0.5 : 0),
+});
 
 /** 河上的人喊的话：宣纸色的小框。tail：小尾巴从哪里伸出去、尖在哪里（离框的正中） */
 export function drawShout(g: Phaser.GameObjects.Graphics, w: number, tail: 'down' | 'right', tailX = 0): void {
@@ -159,6 +171,10 @@ export class BoatView {
   private clock = 0;
   /** 每块牌的船最后在哪里（划出画面以后，钱还能从那个方向冒出来） */
   private readonly last: ({ x: number; y: number } | undefined)[] = [];
+  /** 天气给船染的颜色 */
+  private shade: number | null = null;
+  /** 河上不归这里管的两样（RiverStage 接上） */
+  private others: { talking(): boolean; pose(): BoatPose | null } | null = null;
 
   constructor(scene: Phaser.Scene, L: DayLayout) {
     if (!L.pavilion) throw new Error('BoatView 要用第二章的排法（computePavilionLayout）');
@@ -180,10 +196,10 @@ export class BoatView {
     if (!boat) this.dismiss('skipped');
     else if (boat.accepted !== null) this.dismiss('other', boat.accepted);
 
-    // 最前面那条在哪里：刚挂牌时整条藏在楼梯后面，靠岸那一刻正好在 dockX；快到时慢一点
-    const { hiddenX: start, dockX } = this.P.river;
+    // 最前面那条在哪里
+    const start = this.P.river.hiddenX;
     const t = !boat || boat.phase === 'docked' ? 1 : 1 - boat.approachLeftMs / Math.max(1, boat.approachMs);
-    const lead = start + (dockX - start) * (1.2 * t - 0.2 * t * t);
+    const lead = sailX(t, this.P.river);
 
     for (const b of [...this.boats]) {
       if (b.leaving) {
@@ -247,19 +263,29 @@ export class BoatView {
     return { x: b.root.x + basket.x * b.root.scaleX, y: b.root.y + basket.y * b.root.scaleY };
   }
 
-  /** 河上看得见的船（正在划走的也算）现在在哪里 */
+  /** 河上看得见的船（正在划走的也算）现在在哪里；船伯自己那条也在里面，他的船灯一样要亮 */
   poses(): BoatPose[] {
-    return this.boats.map(({ card, root }) => ({ card, x: root.x, y: root.y, scale: root.scaleX }));
+    const guest = this.others?.pose();
+    return [...this.boats.map(({ card, root }) => ({ card, x: root.x, y: root.y, scale: root.scaleX })), ...(guest ? [guest] : [])];
   }
 
-  /** 天气给船染的颜色；null 不染。后来才出来的船也要染。空壳：不染 */
-  setShade(_color: number | null): void {}
+  /** 接上河上不归这里管的两样。talking：雾里正有船家在喊（阿舟要等他喊完）；pose：船伯自己的船在哪里，还没来是 null */
+  join(others: { talking(): boolean; pose(): BoatPose | null }): void {
+    this.others = others;
+  }
+
+  /** 天气给船染的颜色；null 不染。后来才出来的船也照这个染 */
+  setShade(color: number | null): void {
+    this.shade = color;
+    for (const b of this.boats) this.dye(b);
+  }
 
   /**
    * 有船家正在 x 左右 320 以内说话（马上就要开口的也算）：阿舟看这个，等船家说完再说。
    * 看字框在哪里，不看船：船先划出去了，字还留在安全线里面
    */
   isTalkingNear(x: number): boolean {
+    if (this.others?.talking()) return true;
     return this.boats.some(({ root, shout: s }) => {
       if (!s) return false;
       if (s.state === 'wait') return s.left <= 0 && root.x + s.w / 2 - this.area.right <= SOON && x <= this.area.right + SOON;
@@ -320,12 +346,11 @@ export class BoatView {
 
   /** 浮动、划船、下沉、挥手、提篮落到船头、说的话 */
   private animate(b: Boat, dt: number, rowing: boolean): void {
-    const k = this.clock / 1000 + b.card * 1.7;
+    const { y, angle } = sway(this.clock / 1000 + b.card * 1.7, rowing);
     b.dip = Math.max(0, b.dip - dt / 420);
     b.wave = Math.max(0, b.wave - dt);
-    b.hull.y = Math.sin(k * 1.9) * 1.6 + 0.6 + Math.sin(b.dip * Math.PI) * 6;
-    // 划的时候多一点前后点头（橹画在船的图里，不单独摇）
-    b.hull.angle = Math.sin(k * 1.3) * 0.8 + (rowing ? Math.sin(k * 4.2) * 0.5 : 0) + (b.wave > 0 ? Math.sin(b.wave / 85) * 2 : 0);
+    b.hull.y = y + Math.sin(b.dip * Math.PI) * 6;
+    b.hull.angle = angle + (b.wave > 0 ? Math.sin(b.wave / 85) * 2 : 0);
     if (b.basket && b.basketIn !== null) {
       const before = b.basketIn;
       b.basketIn = Math.max(-BASKET_DROP_MS, before - dt);
@@ -386,15 +411,26 @@ export class BoatView {
   private make(trip: number, card: number): Boat {
     const { scene } = this;
     const art = BOATS[card] ?? BOATS[0];
-    const { root, hull } = boatParts(scene, art.key);
+    const parts = boatParts(scene, art.key);
     const basket = scene.textures.exists('boat_basket') ? scene.add.image(art.basket.x, art.basket.y, 'boat_basket').setOrigin(0.5, 1).setScale(BASKET_K).setVisible(false) : null;
-    if (basket) hull.add(basket);
+    if (basket) {
+      parts.hull.add(basket);
+      parts.imgs.push(basket);
+    }
     const b: Boat = {
-      trip, card, root, hull, basket, basketIn: null, shout: null, behind: card * FOLLOW * this.P.boatScale,
+      ...parts, trip, card, basket, basketIn: null, shout: null, behind: card * FOLLOW * this.P.boatScale,
       dip: 0, quiet: false, leaving: false, speed: LEAVE_FROM, aside: 0, goAside: false, wave: 0,
     };
     this.place(b, this.P.river.hiddenX);
+    this.dye(b);
     return b;
+  }
+
+  private dye(b: Boat): void {
+    for (const img of b.imgs) {
+      if (this.shade === null) img.clearTint();
+      else img.setTint(this.shade);
+    }
   }
 
   /**

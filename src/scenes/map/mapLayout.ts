@@ -92,3 +92,18 @@ export function pinCenter(L: MapLayout, spot: MapSpot, w: number, safe: Insets, 
   const y = below ? tip.y + (TAIL + SEAL_R) * L.k : tip.y - (TAIL + SEAL_R) * L.k;
   return { x, y, tipX: tip.x, tipY: tip.y };
 }
+
+/**
+ * 剧情印章的中心：和 pinCenter 一样，再往上夹进屏幕里。电脑上很宽的窗口里地图比屏幕高，挂在下面的会掉出去，
+ * 夹上来以后小尖还是指着原来那一处；手机上本来就在屏幕里，用不到
+ */
+export function storyCenter(L: MapLayout, spot: MapSpot, w: number, h: number, safe: Insets, below: boolean): { x: number; y: number; tipX: number; tipY: number } {
+  const p = pinCenter(L, spot, w, safe, below);
+  return { ...p, y: Math.min(p.y, h - safe.bottom - SEAL_R * L.k - 8) };
+}
+
+/** 试玩版顶上「四样升级：带上 / 不带」的按钮（中心和大小）：放在屏幕正中；屏幕窄、章名纸签宽的时候往右让，离它 20 */
+export function trialToggle(w: number, plateRight: number, top: number, h: number): Rect {
+  const bw = h * 3.7;
+  return { x: Math.max(w / 2, plateRight + 20 + bw / 2), y: top + h / 2, w: bw, h };
+}

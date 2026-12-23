@@ -11,8 +11,6 @@ export interface SettingsOpts {
   onClose?: () => void;
   onRestart?: () => void;
   onHome?: () => void;
-  /** 「回到地图」那个按钮写什么（试玩版没有地图，写「回到试玩页」） */
-  homeLabel?: string;
   /** 轻松模式换了 */
   onRelaxed?: (on: boolean) => void;
 }
@@ -181,7 +179,7 @@ export function openSettings(scene: Phaser.Scene, o: SettingsOpts): SettingsPane
       },
     });
     const home = button(scene, lx, restart.y + rh * 1.35, {
-      kind: 'paper', label: o.homeLabel ?? '回到地图', w: bw, h: rh, pt: 18,
+      kind: 'paper', label: '回到地图', w: bw, h: rh, pt: 18,
       onTap: () => {
         if (close()) o.onHome?.();
       },

@@ -335,6 +335,23 @@ test('船伯：靠了岸没有空桌，就坐在船里等，不去檐下排队�
   assert.equal(sim.state.guestBoat!.aboard, false);
 });
 
+test('船伯：从左边的埠头上来，左边的桌子近、右边的远（别的客人从右边进门，正好相反）；走回去一样久', () => {
+  const walk = (seat: number, byBoat: boolean) => {
+    const { byBoat: own, ...rest } = BOATMAN;
+    const sim = harbor([], { seatPreference: [seat, ...[0, 1, 2].filter((s) => s !== seat)], seatDepth: [1, 0.75, 0.5], customers: [byBoat ? { ...rest, byBoat: own } : rest] });
+    const came = until(sim, 60000).find((e) => e.type === 'customerArrive') as { seat: number; walkMs: number };
+    assert.equal(came.seat, seat);
+    sim.tapPot();
+    sim.tick(1000);
+    assert.equal(sim.serve(POT, 1).ok, true);
+    const left = sim.tick(20000);
+    assert.ok(left.some((e) => e.type === 'customerGone'));
+    return [came.walkMs, (left.find((e) => e.type === 'customerLeave') as { walkMs: number }).walkMs];
+  };
+  assert.deepEqual([0, 1, 2].map((s) => walk(s, true)), [[3360, 3360], [3780, 3780], [4200, 4200]]);
+  assert.deepEqual([0, 1, 2].map((s) => walk(s, false)), [[4200, 4200], [3780, 3780], [3360, 3360]]);
+});
+
 test('船伯：檐下有人排着，空出来的桌子先给排着的，他接着等下一张', () => {
   const sim = harbor([], { queueSpots: 1, customers: [...FULL_HOUSE, worker(3000, ['green']), BOATMAN] });
   until(sim, 31000);

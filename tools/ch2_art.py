@@ -80,43 +80,44 @@ PICKS: dict[str, int | None] = {
     "e2-54": 3,
     "e2-55": 2,
     "e2-56": 1,
-    # 后四天（2026-12-24，还没挑，先都填 1）
+    # 后四天（2026-12-24，小克先挑的；为什么挑它见 ART_LOG.md 的「卡 E3 第一批」）
     # 小铺和亭子里的、空船、地图。e3-7 照 e2-55 改的；e3-8 换号要跟着改 ch2_map.py 的 SPOTS、src/data/ch2/map.ts 的印章
-    "e3-1": 1,  # v1、v2 画成了整座亭子，要从 v3、v4 里挑
-    "e3-2": 1,
-    "e3-3": 1,
-    "e3-4": 1,
+    "e3-1": 3,  # v1、v2 画成了整座亭子，只能在 v3、v4 里换
+    "e3-2": 3,
+    "e3-3": 2,
+    "e3-4": 2,
     "e3-5": 1,
     "e3-6": 1,
     "e3-7": 1,
-    "e3-8": 1,
-    # 人
+    "e3-8": 8,
+    "e3-9": 1,  # 照 e2-22 的 2 号改的
+    # 人。画画姑娘是小克先挑的 1 号，动作都照 1 号画的：Fumi 要是换人，e3-21～25 要整套重画
     "e3-20": 1,
     "e3-21": 1,
     "e3-22": 1,
     "e3-23": 1,
     "e3-24": 1,
-    "e3-25": 1,
+    "e3-25": 2,
     "e3-26": 1,
     "e3-27": 1,
-    "e3-28": 1,
-    "e3-29": 1,
+    "e3-28": 2,
+    "e3-29": 2,
     "e3-30": 1,
     "e3-31": 1,
-    "e3-32": 1,
-    "e3-33": 1,
+    "e3-32": 2,
+    "e3-33": 2,
     # e3-35 一个号里画了两种样子，各挑一张：a 蹲着扇火（v1、v2），b 看着火（v3、v4）
-    "e3-35a": 1,
+    "e3-35a": 2,
     "e3-35b": 3,
     "e3-36": 1,
     # 剧情插图
-    "e3-60": 1,
-    "e3-61": 1,
-    "e3-62": 1,
-    "e3-63": 1,
-    "e3-64": 1,
-    "e3-65": 1,
-    "e3-66": 1,
+    "e3-60": 3,
+    "e3-61": 4,
+    "e3-62": 3,
+    "e3-63": 2,
+    "e3-64": 3,
+    "e3-65": 2,
+    "e3-66": 2,
 }
 
 # 每个号的原图叫什么（后面接 _v几.png）
@@ -130,7 +131,7 @@ FILES = {
     "e2-50": "student_sweater_impatient", "e2-51": "student_sweater_angry", "e2-52": "student_sweater_sit", "e2-53": "azhou_basket",
 "e2-54": "azhou_wave", "e2-55": "boat_red_old", "e2-56": "porter_carry",
     "e3-1": "valance", "e3-2": "reed_urn", "e3-3": "wind_lamp", "e3-4": "dock_bench", "e3-5": "warm_cover", "e3-6": "good_charcoal",
-    "e3-7": "boat_red_empty", "e3-8": "map2",
+    "e3-7": "boat_red_empty", "e3-8": "map2", "e3-9": "ginger_tea_empty",
     "e3-20": "painter_wait", "e3-21": "painter_walk", "e3-22": "painter_happy", "e3-23": "painter_impatient", "e3-24": "painter_angry", "e3-25": "painter_sit",
     "e3-26": "student_coat_walk", "e3-27": "student_coat_happy", "e3-28": "student_coat_impatient", "e3-29": "student_coat_angry", "e3-30": "student_coat_sit",
     "e3-31": "boatman_walk", "e3-32": "boatman_sit", "e3-33": "boatman_happy", "e3-35a": "azhou_fire", "e3-35b": "azhou_fire", "e3-36": "azhou_walk",
@@ -650,25 +651,48 @@ def item(no: str, kind: str, name: str):
     return lambda: d1.process(pick_path(no).name, kind, [name])
 
 
-def ginger() -> None:
+def ginger(no: str = "e2-22", name: str = "ginger_tea") -> None:
     """姜枣茶：宽要超过高的 1.4 倍（整张图算，连描边外的空白），不然点单气泡把它当成「不扁的」画小
-    （CustomerView.isWideIcon）。原图画高了一点点就压扁一点补上，最多压一成；再高就要重画"""
-    path = pick_path("e2-22")
+    （CustomerView.isWideIcon）。原图画高了一点点就压扁一点补上，最多压一成；再高就要重画。
+    喝空了的碗（e3-9）是照 e2-22 改的，裁、缩都和它一样，换图时碗不动"""
+    path, base = pick_path(no), load(pick_path("e2-22"))
     cfg = d1.KINDS["bowl"]
-    img = load(path)
-    full = sd.stylize(img.crop(box_of(img)), cfg["soft_edge"])
+    img, b = base, box_of(base)
+    if no != "e2-22":
+        # 改图时碗的外形一个像素都没挪，只是背后多了一片光晕：颜色用新的，轮廓直接用原来那只碗的
+        img = Image.open(path).convert("RGBA")
+        same = np.abs(lum(img) - lum(base))[round(b[1] + (b[3] - b[1]) * 0.7): b[3]][np.asarray(base)[round(b[1] + (b[3] - b[1]) * 0.7): b[3], :, 3] > 250].mean()
+        print(f"{name}：碗的下半截和原来那只平均差 {same:.1f} 级（要在 12 以内；大了就是碗挪了，不能这样换）")
+        img.putalpha(base.getchannel("A"))
+    full = sd.stylize(img.crop(b), cfg["soft_edge"])
     small = sd.fit_box(full, (cfg["box_pt"][0] * sd.SCALE, cfg["box_pt"][1] * sd.SCALE))
     pad = 2 * (int(np.ceil(cfg["outline_px"])) + 2)
     h = min(small.height, int((small.width + pad) / 1.42) - pad)
     squash = 1 - h / small.height
     if squash > 0.1:
-        print(f"注意：ginger_tea 画得太高，要压扁 {squash:.0%} 才够宽，请重画或另挑")
+        print(f"注意：{name} 画得太高，要压扁 {squash:.0%} 才够宽，请重画或另挑")
         h = small.height
     elif squash > 0:
         small = resized(full, small.width, h)
     out = sd.add_outline(sd.sharpen(small), cfg["outline_px"], True)
-    save(out, "ginger_tea", 90, f"宽 / 高 {out.width / out.height:.2f}（要大于 1.4）" + (f"；压扁了 {squash:.0%}" if h < small.height or squash > 0 else ""))
-    review("ginger_tea", path, full, out, "bowl")
+    save(out, name, 90, f"宽 / 高 {out.width / out.height:.2f}（要大于 1.4）" + (f"；压扁了 {squash:.0%}" if h < small.height or squash > 0 else ""))
+    review(name, path, full, out, "bowl")
+
+
+# 图鉴右边的大图：最宽 500、最高 250（dexPanel.ts 的 imgMaxW、imgH）。用柜台上的小图放大三倍会糊，所以从原图另出一张
+DEX_BOX = (500, 250)
+
+
+def dex(no: str, name: str, part: int | None = None) -> None:
+    """part：原图里一排画了几样时取第几个（熏豆茶：没冲水、冲好了）"""
+    path = pick_path(no)
+    img = load(path)
+    if part is not None:
+        img = sd.split_parts(img, 2)[part]
+    full = sd.stylize(img.crop(box_of(img)), True)
+    out = sd.add_outline(sd.sharpen(sd.fit_box(full, (DEX_BOX[0] - 10, DEX_BOX[1] - 10))), 3, True)
+    save(out, name, 88)
+    review(name, path, full, out, "图鉴")
 
 
 def bean_pair() -> None:
@@ -1025,6 +1049,11 @@ WORK: list[tuple[str, list[str], list[str], object]] = [
     ("items", ["canister_bean"], ["e2-20"], item("e2-20", "canister", "canister_bean")),
     ("items", ["tea_bean_dry", "tea_bean"], ["e2-21"], bean_pair),
     ("items", ["ginger_tea"], ["e2-22"], ginger),
+    ("items", ["ginger_tea_empty"], ["e3-9", "e2-22"], lambda: ginger("e3-9", "ginger_tea_empty")),
+    ("dex", ["dex_smokedBean"], ["e2-21"], lambda: dex("e2-21", "dex_smokedBean", 1)),
+    ("dex", ["dex_gingerTea"], ["e2-22"], lambda: dex("e2-22", "dex_gingerTea")),
+    ("dex", ["dex_dingsheng"], ["e2-24"], lambda: dex("e2-24", "dex_dingsheng")),
+    ("dex", ["dex_lotus"], ["e2-27"], lambda: dex("e2-27", "dex_lotus")),
     ("items", ["clay_pot"], ["e2-23"], item("e2-23", "clay_pot", "clay_pot")),
     ("items", ["dingsheng"], ["e2-24"], item("e2-24", "dish", "dingsheng")),
     ("items", ["steamer_dingsheng"], ["e2-25"], lambda: like("e2-25", XLB, "steamer_xlb", "steamer", "steamer_dingsheng")),

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP2_DAYS, MAP2_STORIES, mapNote } from '../../src/data/ch2/map.ts';
 import type { MapSpot } from '../../src/data/map.ts';
-import { SEAL_R, STAR_ROW, mapLayout, pinCenter, spotAt } from '../../src/scenes/map/mapLayout.ts';
+import { SEAL_R, STAR_ROW, mapLayout, pinCenter, spotAt, storyCenter, trialToggle } from '../../src/scenes/map/mapLayout.ts';
 import type { DayRecord } from '../../src/systems/save/types.ts';
 import { DESIGN_H as H } from '../../src/ui/layout.ts';
 
@@ -32,7 +32,10 @@ const SPOTS = PINS.map((p) => p.spot);
 interface Box { name: string; x0: number; y0: number; x1: number; y1: number }
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-/** 左上角的章名纸签、右上角的「试玩第 N 版」、下面四个按钮（MapScene.ts 里的算法） */
+/** 章名纸签多宽：钱包里四位数以内都是章名那一行最宽 */
+const PLATE_W = 414;
+
+/** 左上角的章名纸签、顶上正中的「带上 / 不带」、右上角的「试玩第 N 版」、下面四个按钮（MapScene.ts 里的算法） */
 function fixed(w: number, side: number, bottom: number): Box[] {
   const bh = 104;
   const gap = 24;
@@ -41,8 +44,10 @@ function fixed(w: number, side: number, bottom: number): Box[] {
   const narrow = bh * 2.1 * f;
   const y1 = H - bottom - 4;
   const row = (name: string, x0: number, bw: number): Box => ({ name, x0, x1: x0 + bw, y0: y1 - bh, y1 });
+  const t = trialToggle(w, side + PLATE_W, 16, bh);
   return [
-    { name: '章名纸签', x0: side, y0: 16, x1: side + 414, y1: 172 },
+    { name: '章名纸签', x0: side, y0: 16, x1: side + PLATE_W, y1: 172 },
+    { name: '带上 / 不带', x0: t.x - t.w / 2, y0: t.y - t.h / 2, x1: t.x + t.w / 2, y1: t.y + t.h / 2 },
     { name: '试玩第几版', x0: w - side - 170, y0: 16, x1: w - side, y1: 66 },
     row('回到门口', side, wide),
     row('设置', side + wide + gap, narrow),
@@ -57,13 +62,12 @@ for (const [name, w, side, bottom] of SCREENS) {
     const L = mapLayout(w, H, IMG_W, IMG_H, safe, SPOTS);
     const r = SEAL_R * L.k;
     const pins = PINS.map((p) => {
-      const c = pinCenter(L, p.spot, w, safe, p.below);
-      // 很宽的窗口里地图比屏幕高，「纸条」会掉到屏幕外：画的时候往上夹（MapScene.ts 也要这样写），小尖还指着原来那一处
-      const y = Math.min(c.y, H - bottom - 64);
+      const c = p.stars ? pinCenter(L, p.spot, w, safe, p.below) : storyCenter(L, p.spot, w, H, safe, p.below);
       const tip = spotAt(L, p.spot);
       assert.ok(tip.x >= 0 && tip.x <= w, `${p.name}指的地方在屏幕外`);
       assert.ok(c.x - r >= side - 0.5 && c.x + r <= w - side + 0.5, `${p.name}出了安全区`);
-      return { ...p, x: c.x, y };
+      assert.ok(c.y + r <= H - bottom, `${p.name}压到底下的横杠`);
+      return { ...p, x: c.x, y: c.y };
     });
     for (const p of pins) {
       const box: Box = { name: p.name, x0: p.x - r, x1: p.x + r, y0: p.y - r - (p.stars ? STAR_ROW * L.k : 0), y1: p.y + r };
@@ -84,6 +88,13 @@ for (const [name, w, side, bottom] of SCREENS) {
     }
   });
 }
+
+test('顶上的字和按钮互相不碰：章名纸签、「带上 / 不带」、试玩第几版', () => {
+  for (const [name, w, side, bottom] of SCREENS) {
+    const top = fixed(w, side, bottom).slice(0, 3);
+    for (const [i, a] of top.entries()) for (const b of top.slice(i + 1)) assert.ok(!overlap(a, b), `${name}：${a.name}碰到${b.name}`);
+  }
+});
 
 // ---------------- 回到地图时说的话 ----------------
 

@@ -33,6 +33,9 @@ const FAR_K = 0.85;
 const AZHOU_HALF = 38 * 0.85;
 const AZHOU_FOOT = 37 * 0.85;
 const BODY_HALF = 79;
+/** 船伯的缆绳（GuestBoat.ts）：船头的把手离船身正中多远；系缆桩上绕着的绳子左右两边在 river_rail 的第几列 */
+const BOW = 120;
+const POST = { left: 152, right: 173 };
 /** 点单气泡（和 ch2Layout.test.ts 一样）：从头顶往左 38 开始 */
 const BUBBLE = { left: 38, w: 320, h: 182, up: 310, tail: 6 };
 
@@ -84,6 +87,13 @@ for (const sc of SCREENS) {
     assert.ok(R.dockY >= 355 && R.dockY <= 365, `船停的高低不对：${R.dockY}`);
     assert.ok(R.dockY + 22 <= cards[0].y + 1e-6, '停着的船碰到船牌了');
     assert.ok(R.hiddenX - HULL * FAR_K * bs >= R.bridgeX - 1e-6, '船还没出来，船头就露在楼梯外面了');
+  });
+
+  test(`${sc.name}，船伯的缆绳：船头就在系缆桩旁边，绳子不用拉很长`, () => {
+    const { R, bs } = layout();
+    const bow = R.dockX - BOW * bs - R.railX;
+    const long = Math.max(POST.left - bow, bow - POST.right, 0);
+    assert.ok(long <= 45, `绳子要拉 ${long.toFixed(0)}`);
   });
 
   test(`${sc.name}，担子：在第三张桌子和排队的人中间，三副都放在街上、都在屏幕里`, () => {

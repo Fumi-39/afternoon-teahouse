@@ -123,14 +123,45 @@ export function riverPlace(o: { W: number; safeLeft: number; seatX: readonly num
   };
 }
 
+/** 亭子四根柱子的正中，从左到右（和 pavilion.ts 画柱子是同一个式子）：最外面两根站在安全线外一点，中间等距 */
+export function postsX(L: Pick<DayLayout, 'W' | 'safe'>): number[] {
+  const left = Math.max(4, L.safe.left - 22);
+  const right = L.W - Math.max(4, L.safe.right - 22);
+  return [0, 1, 2, 3].map((i) => Math.round(left + ((right - left) / 3) * i));
+}
+
+/** 看火那天担子的底边：坐着的大叔的（沿街走的阿舟脚在 436，从它后面过）、后面那两副再往上多少、排队那位的 */
+const TEND_LOAD_Y = 462;
+const TEND_LOAD_BACK = 26;
+const TEND_QUEUE_Y = 474;
+/** 第二位客人右边、第三位客人左边（画画姑娘背着画板，最宽）要让开多少，乘 ss；柱身半边加一点空 */
+const LOAD_CLEAR_L = 70;
+const LOAD_CLEAR_R = 92;
+const POST_CLEAR = 20;
+/** 一副担子连两边的空占多宽（原大） */
+const LOAD_ROOM = 243;
+
 /**
- * 阿舟看火的一天（小铺的「阿舟看火」）担子放哪里：原来的地方要给他站。seated：坐着的大叔的；queue：在檐下排队的那一位的。
- * 空壳：还是原来的地方
+ * 阿舟看火的一天（小铺的「阿舟看火」）担子放哪里：原来的地方要给他站。
+ * seated：坐着的大叔的，放在第二、三位客人中间的街上；queue：在檐下排队的那一位的，放在他身后
  */
-export function tendLoads(L: Pick<DayLayout, 'pavilion'>): { seated: LoadSpot[]; queue: LoadSpot } {
-  if (!L.pavilion) throw new Error('tendLoads 要用第二章的排法（pavilionLayoutFor）');
-  const { loads } = L.pavilion.river;
-  return { seated: loads, queue: loads[0] };
+export function tendLoads(L: Pick<DayLayout, 'W' | 'safe' | 'seatX' | 'ss' | 'door'>): { seated: LoadSpot[]; queue: LoadSpot } {
+  const { ss, seatX } = L;
+  let lo = seatX[1] + LOAD_CLEAR_L * ss;
+  let hi = seatX[2] - LOAD_CLEAR_R * ss;
+  for (const post of postsX(L)) {
+    const mid = (lo + hi) / 2;
+    if (post > lo - POST_CLEAR && post < mid) lo = Math.max(lo, post + POST_CLEAR);
+    else if (post >= mid && post < hi + POST_CLEAR) hi = Math.min(hi, post - POST_CLEAR);
+  }
+  // 太窄的屏（iPad）中间放不下：缩到刚好不碰柱子为止，压在客人身后一点
+  const k = Math.max(0.55 * ss, Math.min(0.82 * ss, (hi - lo) / LOAD_ROOM));
+  const x = (lo + hi) / 2;
+  const back = { y: TEND_LOAD_Y - TEND_LOAD_BACK, k: 0.92 * k };
+  return {
+    seated: [{ x, y: TEND_LOAD_Y, k }, { x: x + 34 * k, ...back }, { x: x - 34 * k, ...back }],
+    queue: { x: L.door.queueX + 14 * ss, y: TEND_QUEUE_Y, k: 0.86 * ss },
+  };
 }
 
 /** 船在 x 时的吃水线和大小（1 = 原大，不含 boatScale）：刚出来时远一点、小一点，划到河中间是原大，快到埠头往里靠 */
@@ -182,6 +213,17 @@ export function boatShoutAt(x: number, y: number, w: number, boatScale: number, 
   if (x + w / 2 > A.right) return null;
   // 船头已经划出安全线了，字框留在安全线里面
   return { x: Math.max(x, A.left + w / 2), y: Math.max(y - BOAT_SHOUT_UP * boatScale, A.top + SHOUT.h / 2) };
+}
+
+/** 雾里喊话的框里，前面那面小旗多宽、多高、和字隔多远 */
+export const FOG_FLAG = { w: 26, h: 36, gap: 6 };
+/** 雾里喊话的框离第一块船牌多远：木架的柱子头比牌高 12，再空一点 */
+const FOG_CARD_AIR = 22;
+
+/** 雾里船家的字框：正在船牌上面，字一出来，底下那块牌也写上了，眼睛不用来回找。那时还没有船靠岸，这里是空的 */
+export function fogShoutAt(w: number, card: { x: number; y: number; w: number }, A: TalkArea): { x: number; y: number } {
+  const x = Math.max(A.left + w / 2, Math.min(card.x + card.w / 2, A.right - w / 2));
+  return { x, y: Math.max(card.y - FOG_CARD_AIR - SHOUT.h / 2, A.top + SHOUT.h / 2) };
 }
 
 /** 阿舟的字框：在他左边，右边贴着他，左边不出安全线 */

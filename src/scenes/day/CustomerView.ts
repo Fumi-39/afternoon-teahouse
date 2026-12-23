@@ -3,13 +3,15 @@
 // 位置和动作跟着规则里的状态走（每帧 update），所以暂停时人也停住；说话、气泡这些跟着事件走。
 // 第 2 天起座位满了：进门站在门槛上等（头上一小条五个耐心茶杯，不点单），有座位空出来再走过去坐（docs/rules.md 4.6）。
 import Phaser from 'phaser';
-import type { CustomerState, ItemId } from '../../game/rules/types';
+import type { CustomerKind, CustomerState, ItemId } from '../../game/rules/types';
 import { CUPS } from '../../game/rules/daySim';
 import { itemTexture } from '../../game/images';
+import { PAINTER_EAT } from '../../data/ch2/lines';
 import { DAY_LINES, LINES, pickLine, type LineSituation } from '../../data/lines';
 import { BODY_H, KIND_SIZE, SIT_H, figureOf } from '../../data/figures';
 import { COLOR, breakLines, slice9, text } from '../../ui/widgets';
 import type { DayLayout } from './dayLayout';
+import { mix } from './duskPlan';
 import type { Stroll } from './stroll';
 
 /** 气泡：宽、点单时的高、说话时的高 */
@@ -59,8 +61,28 @@ const ON_TABLE_SCALE_3 = 0.55;
 /** 气泡原图里小尾巴尖的位置（离左边、离底边） */
 const TAIL_X = 52;
 const TAIL_UP = 6;
+/** 小尾巴的尖平常在头顶正中往右多少 */
+const TAIL_AT = 14;
+/**
+ * 戴斗笠的船伯：斗笠尖比 KIND_SIZE 算的头顶高 35，左右偏在正中往左 25。气泡再往右挪这么多，
+ * 小尾巴落在斗笠的斜边上，斗笠尖在气泡左边露着（照 boatman_sit_* 的上沿量的）。
+ * 不往上抬：抬了，点单会伸到顶上的提示条下面
+ */
+const HAT_RIGHT: Partial<Record<CustomerKind, number>> = { boatman: 36 };
 /** 说一句话显示多久 */
 const SPEECH_MS = 2300;
+/** 点单出来时还在打招呼：再说多久就换成点单。船伯坐下才开口，多给他一点，不然一句话只露面不到一秒 */
+const GREET_TAIL_MS = 250;
+const GREET_TAIL_SEATED_MS = 900;
+/** 画画姑娘头几样上齐：开心多久才接着画；第几毫秒喊一声要续茶（docs/rules.md 12.5 的 drinkMs 是 6 秒） */
+const GLAD_MS = 2000;
+const MORE_AT_MS = 4000;
+/** 船伯端起第一碗喝多久 */
+const SIP_MS = 2000;
+/** 喝空了的碗（只有船伯用：他的碗留在桌上不收，还是满的就不像喝过） */
+const EMPTY_BOWL = 'ginger_tea_empty';
+/** 上岸、下船那一下慢慢显出来、慢慢淡掉：占那一趟路的几成（船上的小人和岸上的大小不一样，一下子换掉像跳了一下） */
+const LAND_FADE = 0.07;
 /** 客人说的话（按两行断开）最长一行有几个字：门口的耐心条要躲开这么宽的气泡 */
 const MAX_SPEECH_CHARS = Math.max(
   ...[LINES, ...Object.values(DAY_LINES)]
@@ -75,7 +97,8 @@ const CARRY_TEX = 'porter_carry';
 const TAG_CUP = 36;
 const TAG_GAP = 40;
 
-type Pose = 'walk' | 'wait' | 'impatient' | 'happy' | 'angry';
+/** sip：只有船伯有，端着碗喝 */
+type Pose = 'walk' | 'wait' | 'impatient' | 'happy' | 'angry' | 'sip';
 
 export class CustomerView {
   readonly id: number;
@@ -151,8 +174,18 @@ export class CustomerView {
   private readonly widestOrder: number;
   /** 第几天（有的天客人说的话换一套，src/data/lines.ts 的 DAY_LINES） */
   private readonly day: number;
+  /** 不从右边进来的客人走的路；别人没有 */
+  private readonly route?: Stroll;
+  /** 天气给人染的颜色：坐着的、在埠头那么远的；照 route 走的人走近了几成（1 是坐着），颜色跟着慢慢变 */
+  private shade: { near: number | null; far: number | null } = { near: null, far: null };
+  private nearness = 1;
+  /** 营业时间走到哪里了（update 给的，暂停时不走）；船伯端着碗喝到什么时候 */
+  private nowMs = 0;
+  private sipUntil = 0;
+  /** 画画姑娘已经喊过要续茶了 */
+  private askedMore = false;
 
-  /** _route：不从右边进来的客人（船伯）坐下以前走哪条路，走的时候倒着走回去（空壳：还不照它走） */
+  /** route：不从右边进来的客人（船伯）坐下以前走哪条路，走的时候倒着走回去 */
   constructor(
     scene: Phaser.Scene,
     L: DayLayout,
@@ -160,12 +193,13 @@ export class CustomerView {
     stool?: Phaser.GameObjects.Image,
     widestOrder = 1,
     day = 0,
-    _route?: Stroll,
+    route?: Stroll,
   ) {
     this.scene = scene;
     this.stool = stool;
     this.widestOrder = widestOrder;
     this.day = day;
+    this.route = route;
     this.L = L;
     this.id = c.id;
     this.kind = c.kind;
@@ -181,7 +215,7 @@ export class CustomerView {
     // 待着时轻轻地呼吸
     this.breath = scene.tweens.add({ targets: this.body, scaleY: 1.015, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // 气泡的原点就是小尾巴的尖：在头顶偏右一点
-    this.bubble = scene.add.container(14, -BODY_H * this.size - 4);
+    this.bubble = scene.add.container(TAIL_AT, -BODY_H * this.size - 4);
     this.bubble.setVisible(false);
     // 门口等着的客人：气泡层放到坐着的客人下面（15.9），他的耐心条、说的话不会盖住坐着的客人的点单和茶杯
     this.bubbleLayer = scene.add.container(L.door.outX, L.door.outY).setDepth(c.seat === null ? 15.9 : 16 + order * 0.1).setScale(L.ss * DOOR_SHRINK);
@@ -192,13 +226,23 @@ export class CustomerView {
 
   update(c: CustomerState, nowMs: number): void {
     const L = this.L;
+    this.nowMs = nowMs;
     const seatX = this.seatX();
     const p = c.phaseTotalMs > 0 ? 1 - c.phaseLeftMs / c.phaseTotalMs : 1;
     let x = seatX;
     let feet = L.feetY;
     let k = 1;
     let walking = false;
-    if (c.phase === 'queueing') {
+    // 照自己那条路走的：这一刻走到哪里了
+    const on = this.route && (c.phase === 'entering' || c.phase === 'leaving') ? this.route(c.phase === 'entering' ? p : 1 - p) : null;
+    if (this.route) this.root.setAlpha(on ? Math.min(1, (c.phase === 'entering' ? p : 1 - p) / LAND_FADE) : 1);
+    if (on) {
+      x = on.x;
+      feet = on.y;
+      k = on.s / L.ss;
+      walking = true;
+      this.root.setDepth(on.depth);
+    } else if (c.phase === 'queueing') {
       // 门外 → 门槛（站到门口等）
       const pos = this.doorAt(p);
       x = pos.x;
@@ -244,24 +288,53 @@ export class CustomerView {
     this.root.setScale(L.ss * k);
     this.root.setPosition(x + this.shakeX, feet + this.dip * L.ss + bob);
     this.bubbleLayer.setPosition(this.root.x, this.root.y).setScale(this.root.scaleX);
+    if (on && this.route) {
+      // 往埠头走，人越走越小：说的话不跟着变小（还要看得清），小尾巴照样在头顶上；也不钻到左上角的纸牌下面
+      const { x: right, y: up } = this.bubble;
+      const left = L.hudX + L.hudW + 8 - (right - TAIL_X + 14) * L.ss;
+      this.bubbleLayer.setPosition(Math.max(this.root.x, left), this.root.y + up * (this.root.scaleY - L.ss)).setScale(L.ss);
+      const dock = this.route(0).s;
+      this.nearness = Phaser.Math.Clamp((on.s - dock) / (L.ss - dock), 0, 1);
+      this.dye();
+    }
+    // 坐着吃了多久（只有要续点的画画姑娘有这一段）
+    const ate = c.phase === 'drinking' ? c.phaseTotalMs - c.phaseLeftMs : 0;
+    const sipping = c.phase === 'waiting' && nowMs < this.sipUntil;
 
     let pose: Pose;
     if (c.phase === 'entering' || c.phase === 'queueing') pose = 'walk';
     else if (c.phase === 'leaving') pose = this.leftAngry ? 'angry' : 'walk';
-    else if (c.phase === 'happy' || c.phase === 'drinking') pose = 'happy';
+    else if (sipping) pose = 'sip';
+    // 头几样上齐：先开心一下，再边吃边画
+    else if (c.phase === 'happy' || (c.phase === 'drinking' && ate < GLAD_MS)) pose = 'happy';
     else if (c.phase === 'angry') pose = 'angry';
     else if ((c.phase === 'waiting' || c.phase === 'queued') && c.cups <= 2 && !c.tutorial) pose = 'impatient';
     else pose = 'wait';
     this.walking = walking;
     if (pose !== this.pose || seated !== this.seatedPose) {
       this.pose = pose;
+      // 坐下了：和从右边来的客人站在同一层（路上的层次跟着走到哪里变）
+      if (seated && this.route) {
+        this.root.setDepth(10 + (this.seat ?? 0) * 0.1);
+        this.nearness = 1;
+        this.dye();
+      }
       this.seatedPose = seated;
       this.bubble.setY(-(seated ? SIT_H : BODY_H) * this.size - 4);
       this.stool?.setVisible(!seated);
     }
     this.dress();
-    // 进门时往左走（脸朝左），出门往右走；原图人是朝右的。在门口等着时看着店里（朝左）
-    this.body.setFlipX(c.phase === 'entering' || c.phase === 'queueing' || c.phase === 'queued' || (this.seat === null && c.phase === 'angry'));
+    // 端着碗喝的时候，碗在他手里：桌上那一碗先收起来，放下来就是空的
+    const first = this.onTable[0];
+    if (first && this.sipUntil > 0 && !sipping) this.emptyBowl(first);
+    first?.setVisible(!sipping);
+    if (ate >= MORE_AT_MS && !this.askedMore) {
+      this.askedMore = true;
+      this.eatLine('more');
+    }
+    // 进门时往左走（脸朝左），出门往右走；原图人是朝右的。在门口等着时看着店里（朝左）。照自己那条路走的看路往哪边去
+    if (on) this.body.setFlipX(on.left !== (c.phase === 'leaving'));
+    else this.body.setFlipX(c.phase === 'entering' || c.phase === 'queueing' || c.phase === 'queued' || (this.seat === null && c.phase === 'angry'));
     // 人都画全身：坐着时桌子底下看得到腿和凳子，生气站起来时看得到站着的腿（2026-12-11 Fumi 想看到下半身）
 
     this.phase = c.phase;
@@ -436,12 +509,26 @@ export class CustomerView {
     this.dress();
   }
 
-  /** 天气给人染的颜色；null 不染。气泡、桌上的东西不染。空壳：不染 */
-  setShade(_color: number | null): void {}
+  /** 天气给人染的颜色；null 不染。气泡、桌上的东西不染。far：在埠头那么远的地方用的（只有照 route 走的人用得到） */
+  setShade(near: number | null, far = near): void {
+    this.shade = { near, far };
+    this.dye();
+  }
+
+  private dye(): void {
+    const { near, far } = this.shade;
+    if (near === null && far === null) this.body.clearTint();
+    else this.body.setTint(mix(far ?? 0xffffff, near ?? 0xffffff, this.nearness));
+  }
 
   /** 坐下了，想一想点什么 */
   seated(): void {
     this.phase = 'ordering';
+    // 从埠头走来的坐下才打招呼：在那头人太小，字看不清
+    if (this.route) {
+      this.say('enter');
+      return;
+    }
     if (this.mode === 'speech' && !this.speechInOrder) return; // 进门的话还没说完，说完再说
     this.showThink();
   }
@@ -461,24 +548,27 @@ export class CustomerView {
     this.phase = 'waiting';
     if (this.mode === 'speech' && !this.speechInOrder && this.speech) {
       // 进门的话还没说完：再说一小会儿就换成点单（点单出来，耐心就开始掉了，不能让它藏着）
-      this.speechUntil = Math.min(this.speechUntil, this.scene.time.now + 250);
+      this.speechUntil = Math.min(this.speechUntil, this.scene.time.now + (this.route ? GREET_TAIL_SEATED_MS : GREET_TAIL_MS));
       return;
     }
     this.showOrder();
   }
 
   /**
-   * 头几样上齐了，坐着吃，等会儿续点（docs/rules.md 12.5）：点单收起来，换成一个「吃着呢」的小气泡
-   * （不收光：看得出她不是付钱要走了）。已经续点了就不换。
-   * 写「吃」：画画姑娘头两样都是点心，续的才是茶；以后有人头一样就点茶，要按桌上的东西换字
+   * 头几样上齐了，坐着边吃边画，等会儿续点（docs/rules.md 12.5）：点单收起来，换成一句话
+   * （不收光：看得出她不是付钱要走了）。已经喊过要续茶、已经续点了就不换
    */
   drinking(): void {
-    if (this.phase !== 'drinking') return;
-    this.mode = 'think';
-    this.speechInOrder = false;
-    this.buildBubble(BUB_H_SPEECH * 0.8);
-    this.bubble.add(text(this.scene, this.innerX(), this.innerY(BUB_H_SPEECH * 0.8), '吃着呢……', 20, { bold: true }).setOrigin(0.5));
-    this.popBubble();
+    if (this.phase === 'drinking' && !this.askedMore) this.eatLine('sip');
+  }
+
+  /** 画画姑娘吃着的时候说的，一直说到换下一句、续点出来 */
+  private eatLine(which: keyof typeof PAINTER_EAT): void {
+    const lines = PAINTER_EAT[which];
+    const line = lines[this.id % lines.length];
+    // 六个字以内一行就放得下；断成两行的话「……」会从中间拆开
+    this.showSpeech(breakLines(line, line.length > 6 ? 2 : 1), true);
+    this.speechUntil = Infinity;
   }
 
   /** 喝完了，续点这几样：冒出新的点单；桌上原来的留着，加起来三样以上就往两边挪一挪，给新的让出位置 */
@@ -603,6 +693,16 @@ export class CustomerView {
     const cup = this.scene.add.image(this.tableX(slot), L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
     cup.setScale(this.tableScale());
     this.onTable.push(cup);
+    // 船伯：头一碗一上桌就端起来喝（两碗一口气都上了的，他已经在道谢了，就不喝这一下）
+    if (this.phase === 'waiting' && slot === 0 && this.scene.textures.exists(`${this.figure}_sit_sip`)) {
+      this.sipUntil = this.nowMs + SIP_MS;
+      cup.setVisible(false);
+    }
+  }
+
+  /** 桌上这一碗喝空了：换成空碗（两张图的碗一样大、底边一样高，原地换） */
+  private emptyBowl(cup: Phaser.GameObjects.Image): void {
+    if (cup.texture.key === itemTexture('gingerTea') && this.scene.textures.exists(EMPTY_BOWL)) cup.setTexture(EMPTY_BOWL);
   }
 
   /** 桌上的东西在屏幕上画多大（点三样的客人小一点，三样才摆得下）：摆好的、飞过去的终点都用这个，落下来不跳 */
@@ -656,14 +756,16 @@ export class CustomerView {
     // 往门口走：左边有地方（不碰到左上角的纸牌），气泡就换到人的左边（右边是门和屏幕边，放不下）；
     // 第一张桌子离纸牌太近，留在右边，走到快碰到屏幕右边时收起来（update 里）。正在说的话（生气那句）照原话换过去
     const L = this.L;
-    this.bubbleLeft = this.root.x - this.bubbleReach() * this.root.scaleX > L.hudX + L.hudW + 8;
+    // 往左边埠头走的反过来，气泡留在右边
+    this.bubbleLeft = !this.route && this.root.x - this.bubbleReach() * this.root.scaleX > L.hudX + L.hudW + 8;
     // 要走的客人的气泡放到别人的气泡下面：从邻座头上经过时，不挡住邻座的点单和茶杯（还是在门板上面）
     this.bubbleLayer.setDepth(15.5 + (this.seat ?? 3.5) * 0.01);
     if (!angry) this.say('bye');
     else if (this.bubbleLeft && this.mode === 'speech' && this.speech && !this.speechInOrder) this.showSpeech(this.speechLine, false);
-    // 桌上的茶慢慢收走
+    // 桌上的茶慢慢收走。船伯说「碗别收，回头还要喝」：他的碗留在桌上（他是最后一位，后面没有人要坐）
     for (const cup of this.onTable) {
-      this.scene.tweens.add({ targets: cup, alpha: 0, duration: 600, delay: 400, onComplete: () => cup.destroy() });
+      if (this.route) this.emptyBowl(cup);
+      else this.scene.tweens.add({ targets: cup, alpha: 0, duration: 600, delay: 400, onComplete: () => cup.destroy() });
     }
     this.onTable.length = 0;
     this.tableNext = 0;
@@ -795,7 +897,7 @@ export class CustomerView {
       ? slice9(this.scene, 'bubble_r', w, h, 40, 80, 36, 48, 1)
       : slice9(this.scene, 'bubble', w, h, 80, 40, 36, 48, 1);
     bg.setPosition(side * (w / 2 - TAIL_X), -h / 2 + TAIL_UP);
-    this.bubble.setX(side * 14);
+    this.bubble.setX(side * (TAIL_AT + (HAT_RIGHT[this.kind] ?? 0)));
     this.bubble.add(bg);
     this.bubbleBg = bg;
   }

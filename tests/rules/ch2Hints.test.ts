@@ -5,14 +5,18 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CH2_CATALOG } from '../../src/data/ch2/catalog.ts';
 import { CH2_HINTS, LEARNED_BY, PAVILION_WORDS } from '../../src/data/ch2/hints.ts';
 import { CH2_DAY_LINES, FOG_CALLS, PAINTER_EAT, fogCall } from '../../src/data/ch2/lines.ts';
 import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
 import { TRIAL_DAYS } from '../../src/data/ch2/trialDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { LINES, PAVILION_LINES, pickLine, type LineSituation } from '../../src/data/lines.ts';
-import { GAP_MS, HintQueue, READ_MS, type HintJob } from '../../src/scenes/day/hintQueue.ts';
-import type { CustomerKind, ItemId } from '../../src/game/rules/types.ts';
+import { DaySim } from '../../src/game/rules/daySim.ts';
+import { effectivePlan } from '../../src/game/rules/upgrades.ts';
+import { GAP_MS, HintQueue, READ_MS, learnedFrom, tableGuestsGone, tendGap, type HintJob } from '../../src/scenes/day/hintQueue.ts';
+import type { CustomerKind, DayEvent, DayPlan, DayState, ItemId } from '../../src/game/rules/types.ts';
+import { playCh2Day } from './ch2robot.ts';
 
 /** 在茶亭里的每一天：练手、热闹、第 1～8 天（练手和第 2 天都是 7，所以摊成一串，不合成一张表） */
 const PLANS = [...Object.values(TRIAL_DAYS), ...Object.values(PAVILION_DAYS)];
@@ -200,6 +204,85 @@ test('后四天新加的提示都有；算不算会了要看是哪一趟船、�
   assert.match(CH2_HINTS.fogNotYet, /还没听清/);
   // 第 8 天船伯还没到，不能说客人都走了
   assert.doesNotMatch(CH2_HINTS.lastCallBoatman, /客人/);
+});
+
+/** 机器人把这一天玩完，一路上算学会了哪几条 */
+function learnedOn(plan: DayPlan): Set<string> {
+  const run = playCh2Day(plan, { tapMs: 900, style: 'sharp' });
+  assert.ok(run.finished);
+  return new Set(run.events.flatMap((e) => learnedFrom(e, plan, { cold: false, azhouAway: () => false })));
+}
+
+test('打一整天下来算学会的：后四天的几条只在讲得着的那一天才算，前四天一条都不会提前记成看过', () => {
+  const fresh = ['ch2-fogCard', 'ch2-fogShown', 'ch2-moreNow', 'ch2-tendAway', 'ch2-boatman'];
+  const got = Object.values(PAVILION_DAYS).map((plan) => {
+    const all = learnedOn(plan);
+    return [plan.day, fresh.filter((id) => all.has(id))];
+  });
+  assert.deepEqual(got, [
+    [6, []], [7, []], [8, []], [9, []],
+    [10, ['ch2-fogCard', 'ch2-fogShown']],
+    [11, ['ch2-moreNow']],
+    [12, ['ch2-moreNow']],
+    [13, ['ch2-moreNow', 'ch2-boatman']],
+  ]);
+});
+
+test('阿舟续上的不算玩家学会；他去了埠头，玩家自己点了炉子，才算会「先自己点」', () => {
+  const plan = PAVILION_DAYS[7];
+  const at = (away: boolean) => ({ cold: false, azhouAway: () => away });
+  const starts: DayEvent[] = [{ type: 'steamStart', steamer: 0, item: 'dingsheng' }, { type: 'potStart', item: 'gingerTea' }];
+  for (const e of starts) {
+    assert.deepEqual(learnedFrom({ ...e, auto: true } as DayEvent, plan, at(true)), []);
+    // 自己点了炉子，「要蒸、要煮」那两条照旧算会
+    assert.deepEqual(learnedFrom(e, plan, at(false)), LEARNED_BY[e.type]);
+    assert.deepEqual(learnedFrom(e, plan, at(true)), [...LEARNED_BY[e.type]!, 'ch2-tendAway']);
+  }
+});
+
+test('倒掉凉了的才算会倒；船伯那两碗一样的，不会当成教过「点了两样」', () => {
+  const plan = PAVILION_DAYS[13];
+  const learned = (e: DayEvent, cold = false) => learnedFrom(e, plan, { cold, azhouAway: () => false });
+  const thrown = { type: 'discarded', from: { at: 'serve', index: 0 }, item: 'red' } as DayEvent;
+  assert.deepEqual([learned(thrown, true), learned(thrown)], [['hint-cooled'], []]);
+  assert.deepEqual(learned({ type: 'paid', id: plan.customers.length } as DayEvent), ['ch2-twoSame']);
+});
+
+test('「船还等一会儿」什么时候说：每一刻都和规则里船用的那一条一样，第 8 天船伯没到、坐着都不算', () => {
+  for (const base of Object.values(PAVILION_DAYS)) {
+    // 没人招待，客人一个个等不及走掉（教学的那位不会走，这里当成平常的客人）
+    const plan = { ...base, customers: base.customers.map((c) => ({ ...c, tutorial: false })) };
+    const sim = new DaySim(plan, { relaxed: false, catalog: CH2_CATALOG });
+    const rule = sim as unknown as { tableGuestsGone: boolean };
+    let gone = 0;
+    for (let ms = 0; ms < 600_000 && !sim.finished; ms += 100) {
+      sim.tick(100);
+      const mine = tableGuestsGone(plan, sim.state);
+      assert.equal(mine, rule.tableGuestsGone, `内部编号 ${plan.day}，${ms} 毫秒`);
+      if (mine) gone++;
+    }
+    assert.ok(gone > 0, `内部编号 ${plan.day} 一直没走光，等于没查`);
+  }
+});
+
+test('看火的「他去送篮子了」：他在埠头、炉子空着、还有人要才说；在炉子边、去接爷爷、没买都不说', () => {
+  const start = (plan: DayPlan): DayState => {
+    const sim = new DaySim(plan, { relaxed: false, catalog: CH2_CATALOG });
+    sim.tick(0);
+    return sim.state;
+  };
+  const st = start(effectivePlan(PAVILION_DAYS[7], ['helper']));
+  assert.equal(st.azhou, 'stove');
+  assert.equal(tendGap(st), false);
+  const away: DayState = { ...st, azhou: 'boat' };
+  assert.equal(tendGap(away), true);
+  // 两样都在做：没有空着的
+  const busy: DayState = { ...away, steam: away.steam.map((s) => ({ ...s, phase: 'steaming' })), pot: { ...away.pot!, phase: 'cooking' } };
+  assert.equal(tendGap(busy), false);
+  assert.equal(tendGap({ ...away, guestBoat: { phase: 'coming', aboard: true, leftMs: 1, sailMs: 1 } }), false);
+  // 客人都来过了、谁都不要这两样：不催着白做
+  assert.equal(tendGap({ ...away, waitingToArrive: 0, customers: [], boat: null }), false);
+  assert.equal(tendGap(start(PAVILION_DAYS[7])), false);
 });
 
 test('大雾天空着的每一块牌，船家都有话喊；喊的和牌上写的一样，不超过 7 个字', () => {

@@ -553,7 +553,9 @@ export class DaySim {
     let leaveMs: number;
     if (seat !== null) {
       const depth = this.plan.seatDepth[seat] ?? 1;
-      walkMs = Math.round(kind.walkBaseMs * (0.6 + 0.4 * depth));
+      // seatDepth 是从右边进门算的远近；自己划船来的从左边的埠头上岸，远近正好倒过来（docs/rules.md 12.12）
+      const far = next.byBoat ? Math.max(...this.plan.seatDepth) + Math.min(...this.plan.seatDepth) - depth : depth;
+      walkMs = Math.round(kind.walkBaseMs * (0.6 + 0.4 * far));
       leaveMs = walkMs;
     } else {
       // 没地方坐：进门站到门口

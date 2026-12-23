@@ -1,4 +1,4 @@
-// 茶点图鉴（docs/rules.md 第 11 节）：左边 3×2 六格（还没开的画成剪影、写「第 N 天」），右边是点中的那一页：
+// 茶点图鉴（docs/rules.md 第 11 节）：左边 3×2 六格（第二章四样，2×2；还没开的画成剪影、写「第 N 天」），右边是点中的那一页：
 // 大图、名字、一两句介绍。新开的、还没看过的那一格右上角有「新」，点开看过就记下（seen 里的 dex-<编号>）。
 import Phaser from 'phaser';
 import { dayNo } from '../../data/chapters';
@@ -29,9 +29,9 @@ export function dexNewCount(list: readonly DexEntry[] = DEX): number {
   return list.filter((e) => dexEntryOpen(e) && !hasSeen(`dex-${e.id}`)).length;
 }
 
-/** 一张图放进 maxW×maxH 的框里（中心 0,0）；dark：还没开，画成剪影 */
-function dexImage(scene: Phaser.Scene, e: DexEntry, maxW: number, maxH: number, dark: boolean): Phaser.GameObjects.Image {
-  const key = scene.textures.exists(`dex_${e.id}`) ? `dex_${e.id}` : e.texture;
+/** 一张图放进 maxW×maxH 的框里（中心 0,0）；dark：还没开，画成剪影；big：右边那一张，有另出的大图（dex_<编号>）就用大图 */
+function dexImage(scene: Phaser.Scene, e: DexEntry, maxW: number, maxH: number, dark: boolean, big = false): Phaser.GameObjects.Image {
+  const key = big && scene.textures.exists(`dex_${e.id}`) ? `dex_${e.id}` : e.texture;
   const img = scene.add.image(0, 0, key);
   img.setScale(Math.min(maxW / img.width, maxH / img.height));
   if (dark) img.setTintFill(0x5a4330).setAlpha(0.5);
@@ -60,10 +60,10 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
   });
   panel.add([title, count, closeBtn]);
 
-  // 左边：3 列 × 2 行
+  // 左边：3 列 × 2 行；只有四样的摆成 2 × 2（三列的话第二行孤零零一格）
   const top = rowY + bh / 2 + 24;
   const bottom = ph / 2 - inset - 10;
-  const cols = 3;
+  const cols = list.length <= 4 ? 2 : 3;
   const rows = Math.ceil(list.length / cols);
   const gap = 18;
   const tile = Math.min(230, (bottom - top - gap * (rows - 1)) / rows, (pw * 0.5 - inset - gap * (cols - 1)) / cols);
@@ -74,6 +74,8 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
   const detailLeft = gridLeft + gridW + 50;
   const detailW = pw / 2 - inset - 24 - detailLeft;
   const detailCx = detailLeft + detailW / 2;
+  // 大图最宽多少：两列的时候右边宽出一格，图不跟着变大（另出的大图最宽 500，tools/ch2_art.py 的 DEX_BOX，再放大就糊了）
+  const imgMaxW = Math.min(detailW * 0.8, cols === 2 ? 500 : Infinity);
   let detail: Phaser.GameObjects.Container | null = null;
   let current: string | null = null;
   const tiles = new Map<string, { frame: Phaser.GameObjects.Graphics; badge?: Phaser.GameObjects.Container }>();
@@ -108,7 +110,7 @@ export function openDex(scene: Phaser.Scene, onChange: () => void, startId: stri
     const GAP_IMG = 12, GAP_NAME = 2, GAP_DAY = 12, GAP_PARA = 8;
     const textH = name.height + GAP_NAME + day.height + GAP_DAY + paras.reduce((s, t) => s + t.height + GAP_PARA, 0) - GAP_PARA;
     const imgH = Math.max(90, Math.min(250, bottom - top - textH - GAP_IMG));
-    const img = dexImage(scene, e, detailW * 0.8, imgH, false);
+    const img = dexImage(scene, e, imgMaxW, imgH, false, true);
     let y = top;
     img.setY(y + imgH / 2);
     y += imgH + GAP_IMG;

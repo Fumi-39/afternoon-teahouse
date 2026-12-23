@@ -12,6 +12,7 @@ import { slice9 } from '../../ui/widgets';
 import type { BoatPose } from './BoatView';
 import type { DayLayout } from './dayLayout';
 import { DuskFx } from './duskFx';
+import { mix } from './duskPlan';
 import type { PavilionArt } from './pavilion';
 import { smooth } from './riverPlace';
 import { NO_SHADE, skyFx, type Shade, type SkyFx } from './skyFx';
@@ -89,12 +90,6 @@ interface Leaf {
 
 const between = ([lo, hi]: readonly number[]): number => lo + Math.random() * (hi - lo);
 
-/** 两种颜色中间 t（0～1）的颜色 */
-function mix(a: number, b: number, t: number): number {
-  const ch = (shift: number) => Math.round(((a >> shift) & 255) + (((b >> shift) & 255) - ((a >> shift) & 255)) * t) << shift;
-  return ch(16) | ch(8) | ch(0);
-}
-
 export class PavilionFx {
   private readonly W: number;
   private readonly river: Phaser.GameObjects.Image[];
@@ -155,7 +150,9 @@ export class PavilionFx {
         }));
       }
     }
-    this.sky = weather === 'dusk' && opts.plan ? new DuskFx(scene, L, art, opts.plan, opts.lamps ?? []) : skyFx(scene, L, art, weather);
+    // 竹帘挂在亭子上，傍晚跟着亭子一起暗
+    const frame = [...art.frame, ...this.blinds.flatMap((b) => [b.down, ...(b.roll.list as Phaser.GameObjects.Image[])])];
+    this.sky = weather === 'dusk' && opts.plan ? new DuskFx(scene, { ...art, frame }, opts.plan, opts.lamps ?? []) : skyFx(scene, L, art, weather);
   }
 
   /** 点了「开门营业」：竹帘开始往上卷。叫第二次不算 */

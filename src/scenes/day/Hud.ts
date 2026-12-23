@@ -28,7 +28,7 @@ export class Hud {
   private moneyMaxW = 100;
   private lit = 0;
 
-  /** label：第几天（不写是「第 N 天」；试玩版写「练手」「热闹」） */
+  /** label：第几天（不写是「第 N 天」；第二章写章内的第几天，不写内部编号） */
   constructor(scene: Phaser.Scene, L: DayLayout, plan: DayPlan, onPause: () => void, label = `第 ${plan.day} 天`) {
     this.scene = scene;
     this.plan = plan;

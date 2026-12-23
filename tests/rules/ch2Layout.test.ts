@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { COUNTER_TOP, layoutFor, pavilionLayoutFor, type DayLayout } from '../../src/scenes/day/dayLayout.ts';
 import { isHoneyed, itemTexture, steamerTexture, teaTexture } from '../../src/game/textureNames.ts';
+import { dripTips, postPlace } from '../../src/scenes/day/pavilion.ts';
+import { decorSpots } from '../../src/scenes/day/pavilionDecor.ts';
 import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
 import { figureOf } from '../../src/data/figures.ts';
 
@@ -199,6 +201,73 @@ for (const W of [1400, 1238, 1147]) {
   });
 }
 
+// ---------------- 小铺里买的摆出来、雨后的滴水（后四天） ----------------
+
+/** 装修的图多大（src/assets/later/ch2/）：陶瓮、长凳、棉罩子；风灯画一半大，半边宽；陶壶半边宽 */
+const URN = { w: 120, h: 236 };
+const BENCH = { w: 208, h: 80 };
+const COVER = { w: 400, h: 92 };
+const LAMP_HALF = 17;
+const POT_HALF = 57;
+/** 「还有 N 位客人」那行字（Hud.ts）：右边在印章正中往左 66，最长 226 */
+const COUNT = { right: 66, w: 226 };
+
+const DECOR_SCREENS = [...SCREENS, ...[1400, 1238, 1147].map((W) => ({ name: `宽 ${W} 的窄屏`, W, safe: { top: 16, right: 16, bottom: 16, left: 16 } }))];
+
+for (const sc of DECOR_SCREENS) {
+  test(`${sc.name}，茶亭的装修：不挡船牌、气泡、纸牌、右上角的字，不伸进桌子和柜台`, () => {
+    const L = pavilionLayoutFor(sc.W, 860, sc.safe, BTN_H, SEAL);
+    const { left, pitch, blinds } = postPlace(L);
+    const at = decorSpots(L, blinds);
+
+    // 风灯：挂在纸牌右边、那行字左边，不藏在柱子后面
+    assert.ok(at.lamps.length >= 2, `只挂得下 ${at.lamps.length} 盏风灯`);
+    for (const { x } of at.lamps) {
+      assert.ok(x - LAMP_HALF > L.hudX + L.hudW, '风灯被左上角的纸牌挡住了');
+      assert.ok(x + LAMP_HALF < L.sealX - COUNT.right - COUNT.w, '风灯和「还有 N 位客人」叠住了');
+      for (const i of [0, 1, 2, 3]) assert.ok(Math.abs(x - left - pitch * i) > LAMP_HALF + 15, '风灯挂到柱子上了');
+    }
+
+    // 陶瓮：站在第一、二张桌子中间的台基上，比桌脚靠里；最多有一点点边藏在桌子后面
+    const urn = { l: at.urn.x - (URN.w / 2) * L.ss, r: at.urn.x + (URN.w / 2) * L.ss, t: at.urn.y - URN.h * L.ss, b: at.urn.y };
+    for (const c of cardsOf(L)) apart(urn, c, '陶瓮和船牌');
+    for (const i of [0, 1, 2]) apart(urn, bubbleOf(L, i), `陶瓮和第 ${i + 1} 位的气泡`);
+    for (const i of [0, 1]) assert.ok(overlap(urn, tableOf(L, i)).w < URN.w * L.ss * 0.25, `陶瓮被第 ${i + 1} 张桌子挡住太多了`);
+    assert.ok(urn.b < L.tableBottom && urn.b > 526, '陶瓮没站在台基上');
+
+    // 长凳：在埠头的木板上（river_rail 的第 101～340 列），船牌的上面
+    const bench = { l: at.bench.x - (BENCH.w / 2) * at.bench.k, r: at.bench.x + (BENCH.w / 2) * at.bench.k, t: at.bench.y - BENCH.h * at.bench.k, b: at.bench.y };
+    for (const c of cardsOf(L)) apart(bench, c, '长凳和船牌');
+    assert.ok(L.pavilion);
+    const { railX } = L.pavilion.river;
+    assert.ok(bench.l >= railX + 101 && bench.r <= railX + 340, '长凳伸到埠头外面了');
+
+    // 棉罩子：立在柜台上，不顶到桌脚；不比托盘宽，不碰旁边的陶壶
+    const cover = { l: at.cover.x - (COVER.w / 2) * at.cover.kx, r: at.cover.x + (COVER.w / 2) * at.cover.kx, t: at.cover.y - COVER.h * at.cover.ky, b: at.cover.y };
+    assert.ok(cover.t >= L.tableBottom + 6 - 1e-6, `棉罩子的上沿 ${cover.t.toFixed(0)} 顶到桌脚了`);
+    assert.ok(at.cover.ky > 0.8 * L.s, `棉罩子压得太扁了（${(at.cover.ky / L.s).toFixed(2)}）`);
+    assert.ok(cover.b < L.baseY && cover.r - cover.l <= L.serveTrayW + 1e-6);
+    assert.ok(cover.r <= (L.potX ?? NaN) - POT_HALF * L.s, '棉罩子碰到陶壶了');
+  });
+
+  test(`${sc.name}，雨后檐口的滴水：够多，让开客人、船牌和柱子；空处够的屏连气泡也让开`, () => {
+    const L = pavilionLayoutFor(sc.W, 860, sc.safe, BTN_H, SEAL);
+    const { left, pitch } = postPlace(L);
+    const tips = dripTips(L);
+    assert.ok(tips.length >= 6, `只有 ${tips.length} 处滴水`);
+    for (const x of tips) {
+      const drop = { l: x - 4, r: x + 4, t: 78, b: 498 };
+      for (const i of [0, 1, 2]) {
+        // 窄的屏三个气泡挨着，避不开：水滴画在气泡后面（7.2 < 16），只要不落在人身后
+        if (sc.W > 1800) apart(drop, bubbleOf(L, i), `滴水和第 ${i + 1} 位的气泡`);
+        else assert.ok(Math.abs(x - L.seatX[i]) >= BODY_HALF * L.ss + 4, `滴水落在第 ${i + 1} 位客人身后`);
+      }
+      for (const c of cardsOf(L)) apart(drop, c, '滴水和船牌');
+      for (const i of [0, 1, 2, 3]) assert.ok(Math.abs(x - left - pitch * i) >= 20, '滴水藏在柱子后面了');
+    }
+  });
+}
+
 // ---------------- 第一章不变 ----------------
 
 /** v0.5.1 的第 3～5 天整份摆法（小克 2026-12-23 加茶亭的排法之前用 v0.5.1 的 dayLayout.ts 算的） */
@@ -249,7 +318,7 @@ test('第二章的贴图名：熏豆茶、姜枣茶、定胜糕、糖藕（第�
 const missing = (names: Iterable<string>): string[] =>
   [...names].filter((n) => !['day', 'later/ch2'].some((dir) => existsSync(new URL(`../../src/assets/${dir}/${n}.webp`, import.meta.url))));
 
-test('第二章前四天用到的图都在（src/assets/day/ 或 src/assets/later/ch2/）', () => {
+test('第二章八天用到的图都在（src/assets/day/ 或 src/assets/later/ch2/）', () => {
   const names = new Set([
     'canister_red', 'canister_bean', 'lotus_board', 'clay_pot', 'honey_pot', 'stove', 'stove_front', 'boat_a', 'boat_b', 'boat_mini_a', 'boat_mini_b', 'flag_a', 'flag_b', 'dock_mark',
     // 亭子、河边的人和东西（pavilion.ts、PavilionFx.ts、BoatView.ts、AzhouView.ts、PorterLoad.ts）
@@ -260,8 +329,6 @@ test('第二章前四天用到的图都在（src/assets/day/ 或 src/assets/late
   ]);
   for (const tea of ['red', 'smokedBean']) for (const brewed of [false, true]) names.add(teaTexture(tea, brewed));
   for (const plan of Object.values(PAVILION_DAYS)) {
-    // 后四天的图（学生妹妹的大衣这些）还没放进来，等到齐了这一行去掉、标题改成八天
-    if (plan.day > 9) continue;
     for (const s of plan.steamers ?? []) for (const open of [false, true]) names.add(steamerTexture(s.item, open));
     for (const c of plan.customers) {
       for (const item of [...c.order, ...(c.then ?? [])]) names.add(itemTexture(item));
@@ -272,6 +339,8 @@ test('第二章前四天用到的图都在（src/assets/day/ 或 src/assets/late
   assert.deepEqual(missing(names), []);
 });
 
-test('第二章的河、船底的倒影、雾和光的图都在', () => {
+test('第二章的河、船底的倒影、雾和光、后四天的天气、小铺里买的图都在', () => {
   assert.deepEqual(missing(['river_back', 'river_rail', 'river_stairs', 'boat_water_a', 'boat_water_b', 'fx_mist', 'fx_noon']), []);
+  assert.deepEqual(missing(['fx_fog', 'fx_long_shadow', 'river_street_wet', 'fx_drop', 'fx_splash', 'fx_lamp_water', 'red_lantern', 'boat_a_empty']), []);
+  assert.deepEqual(missing(['valance', 'reed_urn', 'wind_lamp', 'dock_bench', 'warm_cover']), []);
 });

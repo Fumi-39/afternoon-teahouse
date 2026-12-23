@@ -11,9 +11,9 @@ const counter = (index: number): Spot => ({ at: 'serve', index });
 const BOARD: Spot = { at: 'board', index: 0 };
 
 // 座位最深：姑娘走 2400、想 700，3100 亮单；满耐心 70000，一个茶杯 14000。
-// 船伯走 3200、想 700，3900 亮单；满耐心 75000，一个茶杯 15000。
+// 船伯走 4200、想 700，4900 亮单；满耐心 75000，一个茶杯 15000。
 const ASKED = 3100;
-const BOATMAN_ASKED = 3900;
+const BOATMAN_ASKED = 4900;
 const painter = (extra: Partial<PlannedCustomer> = {}): PlannedCustomer =>
   ({ kind: 'painter', atMs: 0, order: ['lotus'], then: ['red'], ...extra });
 const boatman = (extra: Partial<PlannedCustomer> = {}): PlannedCustomer =>
@@ -334,15 +334,15 @@ test('船伯在门口排队也不会走：耐心最少 1 毫秒，坐下以后�
   const sim = openPavilion([{ kind: 'worker', atMs: 0, order: ['lotus'], tutorial: true }, boatman({ atMs: 1000 })], {
     seats: 1, seatPreference: [0], seatDepth: [1], queueSpots: 1,
   });
-  // 1000 进门，走 1280 站好；门口慢一半，等 30000 只减 15000
-  sim.tick(2280 + 30000);
+  // 1000 进门，走 1680 站好；门口慢一半，等 30000 只减 15000
+  sim.tick(2680 + 30000);
   near(guest(sim, 2).patience, 60000 / 75000);
   assert.deepEqual(noPatience(sim.tick(600000)), []);
   assert.deepEqual([guest(sim, 2).phase, guest(sim, 2).cups], ['queued', 1]);
   near(guest(sim, 2).patience, 1 / 75000);
   assert.equal(sim.serve(BOARD, 1).ok, true);
-  // 小哥 3200 毫秒走完；船伯从门口走 3200 × 0.6 = 1920，再想 700
-  assert.deepEqual(types(noPatience(sim.tick(3200 + 1920 + 700))),
+  // 小哥 3200 毫秒走完；船伯从门口走 4200 × 0.6 = 2520，再想 700
+  assert.deepEqual(types(noPatience(sim.tick(3200 + 2520 + 700))),
     ['customerLeave', 'customerGone', 'customerSeat', 'customerSeated', 'orderShown']);
   assert.deepEqual(sim.tick(100000), []);
   near(guest(sim, 2).patience, 1 / 75000);
