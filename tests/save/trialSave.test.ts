@@ -1,10 +1,10 @@
-// 前两版试玩的存档第一次进这一版：设置和升级搬过来，成绩和看过的提示不带；第 3 版的存档接着用，
-// 只拿掉和第 8 天撞了编号的旧「热闹」成绩（src/game/trialSave.ts）。
+// 前两版试玩的存档第一次进这一版：设置和升级搬过来，成绩和看过的提示不带；第 3 版的都搬过来，
+// 只拿掉和第 8 天撞了编号的旧「热闹」成绩、重写过的第 1 天小对话（src/game/trialSave.ts）。
 // 接进 services.ts 以后只搬一次、旧网页盖不到新成绩、不碰妈妈的存档，在 trialIsolation.test.ts 里查
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARRIED, PAVILION_SHOP } from '../../src/data/ch2/shop.ts';
-import { dropOldBusy, fromOldTrial } from '../../src/game/trialSave.ts';
+import { dropOldBusy, fromOldTrial, fromTrial3 } from '../../src/game/trialSave.ts';
 import { TRIAL_NAMES } from '../../src/systems/save/names.ts';
 import { createSaveStore, defaultSave } from '../../src/systems/save/saveStore.ts';
 import type { SaveData } from '../../src/systems/save/types.ts';
@@ -31,7 +31,7 @@ test('第一次来的人（空存档）：还是空的', () => {
   assert.deepEqual(fromOldTrial(defaultSave()), defaultSave());
 });
 
-// ---------------- 接着用的存档：第 13 天以前是「热闹」，现在是第 8 天 ----------------
+// ---------------- 第 3 版的存档：第 13 天以前是「热闹」，现在是第 8 天 ----------------
 
 /** Fumi 打完第 3 版的四天：全是三星，有钱，提示看过，老四样都带着 */
 const fumi = (): SaveData => ({
@@ -69,6 +69,13 @@ test('新的第 8 天真的打过（开门前的小对话看过了）：成绩�
     seen: [...fumi().seen, 'story-13', 'tut-13'],
   };
   assert.equal(dropOldBusy(save), save);
+});
+
+test('第 3 版的存档搬到这一版：第 1 天的小对话重写过，当成没看过；旧「热闹」也拿掉；别的一样不少', () => {
+  const save: SaveData = { ...fumi(), days: { ...fumi().days, 13: { bestStars: 3, bestTotal: 1252, plays: 3 } }, seen: ['tut-13', ...fumi().seen] };
+  const before = structuredClone(save);
+  assert.deepEqual(fromTrial3(save), { ...fumi(), seen: fumi().seen.filter((id) => id !== 'story-6') });
+  assert.deepEqual(save, before, '传进来的那一份没被改掉');
 });
 
 test('茶亭新的七样买了、收起来，存进去再读回来都在（存档格式没变）', () => {

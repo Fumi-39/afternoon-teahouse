@@ -12,10 +12,15 @@
       python tools/ch2_art.py measure         # 量一量：换了图以后，代码里要跟着改的数
       python tools/ch2_art.py list            # 每个号现在用的哪一张，哪些还是临时图
       试一张、不动游戏里的图：python tools/ch2_art.py items --pick e2-20=2 --out F:/teahouse-tools/scratch/试
+
+放进游戏的每张成品，是用哪几个号做的、文件的指纹，记在 tools/ch2_made.json（tests/save/pickPage.test.ts 会核对）：
+只改了 PICKS、忘了重跑的，对照页的红框就和游戏里的不是同一张。
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -35,6 +40,7 @@ INBOX = ROOT / "art_inbox"
 REF = ROOT / "art_ref"
 OUT = ROOT / "src" / "assets" / "later" / "ch2"
 REVIEW = ROOT / "art_processed" / "_review" / "ch2"
+MADE = ROOT / "tools" / "ch2_made.json"
 
 # ---------------- 挑中的号（小克填） ----------------
 # 改图的几样是照着另一张改的，那一张要先挑好：e2-7 照 e2-6，e2-27 照 e2-26，e2-53、e2-54 照 e2-41
@@ -1239,6 +1245,15 @@ def measure() -> None:
     print(f"boat_water_a、b: {rv.WATER_SIZE[0]}×{rv.WATER_SIZE[1]}，原点（{rv.WATER_ORIGIN[0]} / {rv.WATER_SIZE[0]}，{rv.WATER_ORIGIN[1]} / {rv.WATER_SIZE[1]}）")
 
 
+def note_made(names: list[str], needs: list[str]) -> None:
+    """记下来：这几张成品用的是哪几个号，做出来的文件是哪一个"""
+    made = json.loads(MADE.read_text("utf-8")) if MADE.exists() else {}
+    for n in names:
+        made[n] = {"from": {no: PICKS[no] for no in needs}, "sha": hashlib.sha256((OUT / f"{n}.webp").read_bytes()).hexdigest()[:16]}
+    lines = ",\n".join(f"  {json.dumps(n)}: {json.dumps(made[n])}" for n in sorted(made))
+    MADE.write_text(f"{{\n{lines}\n}}\n", encoding="utf-8", newline="\n")
+
+
 def show_list() -> None:
     for no, n in PICKS.items():
         have = sorted(p.name for p in INBOX.glob(f"{stem(no)}_v*.png"))
@@ -1278,6 +1293,8 @@ def main() -> None:
             continue
         if ready(needs):
             make()
+            if needs and args.out == OUT:
+                note_made(names, needs)
         else:
             skipped.append(f"  {'、'.join(names)}：少 {missing(needs)}")
     if everything or "stand-in" in args.what:

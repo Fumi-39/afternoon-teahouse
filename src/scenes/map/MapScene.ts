@@ -26,6 +26,8 @@ import { bloom, paintedId, riverMap } from './riverMap';
 import { openShop, shopStartTab, type ShopPanel, type ShopTab } from './shopPanel';
 
 const FADE = { r: 0x3b, g: 0x26, b: 0x18 };
+/** 第二章：进来这么久以内不接点击。没有纸签的剧情说完直接回地图，一下一下点着看的人多点的那一下，正好会点开小铺 */
+const TAP_GUARD_MS = 750;
 
 type Open =
   | { kind: 'shop'; tab: ShopTab }
@@ -65,6 +67,8 @@ export class MapScene extends Phaser.Scene {
   private introTimer?: Phaser.Time.TimerEvent;
   /** 这一次来已经说过画上的事了（添了颜色、是谁画的、画完了）：一次只说一句，下一句等下次来 */
   private noted = false;
+  /** 什么时候进来的（performance.now） */
+  private since = 0;
 
   constructor() {
     super('Map');
@@ -86,6 +90,9 @@ export class MapScene extends Phaser.Scene {
     this.hintText = undefined;
     // Phaser 会重复用同一个场景对象：上一次的计时已经随场景关掉了，别再拿它去删
     this.introTimer = undefined;
+    // 过一会儿由 update 放开。不用计时器：转屏重排会把计时器都删掉，那就一直点不了了
+    this.since = performance.now();
+    this.input.enabled = !this.ch.map.painted;
     this.build();
     this.scale.on('resize', this.rebuild, this);
     this.events.once('shutdown', () => {
@@ -462,6 +469,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   update(): void {
+    if (!this.input.enabled && performance.now() - this.since >= TAP_GUARD_MS) this.input.enabled = true;
     if (this.dirty && !this.redrawQueued && !this.isPanelOpen() && !this.leaving) {
       this.redrawQueued = true;
       // 面板关上的动画放完再重画（不然半透明的面板会被一起删掉）。这中间又开了别的面板：

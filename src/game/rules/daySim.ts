@@ -1089,7 +1089,8 @@ export class DaySim {
   /** 这一样以后还会有人要：还有人没点单（没进门、没坐下、等着续点），还有船要来，或者桌上、船牌上还缺着 */
   private stillWanted(item: ItemId): boolean {
     if (this.nextPlanned < this.plan.customers.length) return true;
-    if (this.custs.some((c) => !this.settledGuests.has(c.id) || c.then !== null)) return true;
+    // 等得生气要走的，不会再续点了
+    if (this.custs.some((c) => !this.settledGuests.has(c.id) || (c.then !== null && c.phase !== 'angry' && c.phase !== 'leaving'))) return true;
     if (this.trips[this.nextTrip] && !this.tableGuestsGone) return true;
     const need = (order: ItemId[], done: number) => order.filter((x) => x === item).length > done;
     if (this.custs.some((c) => c.phase === 'waiting' && need(c.order, c.served.filter((x) => x === item).length))) return true;

@@ -1,4 +1,4 @@
-// 试玩版的存档：换了一版以后，第一次进来时从旧的那份搬一次；接着用的存档里，把和新的天撞了编号的旧成绩拿掉。
+// 试玩版的存档：换了一版以后，第一次进来时从旧的那份搬一次；和新的天撞了编号的旧成绩拿掉。
 // 纯函数，不碰手机里的存档，单元测试可以直接用。
 import type { SaveData } from '../systems/save/types.ts';
 
@@ -9,6 +9,15 @@ import type { SaveData } from '../systems/save/types.ts';
  */
 export function fromOldTrial(old: SaveData): SaveData {
   return { ...old, days: {}, seen: [], off: [] };
+}
+
+/**
+ * 第 3 版试玩的存档搬到这一版：成绩、钱、设置、升级、看过的提示都留着，旧「热闹」的成绩拿掉。
+ * 第 1 天开门前的小对话（story-6）这一版重写了，接着新的开头说，说完才挂小铜铃：当成没看过，再打第 1 天时放一遍
+ */
+export function fromTrial3(old: SaveData): SaveData {
+  const save = dropOldBusy(old);
+  return { ...save, seen: save.seen.filter((id) => id !== 'story-6') };
 }
 
 /**

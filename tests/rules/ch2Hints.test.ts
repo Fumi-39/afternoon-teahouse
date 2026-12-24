@@ -282,6 +282,14 @@ test('看火的「他去送篮子了」：他在埠头、炉子空着、还有�
   assert.equal(tendGap({ ...away, guestBoat: { phase: 'coming', aboard: true, leftMs: 1, sailMs: 1 } }), false);
   // 客人都来过了、谁都不要这两样：不催着白做
   assert.equal(tendGap({ ...away, waitingToArrive: 0, customers: [], boat: null }), false);
+  // 只剩船要：看接下的那条还缺不缺；没接的那条要什么、已经装满的，都不算
+  const boat = (accepted: number, loaded: boolean): DayState => ({
+    ...away, waitingToArrive: 0, customers: [],
+    boat: { accepted, cards: [{ items: ['lotus'], loaded: [false] }, { items: ['gingerTea'], loaded: [loaded] }] } as unknown as DayState['boat'],
+  });
+  assert.equal(tendGap(boat(1, false)), true);
+  assert.equal(tendGap(boat(1, true)), false);
+  assert.equal(tendGap(boat(0, false)), false);
   assert.equal(tendGap(start(PAVILION_DAYS[7])), false);
 });
 

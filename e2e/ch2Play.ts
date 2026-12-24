@@ -11,12 +11,14 @@ import type { DayPlan } from '../src/game/rules/types';
 import { freezeShot, playCh2, readCh2, type Ch2DayRun, type Ch2Shot, type Ch2Snap, type PlayCh2Options } from './ch2Bot';
 import { mapPins, sceneTexts } from './dayBot';
 import { IPHONE_15_PLUS_HOME_VIEWPORT, IPHONE_15_PLUS_INSETS, findButton, openGame, tapButton, tapGame, waitForScene, watchProblems, type Insets } from './helpers';
-import { layoutProblems, measure, settle, tapTopButton, waitCover, type Item, type Measure } from './screensUtil';
+import { layoutProblems, measure, settle, tapTopButton, waitCover, waitTopButton, type Item, type Measure } from './screensUtil';
 
 const SHOTS = process.env.TRIAL_SHOTS || join(import.meta.dirname, '..', 'e2e-shots', 'ch2trial');
 /** TRIAL_NORMAL=1：整天都用正常速度（一局三四分钟） */
 export const NORMAL = process.env.TRIAL_NORMAL === '1';
-export const TRIAL_SAVE = 'teahouse-trial-ch2-r3-save';
+export const TRIAL_SAVE = 'teahouse-trial-ch2-r4-save';
+/** 第 3 版试玩用的名字 */
+export const TRIAL3_SAVE = 'teahouse-trial-ch2-r3-save';
 /** 前两版试玩用的名字 */
 export const OLD_TRIAL_SAVE = 'teahouse-trial-ch2-save';
 
@@ -113,7 +115,19 @@ const starCorner = (problem: string): boolean => {
   return m !== null && Number(m[1]) * Number(m[2]) < 300;
 };
 
-/** 等地图停稳：和 settle 一样，只是不看八天的印章（最新开的那一天的一直轻轻上下浮，照 settle 比就要碰运气） */
+/** 地图接不接点击：刚进来的 0.75 秒不接（MapScene 的 TAP_GUARD_MS） */
+export const mapTakesTaps = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { __game: { scene: { getScene(k: string): { input: { enabled: boolean } } } } }).__game.scene.getScene('Map').input.enabled);
+
+/** 地图上弹出来的说明（「好的」）：等它出来，也等地图开始接点击。说明 0.45 秒就弹了，机器人马上点会点空 */
+export async function waitNote(page: Page): Promise<void> {
+  await waitTopButton(page, 'Map', /^好的$/);
+  await expect.poll(() => mapTakesTaps(page), { message: '地图一直不接点击' }).toBe(true);
+}
+
+/**
+ * 等地图停稳：和 settle 一样，只是不看八天的印章（最新开的那一天的一直轻轻上下浮，照 settle 比就要碰运气）。
+ * 也等到它开始接点击
+ */
 export async function settleMap(page: Page): Promise<Measure> {
   let last = '';
   let m = await measure(page, 'Map');
@@ -121,7 +135,8 @@ export async function settleMap(page: Page): Promise<Measure> {
     m = await measure(page, 'Map');
     const sig = JSON.parse(m.signature) as { fade: boolean; coverTop: number; taps: string[] };
     const now = JSON.stringify([sig.coverTop, sig.taps.filter((t) => !/^\d@/.test(t))]);
-    const same = !sig.fade && now === last;
+    const open = await mapTakesTaps(page);
+    const same = open && !sig.fade && now === last;
     last = now;
     return same;
   }, { timeout: 15_000, intervals: [250], message: '地图一直停不稳（还在淡入淡出，或者弹窗动画没放完）' }).toBe(true);
@@ -260,7 +275,10 @@ export interface Play extends EnterOptions {
   options: Omit<PlayCh2Options, 'shotDir' | 'insets'>;
 }
 
-/** 从地图打到结算单，记下来的东西写进 log.txt；没反应的点击、船和牌对不上、排版问题、没碰上的 at 都算错 */
+/**
+ * 从地图打到结算单，记下来的东西写进 log.txt；没反应的点击、船和牌对不上、没碰上的 at 都算错。
+ * 营业中的排版问题只记下来（飘的字、走动的客人头上的话，本来就会碰到一起）；结算单停稳以后的算错
+ */
 export async function playToEnd(page: Page, p: Play): Promise<Ch2DayRun> {
   await enterDay(page, p);
   const run = await playCh2(page, { ...p.options, normalUntilMs: NORMAL ? Infinity : p.options.normalUntilMs, tapGapMs: 350, shotDir: p.dir, insets: p.S.insets, limitMs: NORMAL ? 480_000 : 240_000 });
@@ -269,7 +287,8 @@ export async function playToEnd(page: Page, p: Play): Promise<Ch2DayRun> {
   await expect.poll(async () => (await textsOf(page, 'Day')).some((t) => /^(三颗星|两颗星|一颗星|再试一次吧)/.test(t)), { message: '结算单上一直没写得了几颗星' }).toBe(true);
   const m = await settle(page, 'Day');
   await page.screenshot({ path: join(p.dir, '90-results.png') });
-  run.layout.push(...layoutProblems(m, p.S.insets).map((x) => `90-results：${x}`));
+  const onResults = layoutProblems(m, p.S.insets).map((x) => `90-results：${x}`);
+  run.layout.push(...onResults);
   writeFileSync(join(p.dir, 'log.txt'), [
     `钱 ${JSON.stringify(run.last.st.money)}，招待 ${run.last.st.servedCount}，生气 ${run.last.st.angryCount}，最多连击 ${run.last.st.bestCombo}，营业 ${(run.last.st.nowMs / 1000).toFixed(0)} 秒，正常速度到 ${(run.normalMs / 1000).toFixed(0)} 秒`,
     `点了 ${run.taps} 下；船：${run.trips.join('、')}；玩法：${JSON.stringify(run.tags)}`,
@@ -279,6 +298,7 @@ export async function playToEnd(page: Page, p: Play): Promise<Ch2DayRun> {
     `排版 ${run.layout.length}：`, ...run.layout, '----', ...run.log,
   ].join('\n'));
 
+  expect(onResults, '结算单的排版').toEqual([]);
   expect(run.dead, `没反应的点击：\n${run.dead.join('\n')}`).toEqual([]);
   expect(run.mismatch, `船和牌对不上：\n${run.mismatch.join('\n')}`).toEqual([]);
   expect(run.missed, '安排好要做的事（暂停这些）有的到打烊都没碰上，写的是第几件').toEqual([]);

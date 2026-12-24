@@ -24,17 +24,25 @@ export const RELEASE_NAMES: StorageNames = {
 };
 
 /**
- * r3：第 3 版试玩起换的名字。前两版的网页要是还开着没关，它只会写旧名字，盖不到新的成绩。
- * 不跟着 TRIAL_ROUND 变：只换图、改字的更新接着用；哪天又要从头来一次，才换下一个
+ * r4：第 4 版试玩起换的名字。旧版的网页要是还开着没关，它只会写旧名字，盖不到新的成绩、新买的东西
+ * （第 3 版的「带上 / 不带」会把 owned 整个重写，茶亭里花钱买的就没了）。
+ * 不跟着 TRIAL_ROUND 变：只换图、改字的更新接着用；存档里多了旧网页不认得的东西，才换下一个
  */
 export const TRIAL_NAMES: StorageNames = {
-  save: 'teahouse-trial-ch2-r3-save',
-  backup: 'teahouse-trial-ch2-r3-save-backup',
-  corrupt: 'teahouse-trial-ch2-r3-save-corrupt',
+  save: 'teahouse-trial-ch2-r4-save',
+  backup: 'teahouse-trial-ch2-r4-save-backup',
+  corrupt: 'teahouse-trial-ch2-r4-save-corrupt',
   homeGuide: 'teahouse-trial-ch2-home-guide-dismissed',
 };
 
-/** 前两版试玩的存档：第一次进这一版时读一次，把设置和升级搬过来（src/game/trialSave.ts） */
+/** 第 3 版试玩的存档：第一次进这一版时读一次，成绩、钱、设置都搬过来（src/game/trialSave.ts） */
+export const TRIAL3_NAMES: SaveNames = {
+  save: 'teahouse-trial-ch2-r3-save',
+  backup: 'teahouse-trial-ch2-r3-save-backup',
+  corrupt: 'teahouse-trial-ch2-r3-save-corrupt',
+};
+
+/** 前两版试玩的存档：没有第 3 版的才读它，只搬设置和升级 */
 export const OLD_TRIAL_NAMES: SaveNames = {
   save: 'teahouse-trial-ch2-save',
   backup: 'teahouse-trial-ch2-save-backup',

@@ -1,6 +1,7 @@
 // 第二章给 Fumi 挑图的对照页（trial-pages/pick/，tools/ch2_pick_page.py 生成）：
 // 红框一定要是游戏里真的在用的那张，图一张不缺，也不碰游戏的存档。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -52,6 +53,18 @@ test('「手机上大约这么大」的小图，现在用的那张就是游戏�
     assert.equal(existsSync(at(real)), tex.get(no) !== undefined, name);
     if (tex.get(no)) assert.deepEqual(readFileSync(at(real)), readFileSync(at(`src/assets/later/ch2/${tex.get(no)}.webp`)), `${name}：成品换过了，要重跑 tools/ch2_pick_page.py --tex`);
   }
+});
+
+test('游戏里的成品是用现在这些号做的，做好以后没被换过：只改了 PICKS、忘了重跑 tools/ch2_art.py 会查出来', () => {
+  const made = JSON.parse(read('tools/ch2_made.json')) as Record<string, { from: Record<string, number>; sha: string }>;
+  for (const [name, { from, sha }] of Object.entries(made)) {
+    for (const [no, n] of Object.entries(from)) assert.equal(String(n), picks.get(no), `${name} 是用 ${no} 的 ${n} 号做的：换了号要重跑 tools/ch2_art.py ${name}`);
+    const file = readFileSync(at(`src/assets/later/ch2/${name}.webp`));
+    assert.equal(createHash('sha256').update(file).digest('hex').slice(0, 16), sha, `${name}：游戏里的图不是 tools/ch2_art.py 最后做的那张`);
+  }
+  // 每个号都查得到自己做出来的成品，一个不漏（地图、剧情插图、空船没有小图，只有这里查得到）
+  const recorded = new Set(Object.values(made).flatMap((m) => Object.keys(m.from)));
+  assert.deepEqual([...recorded].sort(), [...picks.keys()].sort());
 });
 
 test('已经定了的三位新人物，红框也是游戏里用的号', () => {

@@ -60,7 +60,16 @@ export class FogCall {
 
   /** 接了第 card 块牌：没接的那条船掉头走了，他还没喊完的话收起来（牌也正在收走） */
   accepted(card: number): void {
-    if (this.age !== null && card !== this.card) this.age = Math.max(this.age, CUE_MS + SAY_MS - FADE_MS);
+    if (card !== this.card) this.hush();
+  }
+
+  /** 不喊了：喊到一半的淡掉；还没露面的就不露面了 */
+  hush(): void {
+    if (this.age === null) return;
+    if (this.age < CUE_MS + POP_MS) {
+      this.age = null;
+      this.box.setVisible(false);
+    } else this.age = Math.max(this.age, CUE_MS + SAY_MS - FADE_MS);
   }
 
   /** 正喊着（马上要开口的也算）：阿舟用的是同一块地方，要等他喊完 */

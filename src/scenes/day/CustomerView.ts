@@ -79,6 +79,8 @@ const GLAD_MS = 2000;
 const MORE_AT_MS = 4000;
 /** 船伯端起第一碗喝多久 */
 const SIP_MS = 2000;
+/** 他最后那一碗：上齐以后只坐 1.4 秒就起身，喝短一点，放下空碗还来得及笑一笑 */
+const SIP_LAST_MS = 700;
 /** 喝空了的碗（只有船伯用：他的碗留在桌上不收，还是满的就不像喝过） */
 const EMPTY_BOWL = 'ginger_tea_empty';
 /** 上岸、下船那一下慢慢显出来、慢慢淡掉：占那一趟路的几成（船上的小人和岸上的大小不一样，一下子换掉像跳了一下） */
@@ -179,8 +181,9 @@ export class CustomerView {
   /** 天气给人染的颜色：坐着的、在埠头那么远的；照 route 走的人走近了几成（1 是坐着），颜色跟着慢慢变 */
   private shade: { near: number | null; far: number | null } = { near: null, far: null };
   private nearness = 1;
-  /** 营业时间走到哪里了（update 给的，暂停时不走）；船伯端着碗喝到什么时候 */
+  /** 营业时间走到哪里了（update 给的，暂停时不走）；船伯正端着哪一碗、喝到什么时候 */
   private nowMs = 0;
+  private sipCup?: Phaser.GameObjects.Image;
   private sipUntil = 0;
   /** 画画姑娘已经喊过要续茶了 */
   private askedMore = false;
@@ -299,7 +302,7 @@ export class CustomerView {
     }
     // 坐着吃了多久（只有要续点的画画姑娘有这一段）
     const ate = c.phase === 'drinking' ? c.phaseTotalMs - c.phaseLeftMs : 0;
-    const sipping = c.phase === 'waiting' && nowMs < this.sipUntil;
+    const sipping = this.sipCup !== undefined && (c.phase === 'waiting' || c.phase === 'happy') && nowMs < this.sipUntil;
 
     let pose: Pose;
     if (c.phase === 'entering' || c.phase === 'queueing') pose = 'walk';
@@ -324,10 +327,7 @@ export class CustomerView {
       this.stool?.setVisible(!seated);
     }
     this.dress();
-    // 端着碗喝的时候，碗在他手里：桌上那一碗先收起来，放下来就是空的
-    const first = this.onTable[0];
-    if (first && this.sipUntil > 0 && !sipping) this.emptyBowl(first);
-    first?.setVisible(!sipping);
+    if (!sipping) this.putDownBowl();
     if (ate >= MORE_AT_MS && !this.askedMore) {
       this.askedMore = true;
       this.eatLine('more');
@@ -693,11 +693,20 @@ export class CustomerView {
     const cup = this.scene.add.image(this.tableX(slot), L.tableTop + ON_TABLE_Y * L.ss, itemTexture(item)).setOrigin(0.5, 1).setDepth(25);
     cup.setScale(this.tableScale());
     this.onTable.push(cup);
-    // 船伯：头一碗一上桌就端起来喝（两碗一口气都上了的，他已经在道谢了，就不喝这一下）
-    if (this.phase === 'waiting' && slot === 0 && this.scene.textures.exists(`${this.figure}_sit_sip`)) {
-      this.sipUntil = this.nowMs + SIP_MS;
-      cup.setVisible(false);
+    // 船伯：一上桌就端起来喝，桌上那一碗先收起来（在他手里）。前一碗还没喝完的，先放下
+    if (this.scene.textures.exists(`${this.figure}_sit_sip`)) {
+      this.putDownBowl();
+      this.sipCup = cup.setVisible(false);
+      this.sipUntil = this.nowMs + (this.servedFlags.every(Boolean) ? SIP_LAST_MS : SIP_MS);
     }
+  }
+
+  /** 端着的那一碗喝完了，放回桌上：是空的 */
+  private putDownBowl(): void {
+    if (!this.sipCup) return;
+    this.emptyBowl(this.sipCup);
+    this.sipCup.setVisible(true);
+    this.sipCup = undefined;
   }
 
   /** 桌上这一碗喝空了：换成空碗（两张图的碗一样大、底边一样高，原地换） */
@@ -762,6 +771,7 @@ export class CustomerView {
     this.bubbleLayer.setDepth(15.5 + (this.seat ?? 3.5) * 0.01);
     if (!angry) this.say('bye');
     else if (this.bubbleLeft && this.mode === 'speech' && this.speech && !this.speechInOrder) this.showSpeech(this.speechLine, false);
+    this.putDownBowl();
     // 桌上的茶慢慢收走。船伯说「碗别收，回头还要喝」：他的碗留在桌上（他是最后一位，后面没有人要坐）
     for (const cup of this.onTable) {
       if (this.route) this.emptyBowl(cup);
@@ -908,7 +918,8 @@ export class CustomerView {
    */
   bubbleSeat(x: number, y: number): number | null {
     // 只算坐着等上菜的：正在走（进门、付了钱出门）的客人说话的气泡会盖到别人的点单上，点到那里要算点那位坐着的
-    if (this.seat === null || this.phase !== 'waiting' || !this.bubble.visible || !this.bubbleBg?.active) return null;
+    // 喝着、马上要续点的（画画姑娘）也算：不然点在气泡伸到邻桌的那一截，东西会送给邻桌
+    if (this.seat === null || (this.phase !== 'waiting' && this.phase !== 'drinking') || !this.bubble.visible || !this.bubbleBg?.active) return null;
     return this.bubbleBg.getBounds().contains(x, y) ? this.seat : null;
   }
 

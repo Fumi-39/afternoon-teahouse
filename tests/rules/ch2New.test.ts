@@ -284,6 +284,27 @@ test('看火：大家都点过单、没人缺这一样了，就不再续，免�
   assert.deepEqual(starts(sim.tick(20000)).map((e) => e.type), ['potStart']);
 });
 
+test('看火：要续姜枣茶的客人还坐着，他先煮上；等得生气要走了，就不再替这位煮', () => {
+  const potsAfter = (leaveAngry: boolean) => {
+    const sim = harbor([], {
+      ...TEND, tend: { delayMs: 100, backMs: 0 }, pot: { item: 'gingerTea', cookMs: 100, bowls: 3 }, boats: undefined,
+      customers: [stayer(), { kind: 'painter', atMs: 0, order: ['lotus'], then: ['gingerTea'] }],
+    });
+    const painter = () => sim.state.customers.find((c) => c.kind === 'painter');
+    for (let ms = 0; ms < 300000 && painter()?.phase !== (leaveAngry ? 'angry' : 'waiting'); ms += 50) sim.tick(50);
+    assert.equal(painter()?.phase, leaveAngry ? 'angry' : 'waiting');
+    // 这时候陶壶空了
+    sim.tick(50);
+    while (sim.state.pot!.phase === 'cooking') sim.tick(50);
+    for (let n = 0; n < 3; n++) assert.equal(sim.tapPot().ok, true);
+    assert.equal(sim.state.pot!.phase, 'idle');
+    assert.equal(painter()?.phase, leaveAngry ? 'angry' : 'waiting');
+    return of(sim.tick(400), 'potStart').length;
+  };
+  assert.equal(potsAfter(false), 1);
+  assert.equal(potsAfter(true), 0);
+});
+
 test('看火：state.azhou 只有买了的一天才有；会安排的人买了、自己照点，不会少赚', () => {
   assert.ok(!('azhou' in harbor([FOGGY]).state));
   for (const base of [PAVILION_DAY5, PAVILION_DAY8]) {

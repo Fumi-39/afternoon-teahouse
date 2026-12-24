@@ -25,8 +25,8 @@ export const CH2_HINTS = {
   /** 第一碟糖藕放到出餐台上 */
   lotusKeep: '糖藕本来就是凉吃的，放着也不怕。',
   more: '先不付钱：她吃完还要再来一杯茶。',
-  boatPartial: '没装满也照价付钱，下趟再来。',
-  boatSkipped: '两条船都走了，下趟再挑。',
+  boatPartial: '没装满也照价付钱，只是没有赏钱。',
+  boatSkipped: '两条船都走了，没接也不要紧。',
   boatNotWanted: '这条船不要这个，看看牌上的图。',
   /** 空着手拿起了船牌 */
   cardHeld: '拿着船牌，点出餐台上的东西装船。',

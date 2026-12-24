@@ -63,6 +63,8 @@ export class RiverStage {
   handle(e: DayEvent): void {
     if (e.type === 'boatRevealed') this.fog.call(e.card, e.items);
     else if (e.type === 'boatAccepted') this.fog.accepted(e.card);
+    // 刚喊完就装满了：钱数、连击正好写在同一块地方，话先收起来
+    else if (e.type === 'boatPaid') this.fog.hush();
     else if (e.type === 'guestBoatComing') this.parts.fx.finish();
   }
 

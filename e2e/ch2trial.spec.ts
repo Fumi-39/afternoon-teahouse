@@ -13,7 +13,7 @@ import { PAVILION_SHOP_WORDS } from '../src/data/ch2/shop';
 import type { Ch2Shot } from './ch2Bot';
 import {
   COMMON_SHOTS, NORMAL, OLD_TRIAL_SAVE, PLUS, SE, TRIAL_SAVE, backToMap, closeCard, dirFor, enterDay, openTrial, pauseThen, playToEnd,
-  playStory, readSave, settleMap, shotMap, starsOn, tapPin, textsOf, trialSave, watchAll, type Play,
+  playStory, readSave, settleMap, shotMap, starsOn, tapPin, textsOf, trialSave, waitNote, watchAll, type Play,
 } from './ch2Play';
 import { expectNoProblems, findButton, tapButton, waitForScene } from './helpers';
 import { tapTopButton, waitTopButton } from './screensUtil';
@@ -119,7 +119,7 @@ test.describe(PLUS.name, () => {
     // 开头的剧情没看过：先放一遍，再到地图
     await openTrial(page, S, { save: old, key: OLD_TRIAL_SAVE, to: 'Story' });
     await playStory(page, 'c2-open', dir);
-    await waitTopButton(page, 'Map', /^好的$/);
+    await waitNote(page);
     await tapTopButton(page, 'Map', /^好的$/);
     await waitTopButton(page, 'Map', /^好的$/, false);
     const texts = await shotMap(page, S, join(dir, '00-map.png'));

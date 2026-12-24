@@ -104,6 +104,7 @@ export function storyDialog(scene: Phaser.Scene, lines: StoryLine[], onDone: () 
     services.audio.playSfx('button');
     if (i >= lines.length) {
       typing?.remove();
+      scene.tweens.killTweensOf(more);
       shade.destroy();
       box.destroy();
       speaker.destroy();
@@ -345,7 +346,7 @@ export function resultsPanel(scene: Phaser.Scene, o: ResultsOpts): void {
   const totalText = text(scene, lx + 170, y, '0 文', 24, { bold: true, color: COLOR.red }).setOrigin(1, 0.5);
   box.add(totalText);
   y += 60;
-  box.add(text(scene, lx, y, `招待了 ${r.servedCount} 位客人　最多连击 ${r.bestCombo} 位`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
+  box.add(text(scene, lx, y, `招待了 ${r.servedCount} 位客人　最多连击 ${r.bestCombo} ${r.boats ? '次' : '位'}`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));
   if (r.boats && r.boats.trips > 0) {
     y += 40;
     box.add(text(scene, lx, y, `来了 ${r.boats.trips} 趟船，装满了 ${r.boats.full} 趟`, 16, { color: COLOR.dim }).setOrigin(0.5, 0.5));

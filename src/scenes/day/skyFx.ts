@@ -79,6 +79,10 @@ function dye(scene: Phaser.Scene, art: PavilionArt, g: Gradient, dock: number): 
 const HOOD = { x: -40, y: -57 };
 const LAMP_K = 0.23;
 const LAMP_BELLY = 14;
+/** 河水的下沿（石栏杆的底边）：灯影长到这里为止，再往下是石板街 */
+const WATER_END = 400;
+/** 灯影从吃水线下面多远开始、拉长几倍（乘船的大小） */
+const LAMP_WATER = { down: 3, ky: 0.62 };
 /** 河上最多同时有几条船（这一趟两条、上一趟还没划远的两条） */
 export const MAX_BOATS = 4;
 
@@ -108,7 +112,10 @@ export class BoatLamp {
     const y = at.y + HOOD.y * k;
     this.lamp?.setPosition(x, y).setScale(LAMP_K * k).setTint(color).setDepth(depth).setVisible(true);
     this.halo.setPosition(x, y + LAMP_BELLY * k).setDisplaySize(this.size * k, this.size * k).setAlpha(lit).setDepth(depth + 0.01).setVisible(lit > 0);
-    this.water?.setPosition(x, at.y + 3 * k).setScale(0.8 * k, 0.62 * k).setAlpha(0.65 * lit).setDepth(depth - 0.01).setVisible(lit > 0);
+    if (!this.water) return;
+    const top = at.y + LAMP_WATER.down * k;
+    this.water.setPosition(x, top).setScale(0.8 * k, LAMP_WATER.ky * k).setAlpha(0.65 * lit).setDepth(depth - 0.01).setVisible(lit > 0);
+    this.water.setCrop(0, 0, this.water.width, Math.max(0, (WATER_END - top) / (LAMP_WATER.ky * k)));
   }
 
   hide(): void {

@@ -192,9 +192,13 @@ test('茶亭三页：升级、装修、老四样，每一页最下面都说留�
     tap(label);
     assert.deepEqual(goods(), ids, label);
     assert.equal(shown().filter((s) => s === OLD_SHOP_NOTE).length, 1, label);
-    assert.ok(has(label === '装修' ? WORDS.decorTab : WORDS.upgradeTab), label);
+    // 这份存档没打过第一章，老四样没带来：那一页说去哪里带
+    assert.ok(has({ 升级: WORDS.upgradeTab, 装修: WORDS.decorTab, 老四样: WORDS.oldHow }[label]!), label);
   }
   assert.equal(panel.tab(), 'carried');
+  // 带来了：就不说去哪里带了
+  shop('carried', true, { days: cleared(6), owned: [...CARRIED] });
+  assert.ok(has(WORDS.upgradeTab) && !has(WORDS.oldHow));
 });
 
 test('还没上架的写章内第几天，画面上不出现内部编号', () => {

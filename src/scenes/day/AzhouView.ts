@@ -173,11 +173,17 @@ export class AzhouView {
           this.plan('missed', AFTER_BOAT);
           break;
         }
-        this.fly = this.basket ? { card: e.card ?? 0, age: 0 } : null;
+        // 还没走过一半路船就走了：离船头太远，不扔，船头那只直接出现
+        this.fly = this.basket && this.p >= 0.5 ? { card: e.card ?? 0, age: 0 } : null;
         this.wave = AZHOU_WAVE_MS;
         this.carrying = false;
-        // 挥完手再走回炉边。还没走到埠头船就走了的，从半路折回来：走慢一点，和规则说他有空的时刻差得不多
-        if (this.tend && !this.stay) this.goTo(0, Math.max(0.5, this.p));
+        // 挥完手再走回炉边。还没走到埠头船就走了的，从半路折回来：走慢一点；再慢就像慢动作了，
+        // 剩下的时间多望一会儿船。回到炉边正好是规则说他有空的时刻
+        if (this.tend && !this.stay) {
+          const pace = Math.max(0.5, this.p);
+          this.wave += AZHOU_WALK_MS * (1 - this.p / pace);
+          this.goTo(0, pace);
+        }
         if (e.how === 'partial') this.plan('partial', AFTER_PARTIAL);
         // 正说着「装满了」：只挥手，不再多喊一句。
         // 靠岸以后才装满的，付钱和开船是同一刻：「齐啦，我拎去」还没轮到说，船已经走了，换成送船的那一句（钱数飘走才说，还照原来等的时间）

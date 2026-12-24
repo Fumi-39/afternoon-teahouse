@@ -1,7 +1,7 @@
 // 全游戏共用的两样东西：存档、声音。游戏开始时 initServices() 建一次，各个画面直接用。
 import { ch2Open, isTrial } from '../env';
 import { applyDayOutcome, createSaveStore, defaultSave, markSeen } from '../systems/save/saveStore';
-import { OLD_TRIAL_NAMES, storageNames } from '../systems/save/names';
+import { OLD_TRIAL_NAMES, TRIAL3_NAMES, storageNames } from '../systems/save/names';
 import { createAudioSystem } from '../systems/audio/audioSystem';
 import type { AudioSystem, MusicId } from '../systems/audio/types';
 import type { DayOutcome, SaveData, SaveStore } from '../systems/save/types';
@@ -9,7 +9,7 @@ import { SOUND_MANIFEST } from './sound';
 import type { ShopItem } from '../data/shop';
 import { CARRIED } from '../data/ch2/shop';
 import { buy, setOn } from './shop';
-import { dropOldBusy, fromOldTrial } from './trialSave';
+import { fromOldTrial, fromTrial3 } from './trialSave';
 
 interface Services {
   audio: AudioSystem;
@@ -43,16 +43,11 @@ export function initServices(): void {
   services.store = createSaveStore(undefined, undefined, storageNames(isTrial));
   services.save = services.store.load();
   if (isTrial && services.store.lastLoad === 'fresh') {
-    // 第一次进这一版试玩：把前两版的设置和升级搬过来，马上存（存过以后就不再是第一次了）
-    services.save = fromOldTrial(createSaveStore(undefined, undefined, OLD_TRIAL_NAMES).load());
+    // 第一次进这一版试玩：玩过第 3 版的接着用它的成绩和钱，只玩过前两版的搬设置和升级。马上存（存过以后就不再是第一次了）
+    const third = createSaveStore(undefined, undefined, TRIAL3_NAMES);
+    const save = third.load();
+    services.save = third.lastLoad === 'fresh' ? fromOldTrial(createSaveStore(undefined, undefined, OLD_TRIAL_NAMES).load()) : fromTrial3(save);
     persist();
-  } else if (isTrial) {
-    // 接着用第 3 版试玩的存档：只拿掉和第 8 天撞了编号的旧成绩（没有就不动，也不用存）
-    const cleaned = dropOldBusy(services.save);
-    if (cleaned !== services.save) {
-      services.save = cleaned;
-      persist();
-    }
   }
   const audio = createAudioSystem(SOUND_MANIFEST);
   services.audio = audio;

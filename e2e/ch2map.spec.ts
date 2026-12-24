@@ -8,8 +8,8 @@ import { PAVILION_DAYS, PAVILION_LABELS } from '../src/data/ch2/pavilionDays';
 import { CARRIED, OLD_SHOP_NOTE, PAVILION_SHOP, PAVILION_SHOP_WORDS as WORDS, SHOP2_INTRO } from '../src/data/ch2/shop';
 import { TRIAL_ROUND } from '../src/data/ch2/trialDays';
 import {
-  CH2_DAYS, PLUS, QUIET, SE, closeCard, dirFor, expectNoInnerNumbers, openTrial, pinsOn, playStory, readSave, scored, settleMap, shotMap, starsOn, tapPin,
-  textsOf, trialSave, watchAll, type Screen,
+  CH2_DAYS, PLUS, QUIET, SE, TRIAL3_SAVE, closeCard, dirFor, expectNoInnerNumbers, mapTakesTaps, openTrial, pinsOn, playStory, readSave, scored, settleMap, shotMap, starsOn, tapPin,
+  textsOf, trialSave, waitNote, watchAll, type Screen,
 } from './ch2Play';
 import { cardTexts, findInCard } from './dayBot';
 import { expectNoProblems, findButton, tapButton, tapGame, waitForScene } from './helpers';
@@ -21,9 +21,12 @@ test.describe.configure({ mode: 'parallel' });
 const labels = async (page: Page): Promise<string[]> => (await pinsOn(page)).map((p) => p.label).sort();
 const EIGHT = ['1', '2', '3', '4', '5', '6', '7', '8'];
 
+/** 地图里要停住的两个钟 */
+interface HeldMap { since: number; time: { paused: boolean }; events: { once(e: string, f: () => void): void } }
+
 /** 等一张说明出来，看写的是不是这一句，点「好的」 */
 async function readNote(page: Page, say: string): Promise<void> {
-  await waitTopButton(page, 'Map', /^好的$/);
+  await waitNote(page);
   expect((await textsOf(page, 'Map')).map((t) => t.replace(/\n/g, ''))).toContain(say);
   await tapTopButton(page, 'Map', /^好的$/);
   await waitTopButton(page, 'Map', /^好的$/, false);
@@ -252,8 +255,28 @@ test.describe(PLUS.name, () => {
       settings: { relaxed: false, musicVolume: 0.4, sfxVolume: 0.9 },
       seen: ['story-6', 'story-7', 'story-8', 'story-9', 'tut-6', 'tut-7', 'tut-8', 'tut-9', 'tut-13', 'ch2-boatFirst', 'ch2-boatTwo'], owned: [...CARRIED],
     });
-    await openTrial(page, S, { save: old, to: 'Story' });
+    await openTrial(page, S, { save: old, key: TRIAL3_SAVE, to: 'Story' });
+    // 一下一下点着看的人，说完最后一句多点的那一下：地图上那个地方正好是「小铺」，不该点开，说明要照样出来。
+    // 电脑忙的时候 0.75 秒一下就过了：地图一建好就把「多久以后接点击」「多久以后弹说明」两个钟都停住，点完再放开
+    await page.evaluate(() => {
+      const map = (window as unknown as { __game: { scene: { getScene(k: string): HeldMap } } }).__game.scene.getScene('Map');
+      map.events.once('create', () => {
+        map.since = Infinity;
+        map.time.paused = true;
+      });
+    });
     await playStory(page, 'c2-open', dir);
+    const shop = await findButton(page, 'Map', /^小铺$/);
+    expect(await mapTakesTaps(page), '刚到地图，还不接点击').toBe(false);
+    await tapGame(page, shop!.x, shop!.y);
+    await page.waitForTimeout(400);
+    await waitCover(page, 'Map', false);
+    expect(await textsOf(page, 'Map'), '小铺没有被点开').not.toContain(OLD_SHOP_NOTE);
+    await page.evaluate(() => {
+      const map = (window as unknown as { __game: { scene: { getScene(k: string): HeldMap } } }).__game.scene.getScene('Map');
+      map.since = performance.now();
+      map.time.paused = false;
+    });
     await readNote(page, MAP2_INTRO.say);
     await readNote(page, '咦，画上添了颜色！');
     const texts = await shotMap(page, S, join(dir, '01-map.png'));
@@ -270,13 +293,14 @@ test.describe(PLUS.name, () => {
     expect(save.settings).toEqual(old.settings);
     expect(save.owned).toEqual(old.owned);
     expect(save.seen, '「热闹」的教学记录也拿掉').not.toContain('tut-13');
+    expect(save.seen, '第 1 天的小对话重写过，再打时放一遍').not.toContain('story-6');
     expectNoProblems(problems);
   });
 
   test('只玩过「热闹」的旧存档：八天都还没玩过，不报错', async ({ page }) => {
     const problems = watchAll(page);
     const S = PLUS;
-    await openTrial(page, S, { save: trialSave({ wallet: 900, days: { 13: { bestStars: 2, bestTotal: 1068, plays: 1 } }, seen: [...QUIET, 'tut-13'] }) });
+    await openTrial(page, S, { key: TRIAL3_SAVE, save: trialSave({ wallet: 900, days: { 13: { bestStars: 2, bestTotal: 1068, plays: 1 } }, seen: [...QUIET, 'tut-13'] }) });
     const texts = await shotMap(page, S, join(dirFor(S, 'map-busy'), '01-map.png'));
     expect(texts).toContain('钱包里有 900 文');
     for (const no of EIGHT) expect(await starsOn(page, Number(no))).toBe(0);

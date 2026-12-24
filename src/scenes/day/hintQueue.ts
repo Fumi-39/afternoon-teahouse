@@ -169,6 +169,7 @@ export function tendGap(st: DayState): boolean {
   return idle.some(
     (item) =>
       st.customers.some((c) => c.phase === 'waiting' && n(c.order, item) > n(c.served, item)) ||
-      st.boat?.cards.some((c) => c.items.some((x, i) => x === item && !c.loaded[i])) === true,
+      // 船只看接下的那条（他去了埠头，一定接了一条）：没接的那条已经走了
+      st.boat?.cards.some((c, k) => k === st.boat?.accepted && c.items.some((x, i) => x === item && !c.loaded[i])) === true,
   );
 }

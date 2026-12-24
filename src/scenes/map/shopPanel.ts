@@ -259,7 +259,8 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
     const tight = pavilion ? 8 : 0;
     let y = rowY + bh / 2 + 18 - tight;
     const oldDecor = `摆出来的每一件装修，让每位付钱的客人多给 ${DECOR_TIP} 文小费；买过的可以收起来`;
-    const note = tab !== 'decor' ? WORDS.upgradeTab : pavilion ? WORDS.decorTab : oldDecor;
+    const notHere = tab === 'carried' && items.some((it) => shopStatus(it, services.save).state === 'locked');
+    const note = notHere ? WORDS.oldHow : tab !== 'decor' ? WORDS.upgradeTab : pavilion ? WORDS.decorTab : oldDecor;
     const noteText = text(scene, 0, y, note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     fitText(noteText, pw - 2 * inset - 40, 60);
     body.add(noteText);

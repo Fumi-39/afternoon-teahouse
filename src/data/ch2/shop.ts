@@ -41,6 +41,8 @@ export const SHOP2_INTRO = { seen: 'shop2-intro', say: '河边用的东西上架
 export const PAVILION_SHOP_WORDS = {
   /** 三页上面的说明；升级、老四样用同一句，和老店的也一样 */
   upgradeTab: '买下以后一直都在，用得上的日子里自己就用上了',
+  /** 老四样那一页，没带来的时候（只有试玩版会这样） */
+  oldHow: '关上小铺，点地图顶上的「四样升级」，就能带上',
   decorTab: `茶亭里每摆一件，每位付钱的客人多给 ${DECOR_TIP} 文小费`,
   /** 装修买过、摆着的时候写什么（老店的写「✓ 摆在店里」） */
   decorOn: '✓ 摆在茶亭',
