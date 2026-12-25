@@ -11,10 +11,10 @@ const page = read('trial-pages/pick/index.html');
 const picks = new Map([...read('tools/ch2_art.py').matchAll(/^ {4}"(e[23]-\d+[ab]?)": (\d+),/gm)].map((m) => [m[1], m[2]]));
 const items = [...page.matchAll(/<section class="item" id="(e[23]-\d+[ab]?)" data-no="(e[23]-\d+[ab]?)" data-name="([^"]+)" data-now="(\d+)">([\s\S]*?)<\/section>/g)]
   .map(([, id, no, name, now, body]) => ({ id, no, name, now, body }));
-/** 最新的一批：放在最上面，等 Fumi 挑 */
+/** 最新的一批：放在最上面 */
 const NEW = ['e3-25', 'e3-60', 'e3-66'];
 /** Fumi 自己换过号的：说明里不能还写「小克挑」 */
-const FUMI = ['e3-26', 'e3-27'];
+const FUMI = ['e3-25', 'e3-26', 'e3-27'];
 
 test('红框是游戏里用的号，每样正好一个；说明里写的也是这个号', () => {
   assert.equal(items.length, page.split('<section class="item"').length - 1, '有的没认出来');
