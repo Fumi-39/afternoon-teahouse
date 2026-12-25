@@ -36,7 +36,7 @@ export const ENDING_1: Ending = {
   afterDay: 5,
   chapter: '第一章',
   title: '老街小茶馆',
-  note: '第二章「河边茶亭」还在准备中',
+  note: '接下来：第二章「河边茶亭」',
   pages: [
     {
       // 傍晚，茶馆门口：外婆捧着紫砂壶站在台阶上，小满从门里探出身来迎她

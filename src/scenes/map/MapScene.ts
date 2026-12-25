@@ -1,14 +1,15 @@
 // 地图画面（天和天之间）：一章一张地图铺满屏幕，每一天是插在那一处上方的一枚圆印章（上面一排星星）。
 // 点印章弹出这一天的日卡（最好成绩、三档目标、「开门营业」）；还没开的印章是灰的、带一把小锁。
 // 下面一排：左边「回到门口」「设置」，右边「图鉴」「小铺」（有新东西时右上角一个「新」字）。剧情也各有一枚印章，点它再看一遍。
+// 第二章开了以后，顶上正中有一块牌子，来回换两章的地图。
 // 画的是哪一章，全照 src/data/chapters.ts 那张表。第一章是老街的鸟瞰图；第二章是一张没画完的写生，过一天上一块颜色（riverMap.ts）。
 // 转屏、工具栏伸缩时整页重排，开着的面板重排以后接着开（和标题画面一样的做法）。
 import Phaser from 'phaser';
-import { STORY_AGAIN, STORY_FIRST, mapNote } from '../../data/ch2/map';
-import { CHAPTERS, dayNo, type Chapter, type ChapterId, type StorySpot } from '../../data/chapters';
+import { BACK_TO_OLD_STREET, GO_TO_PAVILION, STORY_AGAIN, STORY_FIRST } from '../../data/ch2/map';
+import { CHAPTERS, chapterOpen, dayNo, visited, type Chapter, type ChapterId, type StorySpot } from '../../data/chapters';
 import type { MapSpot } from '../../data/map';
 import type { StoryId } from '../../data/stories';
-import { isDebug, isTrial } from '../../env';
+import { isDebug } from '../../env';
 import { planOf } from '../../game/dayPlans';
 import { dayCleared, newestDay } from '../../game/progress';
 import { addWallet, hasSeen, rememberSeen, services, shopReset } from '../../game/services';
@@ -19,14 +20,16 @@ import { newBadge, openModal, type Modal } from '../../ui/modal';
 import { COLOR, button, fitText, paper, paperInset, text } from '../../ui/widgets';
 import { noteDialog } from '../day/panels';
 import { openSettings, type SettingsPanel } from '../settingsPanel';
-import { trialBar } from '../trial/trialBar';
 import { dexNewCount, openDex, type DexPanel } from './dexPanel';
-import { SEAL_R, TAIL, mapLayout, pinCenter, spotAt, storyCenter, type MapLayout } from './mapLayout';
+import { SEAL_R, TAIL, chapterSign, mapLayout, pinCenter, spotAt, storyCenter, type MapLayout } from './mapLayout';
 import { bloom, paintedId, riverMap } from './riverMap';
 import { openShop, shopStartTab, type ShopPanel, type ShopTab } from './shopPanel';
 
 const FADE = { r: 0x3b, g: 0x26, b: 0x18 };
-/** 第二章：进来这么久以内不接点击。没有纸签的剧情说完直接回地图，一下一下点着看的人多点的那一下，正好会点开小铺 */
+/**
+ * 进来这么久以内不接点击（第二章，还有从第二章换过来的时候）。没有纸签的剧情说完直接回地图，一下一下点着看的人多点的那一下，
+ * 正好会点开小铺；两章换来换去的牌子在同一个地方，多点的那一下又换回去了
+ */
 const TAP_GUARD_MS = 750;
 
 type Open =
@@ -62,10 +65,10 @@ export class MapScene extends Phaser.Scene {
   /** 已经排好「过一会儿重画」了（不要每一帧都排一个） */
   private redrawQueued = false;
   /** 屏幕上方那一行小字提示（同时只留一行：连点灰印章时不叠成好几层） */
-  private hintText?: Phaser.GameObjects.Text;
+  private hintBar?: Phaser.GameObjects.Container;
   /** 第一次来时「过一会儿说一句怎么用」的计时（重排时先取消它） */
   private introTimer?: Phaser.Time.TimerEvent;
-  /** 这一次来已经说过画上的事了（添了颜色、是谁画的、画完了）：一次只说一句，下一句等下次来 */
+  /** 这一次来已经说过一句了（老街的「外婆要带你去看老茶亭」，写生上的添了颜色、是谁画的、画完了）：一次只说一句，下一句等下次来 */
   private noted = false;
   /** 什么时候进来的（performance.now） */
   private since = 0;
@@ -74,8 +77,8 @@ export class MapScene extends Phaser.Scene {
     super('Map');
   }
 
-  /** chapter 每次都要写明：不写的话，Phaser 会沿用上一次进来时的那一章 */
-  create(data: { chapter?: ChapterId } = {}): void {
+  /** chapter 每次都要写明：不写的话，Phaser 会沿用上一次进来时的那一章。hold：刚进来先不接点击（TAP_GUARD_MS） */
+  create(data: { chapter?: ChapterId; hold?: boolean } = {}): void {
     // 别的页面换上了新版本：地图和标题画面一样，是可以马上刷新的地方（src/systems/pwa/swap.ts）
     if (enterSafeStop()) return;
     this.ch = CHAPTERS[data.chapter ?? 1];
@@ -87,12 +90,12 @@ export class MapScene extends Phaser.Scene {
     this.dex = undefined;
     this.card = undefined;
     this.settings = undefined;
-    this.hintText = undefined;
+    this.hintBar = undefined;
     // Phaser 会重复用同一个场景对象：上一次的计时已经随场景关掉了，别再拿它去删
     this.introTimer = undefined;
     // 过一会儿由 update 放开。不用计时器：转屏重排会把计时器都删掉，那就一直点不了了
     this.since = performance.now();
-    this.input.enabled = !this.ch.map.painted;
+    this.input.enabled = !(this.ch.map.painted || data.hold);
     this.build();
     this.scale.on('resize', this.rebuild, this);
     this.events.once('shutdown', () => {
@@ -120,37 +123,44 @@ export class MapScene extends Phaser.Scene {
       this.paintLater();
       return;
     }
-    this.introTimer = this.time.delayedCall(450, () => {
+    const tell = () => {
       this.introTimer = undefined;
-      if (this.leaving || this.isPanelOpen() || hasSeen(seen)) return;
+      if (this.leaving || hasSeen(seen)) return;
+      // 手快，已经点开了小卡、小铺：等关上（小铺还要等整页重画完）再说，和 sayNote 一样
+      if (this.isPanelOpen() || this.dirty) {
+        this.introTimer = this.time.delayedCall(450, tell);
+        return;
+      }
       noteDialog(this, say, () => {
         rememberSeen(seen);
         this.paintLater();
       });
-    });
+    };
+    this.introTimer = this.time.delayedCall(450, tell);
   }
 
-  /** 第二章：刚过的那几天，颜色在画上慢慢晕开，晕完说一句话 */
+  /** 有话就说一句；第二章先让刚过的那几天，颜色在画上慢慢晕开，晕完再说 */
   private paintLater(): void {
     this.introTimer = undefined;
-    if (!this.ch.map.painted || this.leaving) return;
-    // 试玩版一打开就到地图：加载画面（index.html 的 #boot）还没淡完，等它走了再晕，不然晕完了玩家都没看到
-    if (document.getElementById('boot')) {
-      this.introTimer = this.time.delayedCall(200, () => this.paintLater());
-      return;
-    }
-    const days = this.clearedDays().filter((d) => !hasSeen(paintedId(d)));
+    if (this.leaving) return;
+    const days = this.ch.map.painted ? this.clearedDays().filter((d) => !hasSeen(paintedId(d))) : [];
     // 'front'：地图的图没进来，没有东西可晕
     if (days.length > 0 && this.map.texture.key !== 'front') bloom(this.map, this.ML, days, () => this.sayNote());
     else this.introTimer = this.time.delayedCall(450, () => this.sayNote());
   }
 
-  /** 画上的事说一句（src/data/ch2/map.ts 的 mapNote）；点「好的」才记成看过 */
+  /** 说一句（src/data/chapters.ts 每一章的 note）；点「好的」才记成看过 */
   private sayNote(): void {
     this.introTimer = undefined;
-    if (this.leaving || this.isPanelOpen() || this.noted) return;
-    const note = mapNote(services.save.days, services.save.seen);
+    if (this.leaving || this.noted) return;
+    const note = this.ch.note(services.save.days, services.save.seen);
     if (!note) return;
+    // 一进来就点开了小卡、设置：等关上了再说，不然这一次就漏掉了。
+    // 刚在小铺买了东西：等整页重画完再说，不然刚弹出来的纸会被一起删掉，闪一下
+    if (this.isPanelOpen() || this.dirty) {
+      this.introTimer = this.time.delayedCall(450, () => this.sayNote());
+      return;
+    }
     noteDialog(this, note.say, () => {
       rememberSeen(note.seen);
       this.noted = true;
@@ -183,7 +193,7 @@ export class MapScene extends Phaser.Scene {
     this.dex = undefined;
     this.card = undefined;
     this.settings = undefined;
-    this.hintText = undefined;
+    this.hintBar = undefined;
     this.tweens.killAll();
     this.time.removeAllEvents();
     // 排好的「过一会儿重画」也一起删掉了；dirty 还在的话，下一帧会再排
@@ -195,7 +205,8 @@ export class MapScene extends Phaser.Scene {
     else if (reopen?.kind === 'day') this.openDayCard(reopen.day, false);
     else if (reopen?.kind === 'story') this.openStoryCard(reopen.id, false);
     else if (reopen?.kind === 'settings') this.openSettingsPanel();
-    else this.introLater();
+    // 面板接着开的也要排：话还没说的，等面板关上再说
+    this.introLater();
   }
 
   /** 整页画一遍（买了东西、看了图鉴以后也重画，按钮上的「新」字跟着变） */
@@ -232,13 +243,13 @@ export class MapScene extends Phaser.Scene {
     wallet.setPosition(chapter.x, chapter.y + chapter.height + 6);
     plate.add([chapter, wallet]);
 
-    // 每一天的印章（前一天拿到星星才开，docs/rules.md 第 7 节；试玩版一开始就全开着，给 Fumi 挑着看）；还有这一章的剧情
+    // 每一天的印章（前一天拿到星星才开，docs/rules.md 第 7 节）；还有这一章的剧情
     const days = services.save.days;
     const newest = newestDay(days, ch.first, ch.last);
     for (let d = ch.first; d <= ch.last; d++) {
       const spot = ch.map.spots[d];
       if (!spot || !planOf(d)) continue;
-      this.dayPin(d, spot, isTrial || d <= newest, d === newest && !dayCleared(days, d), newest);
+      this.dayPin(d, spot, d <= newest, d === newest && !dayCleared(days, d), newest);
     }
     for (const s of ch.stories) {
       if (s.after === null ? hasSeen(s.id) : dayCleared(days, s.after)) this.storyPin(s);
@@ -253,11 +264,8 @@ export class MapScene extends Phaser.Scene {
     const wide = bh * 2.8 * f;
     const narrow = bh * 2.1 * f;
     let left = safe.left;
-    // 试玩版没有标题画面，回不去
-    if (!isTrial) {
-      button(this, left + wide / 2, by, { kind: 'paper', label: '回到门口', w: wide, h: bh, pt: 18, onTap: () => this.go('Title') }).setDepth(50);
-      left += wide + GAP;
-    }
+    button(this, left + wide / 2, by, { kind: 'paper', label: '回到门口', w: wide, h: bh, pt: 18, onTap: () => this.go('Title') }).setDepth(50);
+    left += wide + GAP;
     // 设置（轻松模式、音量）：v0.4.3 起天和天之间待在地图上，不用绕回门口才能开（复查时发现的）
     button(this, left + narrow / 2, by, {
       kind: 'paper', label: '设置', w: narrow, h: bh, pt: 18, onTap: () => this.openSettingsPanel(),
@@ -272,9 +280,22 @@ export class MapScene extends Phaser.Scene {
     if (buyableCount(services.save, ch.pavilion) > 0) newBadge(this, shopX + wide / 2 - 34, by - bh / 2 + 2).setDepth(51);
     if (dexNewCount(ch.dex) > 0) newBadge(this, dexX + wide / 2 - 34, by - bh / 2 + 2).setDepth(51);
 
-    if (isTrial) trialBar(this, safe.left + plateW, () => this.refreshBehind());
-    // 试玩版顶上正中是「带上 / 不带」，调试的按钮让到它下面
-    if (isDebug) this.debugTools(safe.top + (isTrial ? 130 : 0));
+    // 第二章开了：顶上正中一块牌子，来回换两章的地图
+    const twoChapters = chapterOpen(2, days);
+    if (twoChapters) this.chapterSwitch(safe.left + plateW, safe.top, bh);
+    // 调试的按钮让到牌子下面
+    if (isDebug) this.debugTools(safe.top + (twoChapters ? 130 : 0));
+  }
+
+  /** 去另一章的牌子。去第二章的是木牌，还没去过时带「新」字；去要先过那道门（图可能还没下完，scenes/ChapterGate.ts） */
+  private chapterSwitch(plateRight: number, top: number, bh: number): void {
+    const at = chapterSign(this.scale.width, plateRight, top, bh);
+    const there = this.ch.id === 1;
+    button(this, at.x, at.y, {
+      kind: there ? 'wood' : 'paper', label: there ? GO_TO_PAVILION : BACK_TO_OLD_STREET, w: at.w, h: at.h, pt: 20,
+      onTap: () => (there ? this.go('Gate') : this.go('Map', { chapter: 1, hold: true })),
+    }).setDepth(50);
+    if (there && !visited(2, services.save.seen)) newBadge(this, at.x + at.w / 2 - 12, at.y - at.h / 2 + 20).setDepth(51);
   }
 
   /** 要插印章的每一处：每一天的，和剧情的 */
@@ -439,7 +460,9 @@ export class MapScene extends Phaser.Scene {
     y += place.height + 16;
     const stars = text(this, 0, y, starLine(rec?.bestStars ?? 0), 34, { bold: true, color: COLOR.gold, stroke: COLOR.ink, strokePx: 8 }).setOrigin(0.5, 0);
     y += stars.height + 6;
-    const best = text(this, 0, y, rec && rec.plays > 0 ? `最好的一次赚了 ${rec.bestTotal} 文` : '还没玩过', 18).setOrigin(0.5, 0);
+    // 有星却一文没赚过：试玩版「跳过第一章」记的（正式版里拿一颗星至少要赚到目标）
+    const played = !!rec && rec.plays > 0 && !(rec.bestStars > 0 && rec.bestTotal === 0);
+    const best = text(this, 0, y, played ? `最好的一次赚了 ${rec.bestTotal} 文` : '还没玩过', 18).setOrigin(0.5, 0);
     y += best.height + 10;
     const [one, two, three] = info.plan.targets;
     const goal = text(this, 0, y, `目标　一星 ${one} 文　二星 ${two} 文　三星 ${three} 文`, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
@@ -483,27 +506,29 @@ export class MapScene extends Phaser.Scene {
     }
   }
 
-  /** 屏幕上方一行小字提示，两秒后自己消失；新的出来时旧的先收掉 */
+  /** 屏幕上方一行小字提示，两秒后自己消失；新的出来时旧的先收掉。字下面垫一条深色的底：第二章的地图上，这里正好有印章和星星 */
   private hint(msg: string): void {
-    if (this.hintText) {
-      this.tweens.killTweensOf(this.hintText);
-      this.hintText.destroy();
+    if (this.hintBar) {
+      this.tweens.killTweensOf(this.hintBar);
+      this.hintBar.destroy();
     }
     const safe = safeAreaInGame(this.game.canvas);
-    const t = text(this, this.scale.width / 2, safe.top + 150, msg, 18, { bold: true, color: COLOR.cream, stroke: COLOR.ink, strokePx: 7 })
-      .setOrigin(0.5)
-      .setDepth(60);
-    this.hintText = t;
+    const t = text(this, 0, 0, msg, 18, { bold: true, color: COLOR.cream }).setOrigin(0.5);
+    const w = t.width + 56;
+    const h = t.height + 22;
+    const back = this.add.graphics().fillStyle(COLOR.inkN, 0.9).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const bar = this.add.container(this.scale.width / 2, safe.top + 150, [back, t]).setDepth(60);
+    this.hintBar = bar;
     this.tweens.add({
-      targets: t, alpha: 0, delay: 1800, duration: 400,
+      targets: bar, alpha: 0, delay: 1800, duration: 400,
       onComplete: () => {
-        t.destroy();
-        if (this.hintText === t) this.hintText = undefined;
+        bar.destroy();
+        if (this.hintBar === bar) this.hintBar = undefined;
       },
     });
   }
 
-  private go(scene: 'Title' | 'Day' | 'Story', data?: object): void {
+  private go(scene: 'Title' | 'Map' | 'Gate' | 'Day' | 'Story', data?: object): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(350, FADE.r, FADE.g, FADE.b);

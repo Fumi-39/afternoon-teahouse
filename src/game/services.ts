@@ -1,15 +1,15 @@
 // 全游戏共用的两样东西：存档、声音。游戏开始时 initServices() 建一次，各个画面直接用。
-import { ch2Open, isTrial } from '../env';
+import { isTrial } from '../env';
+import { LAST_DAY } from '../data/days';
 import { applyDayOutcome, createSaveStore, defaultSave, markSeen } from '../systems/save/saveStore';
-import { OLD_TRIAL_NAMES, TRIAL3_NAMES, storageNames } from '../systems/save/names';
+import { storageNames } from '../systems/save/names';
 import { createAudioSystem } from '../systems/audio/audioSystem';
-import type { AudioSystem, MusicId } from '../systems/audio/types';
+import type { AudioSystem } from '../systems/audio/types';
 import type { DayOutcome, SaveData, SaveStore } from '../systems/save/types';
 import { SOUND_MANIFEST } from './sound';
 import type { ShopItem } from '../data/shop';
-import { CARRIED } from '../data/ch2/shop';
+import { dayCleared } from './progress';
 import { buy, setOn } from './shop';
-import { fromOldTrial, fromTrial3 } from './trialSave';
 
 interface Services {
   audio: AudioSystem;
@@ -39,26 +39,18 @@ export const services: Services = {
 };
 
 export function initServices(): void {
-  // 第二章的试玩版和正式的游戏在同一个网站下面，存档只靠名字分开：试玩版用自己的一套，绝不碰妈妈的存档
+  // 试玩版和正式的游戏在同一个网站下面，存档只靠名字分开：试玩版用自己的一套，绝不碰妈妈的存档
   services.store = createSaveStore(undefined, undefined, storageNames(isTrial));
   services.save = services.store.load();
-  if (isTrial && services.store.lastLoad === 'fresh') {
-    // 第一次进这一版试玩：玩过第 3 版的接着用它的成绩和钱，只玩过前两版的搬设置和升级。马上存（存过以后就不再是第一次了）
-    const third = createSaveStore(undefined, undefined, TRIAL3_NAMES);
-    const save = third.load();
-    services.save = third.lastLoad === 'fresh' ? fromOldTrial(createSaveStore(undefined, undefined, OLD_TRIAL_NAMES).load()) : fromTrial3(save);
-    persist();
-  }
   const audio = createAudioSystem(SOUND_MANIFEST);
   services.audio = audio;
   audio.init();
   audio.setMusicVolume(services.save.settings.musicVolume);
   audio.setSfxVolume(services.save.settings.sfxVolume);
-  // 音效先下（小，马上要用）；音乐按「标题 → 营业 → 休息 → 第二章」的顺序在后台慢慢下（试玩版里没有老店，不下老店的营业曲）。
-  // 分两次排：preload 一次里是先排音乐、再排音效，同时只下两个，音效会被四首音乐堵在后面（Astra 审查 D7 第 12 条）
+  // 音效先下（小，马上要用）；音乐按「标题 → 营业 → 休息 → 第二章」的顺序在后台慢慢下。
+  // 分两次排：preload 一次里是先排音乐、再排音效，同时只下两个，音效会被音乐堵在后面（Astra 审查 D7 第 12 条）
   audio.preload([], Object.keys(SOUND_MANIFEST.sfx) as (keyof typeof SOUND_MANIFEST.sfx)[]);
-  const songs: MusicId[] = isTrial ? ['title', 'rest'] : ['title', 'business', 'rest'];
-  audio.preload(ch2Open ? [...songs, 'riverside', 'lanterns'] : songs, []);
+  audio.preload(['title', 'business', 'rest', 'riverside', 'lanterns'], []);
 }
 
 /** 写进手机；写不进去（无痕模式、存储满了）也不影响玩，只是下次打开不记得 */
@@ -115,14 +107,23 @@ export function shopReset(): void {
   persist();
 }
 
+/** 跳过第一章时给的钱：大约是一般手速打完五天的收入（docs/rules.md 第 10 节的机器人试玩） */
+const SKIP_WALLET = 2000;
+
+/** 能不能「跳过第一章」：只有试玩版能，第 5 天拿到过星就用不着了 */
+export const canSkipChapter1 = (): boolean => isTrial && !dayCleared(services.save.days, LAST_DAY);
+
 /**
- * 第二章的试玩版：带着老店的这几样去营业（不花钱、不管上没上架；给空的就是都不带），马上存进试玩版自己的存档。
- * 只加减从老店带过来的那四样（CARRIED）：在茶亭小铺里花钱买的、关掉的「阿舟看火」都不动。正式的游戏里什么都不做
+ * 试玩版标题上的「跳过第一章」：当作五天都打过了（没拿到过星的天各记一颗，打过的成绩不动），给一笔钱，马上存进试玩版自己的存档。
+ * 接第二章的地方才好试，不用每次先打五天。正式的游戏里什么都不做
  */
-export function setTrialOwned(ids: readonly string[]): void {
-  if (!isTrial) return;
-  const { owned, off } = services.save;
-  const others = (list: string[]) => list.filter((id) => !CARRIED.includes(id));
-  services.save = { ...services.save, owned: [...others(owned), ...ids], off: others(off) };
+export function skipChapter1(): void {
+  if (!canSkipChapter1()) return;
+  const days = { ...services.save.days };
+  for (let d = 1; d <= LAST_DAY; d++) {
+    const before = days[String(d)];
+    if (!dayCleared(days, d)) days[String(d)] = { bestStars: 1, bestTotal: before?.bestTotal ?? 0, plays: Math.max(1, before?.plays ?? 0) };
+  }
+  services.save = { ...services.save, days, wallet: services.save.wallet + SKIP_WALLET };
   persist();
 }

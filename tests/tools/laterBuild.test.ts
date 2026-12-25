@@ -79,7 +79,7 @@ test('真实 Vite 构建把后台小音乐独立输出，普通素材和小图�
   t.diagnostic(sizes.split(/\r?\n/).filter(line => /^(游戏总计|第一次能玩的下载量)/.test(line)).join('\n'));
 });
 
-test('第二章的图、插图、音乐：正式的游戏里一个都不带；试玩版里图一打开就下，插图和音乐在后台下', (t) => {
+test('第二章的图、插图、音乐：正式版、试玩版都带着，都在后台下，不进第一次的下载；一模一样的两张只打包一份', (t) => {
   const fixture = mkdtempSync(join(process.env.TEAHOUSE_C2B_FIXTURES ?? tmpdir(), 'teahouse-ch2-vite-'));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const later = join(fixture, 'src', 'assets', 'later');
@@ -87,6 +87,10 @@ test('第二章的图、插图、音乐：正式的游戏里一个都不带；�
   mkdirSync(join(fixture, 'public'));
   writeFileSync(join(later, 'story', 'scene.webp'), 'ch1-story');
   writeFileSync(join(later, 'ch2', 'river.webp'), 'ch2-image');
+  // 内容一样的两张，Vite 只打包一份，放哪边看文件名的先后（这里是第一次要用的那边）。真的素材里不许有这样的两份，见 sameAsset.test.ts
+  mkdirSync(join(fixture, 'src', 'assets', 'day'));
+  writeFileSync(join(fixture, 'src', 'assets', 'day', 'bowl.webp'), 'same-bowl'.repeat(1000));
+  writeFileSync(join(later, 'ch2', 'bowl_again.webp'), 'same-bowl'.repeat(1000));
   writeFileSync(join(later, 'ch2', 'story', 'c2_bridge.webp'), 'ch2-story');
   writeFileSync(join(later, 'ch2', 'music', 'river_a.mp3'), 'ch2-music');
   // 试玩版的首页要改这几处（vite.config.ts 的 trialPage）
@@ -102,19 +106,11 @@ test('第二章的图、插图、音乐：正式的游戏里一个都不带；�
   writeFileSync(join(fixture, 'public', 'manifest.webmanifest'), '{}');
   mkdirSync(join(fixture, 'public', 'icons'));
   for (const size of [180, 192]) writeFileSync(join(fixture, 'public', 'icons', `icon-${size}.png`), 'icon');
-  // 和真的一样：开关在另一个文件里转了一手（src/env.ts），几个 glob 有的套在条件里、有的在外面（src/game/images.ts、sound.ts）
-  writeFileSync(join(fixture, 'src', 'env.ts'), [
-    "export const isTrial = import.meta.env.MODE.startsWith('trial');",
-    'export const ch2Open = isTrial;',
-  ].join('\n'));
-  const glob = (pattern: string) => `import.meta.glob('./assets/later/${pattern}', { eager: true, query: '?url', import: 'default' })`;
+  // 和真的一样的几个 glob（src/game/images.ts、sound.ts）
+  const glob = (pattern: string) => `import.meta.glob('./assets/${pattern}', { eager: true, query: '?url', import: 'default' })`;
   writeFileSync(join(fixture, 'src', 'main.ts'), [
-    "import { ch2Open } from './env';",
-    `const first = ${glob('story/*.webp')};`,
-    `const images = ${glob('ch2/*.webp')};`,
-    `const story = ch2Open ? ${glob('ch2/story/c2_*.webp')} : {};`,
-    `const music = ch2Open ? ${glob('ch2/music/*.mp3')} : {};`,
-    'export const all = { ...first, ...(ch2Open ? Object.fromEntries(Object.entries(images)) : {}), ...story, ...music };',
+    `const all = { ...${glob('day/*.webp')}, ...${glob('later/story/*.webp')}, ...${glob('later/ch2/*.webp')},`,
+    `  ...${glob('later/ch2/story/c2_*.webp')}, ...${glob('later/ch2/music/*.mp3')} };`,
     'document.title = JSON.stringify(all);',
   ].join('\n'));
 
@@ -125,6 +121,11 @@ test('第二章的图、插图、音乐：正式的游戏里一个都不带；�
       .map((name) => name.replaceAll('\\', '/').replace(/-[A-Za-z0-9_-]{8}(?=\.\w+$)/, ''));
     return names.filter((name) => /\.(webp|mp3)$/.test(name)).sort();
   };
-  assert.deepEqual(built('release'), ['later/scene.webp']);
-  assert.deepEqual(built('trial'), ['later/c2_bridge.webp', 'later/river_a.mp3', 'later/scene.webp', 'river.webp']);
+  for (const mode of ['release', 'trial']) {
+    const files = built(mode);
+    const bowl = files.filter((name) => /bowl/.test(name));
+    assert.equal(bowl.length, 1, mode);
+    assert.ok(!bowl[0].startsWith('later/'), `${mode}：${bowl[0]} 第一次就要用，不能算后台的`);
+    assert.deepEqual(files.filter((name) => !bowl.includes(name)), ['later/c2_bridge.webp', 'later/river.webp', 'later/river_a.mp3', 'later/scene.webp'], mode);
+  }
 });

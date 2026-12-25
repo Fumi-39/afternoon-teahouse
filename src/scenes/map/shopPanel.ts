@@ -259,8 +259,7 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
     const tight = pavilion ? 8 : 0;
     let y = rowY + bh / 2 + 18 - tight;
     const oldDecor = `摆出来的每一件装修，让每位付钱的客人多给 ${DECOR_TIP} 文小费；买过的可以收起来`;
-    const notHere = tab === 'carried' && items.some((it) => shopStatus(it, services.save).state === 'locked');
-    const note = notHere ? WORDS.oldHow : tab !== 'decor' ? WORDS.upgradeTab : pavilion ? WORDS.decorTab : oldDecor;
+    const note = tab !== 'decor' ? WORDS.upgradeTab : pavilion ? WORDS.decorTab : oldDecor;
     const noteText = text(scene, 0, y, note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     fitText(noteText, pw - 2 * inset - 40, 60);
     body.add(noteText);
@@ -317,10 +316,7 @@ export function openShop(scene: Phaser.Scene, onChange: () => void, startTab: Sh
       fitText(t, cw - 24, 80);
       c.add(t);
     };
-    if (st.state === 'locked' && pavilion && CARRIED.includes(it.id)) {
-      // 老四样上架看第一章的成绩，只有试玩版会没有：那里不卖，带不带由顶上的开关管，写价钱、写第几天都不对
-      say(WORDS.oldLocked, COLOR.dim);
-    } else if (st.state === 'locked') {
+    if (st.state === 'locked') {
       say(`${it.price} 文`, COLOR.dim);
       const t = text(scene, 0, btnY, breakLines(`过了第 ${dayNo(it.afterDay)} 天上架`, cw > 300 ? 1 : 2), 16, { color: COLOR.dim }).setOrigin(0.5);
       fitText(t, cw - 24, bh);

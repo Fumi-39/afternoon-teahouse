@@ -4,9 +4,11 @@
 // 用调试版（?debug=1）：要从 window.__game 读出按钮在哪里才点得准，营业画面上还有调试用的「打烊」按钮。
 // 给人看的截图在 e2e-shots/saves/。
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize, relative, resolve, sep } from 'node:path';
+import { GO_TO_PAVILION, PAVILION_NEWS } from '../src/data/ch2/map';
 import { SAVE_VERSION, type SaveData } from '../src/systems/save/types';
 import {
   BACKUP_KEY,
@@ -715,6 +717,11 @@ interface UpdateServer {
   version: 1 | 2;
   /** 放出去过几次第 2 版的 sw.js */
   v2Served: number;
+  /**
+   * 第 2 版里改了名的图：[第 1 版的文件名, 第 2 版的文件名]，平常是空的。
+   * 第 1 版上它们一直下不下来（500），换成第 2 版以后旧名字就没有了（404）
+   */
+  moved: Array<[string, string]>;
   oldCache: string;
   newCache: string;
 }
@@ -727,7 +734,20 @@ async function startUpdateServer(): Promise<UpdateServer> {
   const newCache = `${oldCache}-e2e`;
   // 「新版本」：缓存名换了（像真的发布了新版一样），末尾多一行注释
   const sw2 = `${sw1.replace(m[0], `const CACHE_NAME = "${newCache}";`)}\n// e2e：假装发布了新版本\n`;
-  const state: UpdateServer = { server: undefined as unknown as Server, version: 1, v2Served: 0, oldCache, newCache };
+  const state: UpdateServer = { server: undefined as unknown as Server, version: 1, v2Served: 0, moved: [], oldCache, newCache };
+  /** 换成第 2 版的文件名 */
+  const rename = (text: string): string => state.moved.reduce((t, [from, to]) => t.replaceAll(from, to), text);
+  const sum = (data: string | Buffer): string => createHash('sha256').update(data).digest('base64');
+  /** 第 2 版的 sw.js：清单里的文件名换掉，写着这些文件名的脚本内容也变了，摘要跟着换 */
+  const secondSw = async (): Promise<string> => {
+    let text = rename(sw2);
+    if (state.moved.length === 0) return text;
+    for (const name of (await readdir(join(DIST, 'assets'))).filter((n) => n.endsWith('.js'))) {
+      const js = await readFile(join(DIST, 'assets', name), 'utf8');
+      if (rename(js) !== js) text = text.replace(sum(js), sum(rename(js)));
+    }
+    return text;
+  };
   state.server = createServer((req, res) => {
     void (async () => {
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
@@ -739,12 +759,17 @@ async function startUpdateServer(): Promise<UpdateServer> {
         if (state.version === 2) state.v2Served++;
         return void res
           .writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' })
-          .end(state.version === 2 ? sw2 : sw1);
+          .end(state.version === 2 ? await secondSw() : sw1);
       }
+      const name = rel.slice(rel.lastIndexOf('/') + 1);
+      if (state.moved.some(([from]) => from === name)) return void res.writeHead(state.version === 1 ? 500 : 404).end();
+      const real = state.moved.find(([, to]) => to === name);
+      if (real) rel = rel.replace(real[1], real[0]);
       const file = normalize(join(DIST, rel));
       if (!file.startsWith(DIST)) return void res.writeHead(403).end();
       try {
-        const body = await readFile(file);
+        let body = await readFile(file);
+        if (state.version === 2 && state.moved.length > 0 && file.endsWith('.js')) body = Buffer.from(rename(body.toString('utf8')));
         res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'max-age=600' }).end(body);
       } catch {
         res.writeHead(404).end();
@@ -771,6 +796,7 @@ test.describe('有新版本', () => {
     // 每一条都从「网站上还是旧版」开始
     srv.version = 1;
     srv.v2Served = 0;
+    srv.moved = [];
   });
 
   // v0.5.0 修好的问题（帮手找到的）：第一次打开、手机正忙的时候，离线缓存第一次装好、接管页面，
@@ -918,5 +944,47 @@ test.describe('有新版本', () => {
       .toContain('✓ 已经可以没网玩了');
     await shot(page, '6-换成新版本以后.png');
     expectNoProblems(problems);
+  });
+
+  test('第二章的图还没下完，网站换了新版、旧图没有了：去第二章说「游戏刚更新过」，点一下「重新打开」就换成新版，进得去，存档不丢', async ({ page }) => {
+    test.setTimeout(240_000);
+    const later = await readdir(join(DIST, 'assets', 'later'));
+    srv.moved = ['boat_a', 'map2', 'river_back'].map((n) => {
+      const from = later.find((f) => f.startsWith(`${n}-`) && f.length === `${n}-12345678.webp`.length);
+      if (!from) throw new Error(`打包文件夹里没有 ${n}`);
+      return [from, `${n}-E2eMoved.webp`];
+    });
+    const done = { bestStars: 3, bestTotal: 300, plays: 1 } as const;
+    const preset = makeSave({
+      wallet: 520, days: { '1': done, '2': done, '3': done, '4': done, '5': done }, seen: [...SEEN, 'ending-5', PAVILION_NEWS.seen],
+    });
+    await openGame(page, { ...HOME, save: preset });
+    await waitForScene(page, 'Title');
+    await expect
+      .poll(() => sceneTexts(page, 'Title'), { message: '有三张图下不下来，标题上应该说还在下', timeout: 120_000, intervals: [1000] })
+      .toContain('音乐和第二章还在下载\n没网先玩第一章');
+
+    // 游戏一直开着，网站换了新版
+    srv.version = 2;
+    const toGate = async (): Promise<void> => {
+      await tapSteady(page, 'Title', '继续营业');
+      await waitForScene(page, 'Map');
+      await tapSteady(page, 'Map', GO_TO_PAVILION);
+    };
+    await toGate();
+    await expect
+      .poll(() => sceneTexts(page, 'Gate'), { message: '门上应该说游戏刚更新过', timeout: 60_000 })
+      .toContain('游戏刚更新过，请点「重新打开」');
+    await shot(page, '6-旧图没有了.png');
+    const reloaded = page.waitForEvent('load', { timeout: 60_000 });
+    await tapSteady(page, 'Gate', '重新打开');
+    await reloaded;
+    await waitForScene(page, 'Title');
+    // 点一次就是新版了：不是又打开老版本、再停在门口
+    await expect.poll(async () => Object.keys(await cacheContents(page)).filter((n) => !n.endsWith('-retry')), { message: '应该换成新版的离线缓存' }).toEqual([srv.newCache]);
+    expect(await findButton(page, 'Title', '有新版本')).toBeNull();
+    expect(await readSave(page)).toEqual(preset);
+    await toGate();
+    await waitForScene(page, 'Story');
   });
 });

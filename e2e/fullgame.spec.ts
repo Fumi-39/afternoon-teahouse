@@ -1,9 +1,9 @@
-// 从标题一直玩到第 5 天的剧情结束（初版完成标准第一条：「没有卡住，也没有报错」）。
+// 从标题一直玩到第 5 天的剧情结束，再从最后的纸签去第二章（初版完成标准第一条：「没有卡住，也没有报错」）。
 // WebKit、iPhone 15 Plus 横屏、当作从桌面图标打开、存档清空、?debug=1；只靠手指点（page.touchscreen.tap）推进：
 // 营业画面由 e2e/dayBot.ts 的机器人看状态决定点哪里；对话、按钮、地图、小铺、图鉴、结尾剧情都是点画面上的东西。
 // 调试版只用了「×1」快进（切到 ×4），没有点「打烊」、没有加钱。
 // 中间：第 2 天后回地图逛小铺（买一样，第 3 天营业时马上用上）、翻图鉴；第 4 天后刷新页面（退出再打开），存档还在。
-// 截图存到 e2e-shots/fullgame/（每天营业中一张、结算一张、结尾剧情两张），每次跑覆盖。
+// 截图存到 e2e-shots/fullgame/（每天营业中一张、结算一张、结尾剧情两张、第二章的开头和地图），每次跑覆盖。
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +18,8 @@ import {
   watchProblems,
 } from './helpers';
 import { cardTexts, findInCard, mapPins, playDay, readDay, readSave, sceneTexts, type DayRun, type MapPin } from './dayBot';
+import { playStory, waitMap, waitNote } from './ch2Play';
+import { BACK_TO_OLD_STREET } from '../src/data/ch2/map';
 import { SHOP } from '../src/data/shop';
 import { DEX } from '../src/data/dex';
 import { DAYS } from '../src/data/days';
@@ -153,7 +155,7 @@ function describeRun(r: DayRun): string {
   );
 }
 
-test('从标题一直玩到第 5 天的结尾剧情：只靠手指点，不卡住、不报错，每天至少一星，存档、小铺、图鉴、刷新都正常', async ({ page }, testInfo) => {
+test('从标题一直玩到第 5 天的结尾剧情，再去第二章的地图、回老街：只靠手指点，不卡住、不报错，每天至少一星，存档、小铺、图鉴、刷新都正常', async ({ page }, testInfo) => {
   // 量过：×4 快进下一天真实时间约 30～40 秒，整条跑完约 3.5 分钟（地图、小铺、刷新、结尾剧情都算上）；留足余量
   test.setTimeout(10 * 60_000);
   rmSync(SHOTS, { recursive: true, force: true });
@@ -311,7 +313,7 @@ test('从标题一直玩到第 5 天的结尾剧情：只靠手指点，不卡�
     await play(5);
   });
 
-  await test.step('「看结尾 ▶」：结尾剧情一句一句点完，到「完」，回到地图，地图上有「结尾」', async () => {
+  await test.step('「看结尾 ▶」：结尾剧情一句一句点完，到「完」，纸签上两个按钮', async () => {
     expect(await findButton(page, 'Day', /^下一天 ▶$/), '第 5 天是最后一天，不该有「下一天」').toBeNull();
     await tapWhenShown(page, 'Day', /^看结尾 ▶$/);
     await waitForScene(page, 'Story');
@@ -363,13 +365,36 @@ test('从标题一直玩到第 5 天的结尾剧情：只靠手指点，不卡�
     await expect.poll(async () => (await sceneTexts(page, 'Story')).some((t) => t.text === '完'), { message: '最后的纸签上没有「完」' }).toBe(true);
     await page.screenshot({ path: shot('ending-end.png') });
     expect((await readSave(page))?.seen).toContain('ending-5');
-    // 纸签弹出来 0.75 秒内点「回到地图」不算（防连点）：等一下再点
+    expect(await findButton(page, 'Story', /^回到地图$/), '纸签上应该有「回到地图」').not.toBeNull();
+    // 纸签弹出来 0.75 秒内点按钮不算（防连点）：等一下再点
     await page.waitForTimeout(900);
-    await tapWhenShown(page, 'Story', /^回到地图$/);
-    await waitForScene(page, 'Map');
+    await tapWhenShown(page, 'Story', /^去河边茶亭 ▶$/);
+  });
+
+  await test.step('「去河边茶亭 ▶」：第二章的开头剧情 → 第二章的地图，第 1 天开着；「◀ 回老街」，地图上有「结尾」', async () => {
+    // 上一段剧情还没淡完：等换成第二章的开头
+    await expect.poll(() => page.evaluate(() => {
+      const g = (window as unknown as { __game: { scene: { isActive(k: string): boolean; getScene(k: string): { ending: { id: string } } } } }).__game;
+      return g.scene.isActive('Story') ? g.scene.getScene('Story').ending.id : '';
+    }), { message: '点了「去河边茶亭」，第二章的开头没放出来', timeout: 30_000 }).toBe('c2-open');
+    await playStory(page, 'c2-open', SHOTS);
+    await waitNote(page);
+    await tapWhenShown(page, 'Map', /^好的$/);
+    await waitMapIdle(page);
+    const river = await pinsOnMap(page);
+    expect(river.map((p) => p.label).sort(), '第二章的地图上八天').toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    for (const p of river) expect(p.locked, `第二章第 ${p.label} 天：只有第 1 天开着`).toBe(p.label !== '1');
+    // 同一个钱包带过来：五天赚的钱减去买东西花的
+    const wallet = runs.reduce((a, r) => a + r.total, 0) - bought!.price;
+    expect((await sceneTexts(page, 'Map')).map((t) => t.text)).toEqual(expect.arrayContaining(['第二章　河边茶亭', `钱包里有 ${wallet} 文`]));
+    await waitCamera(page, 'Map');
+    await page.screenshot({ path: shot('map2.png') });
+    await tapWhenShown(page, 'Map', new RegExp(`^${BACK_TO_OLD_STREET}$`));
+    await waitMap(page, 1);
     await waitMapIdle(page);
     const pins = await pinsOnMap(page);
     expect(pins.find((p) => p.label === '结尾'), '地图上应该出现「结尾」的印章').toBeTruthy();
+    for (const r of runs) expect(pins.find((p) => p.label === String(r.day))?.stars, `去过第二章回来，老街第 ${r.day} 天的星星`).toBe(r.stars);
     await waitCamera(page, 'Map');
     await page.screenshot({ path: shot('map-ending.png') });
   });

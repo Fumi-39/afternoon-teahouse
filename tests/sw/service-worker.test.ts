@@ -52,7 +52,8 @@ async function status(worker: Worker) {
   const { port1, port2 } = new MessageChannel();
   try {
     const reply = new Promise<unknown>(resolve => { port1.onmessage = event => resolve(event.data); });
-    await worker.message({ type: 'STATUS' }, [port2]);
+    // 只等回信：缺文件的时候，这个消息还会接着补装，不能等它
+    worker.message({ type: 'STATUS' }, [port2]).catch(() => {});
     return await beforeDeadline(reply, 'STATUS 没有收到回复');
   } finally {
     port1.close();
@@ -550,17 +551,25 @@ test('安装时音乐摘要不符仍能装全核心；启用后后台补回音�
   assert.deepEqual(browser.network.filter(call => call.url === url(song)),
     [{ url: url(song), cache: 'default' }], '安装时音乐只联网试一次');
   assert.deepEqual(await browser.contents(v1), files);
-  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
   browser.clearLog();
   browser.publish(withMusic);
   const serve = browser.serve;
   const started = Promise.withResolvers<void>();
-  browser.serve = request => {
-    if (request.url === url(song)) started.resolve();
+  const release = Promise.withResolvers<void>();
+  browser.serve = async request => {
+    if (request.url === url(song)) {
+      started.resolve();
+      await release.promise;
+    }
     return serve(request);
   };
   await worker.activate();
-  await beforeDeadline(started.promise, '启用后没有开始补装音乐');
+  try {
+    await beforeDeadline(started.promise, '启用后没有开始补装音乐');
+    assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false }, '还没补完');
+  } finally {
+    release.resolve();
+  }
   await read(worker, navigation(''));
   assert.deepEqual(browser.network, [{ url: url(song), cache: 'default' }]);
   assert.deepEqual(await browser.contents(v1), withMusic);
@@ -669,6 +678,142 @@ test('启用时能从旧版补回缺少的核心文件，补回后才清掉旧�
   assert.deepEqual(await browser.contents(v2), filesB);
   assert.deepEqual(await browser.caches.keys(), [v2]);
   assert.deepEqual(browser.network, []);
+});
+
+// 新图的名字排在老曲子前面，后台两个两个地下：新图卡住的话，老曲子一直轮不到
+const newArt = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`assets/later/a${i}-New12345.webp`, `新图 ${i}`]));
+
+/** 装着老版本（带一首曲子），网站换成多了几张新图的新版，新图一直下不完 */
+async function updateWithStuckArt(oldSong = '音乐') {
+  const browser = new Browser();
+  browser.publish({ ...files, [song]: '音乐' });
+  const old = await browser.caches.open(v1);
+  for (const [path, body] of Object.entries(files)) await old.put(url(path), new Response(body));
+  if (oldSong) await old.put(url(song), new Response(oldSong));
+  const updated = { ...withMusic, ...newArt };
+  browser.publish(updated);
+  const serve = browser.serve;
+  browser.serve = request => Object.keys(newArt).some(path => request.url === url(path))
+    ? new Promise<Response>(() => {}) : serve(request);
+  browser.clearLog();
+  return { browser, old, next: browser.worker(v2, updated) };
+}
+
+test('新图还没下完就启用：老版本里已有的音乐先抄过来，不重新下，断网照样有', async () => {
+  const { browser, next } = await updateWithStuckArt();
+  await beforeDeadline(next.install(), '抄旧文件不该等新图下完');
+  assert.deepEqual(await browser.contents(v2), withMusic, '装好的时候曲子就在本版缓存里了');
+  await beforeDeadline(next.activate(), '启用不该等新图下完');
+  assert.deepEqual(await browser.caches.keys(), [v2]);
+  assert.deepEqual(await browser.contents(v2), withMusic);
+  browser.serve = offline;
+  const event = next.fetch(new Request(url(song)));
+  assert.equal(await (await event.response!).text(), '音乐');
+  assert.deepEqual(browser.network.filter(call => call.url === url(song)), []);
+});
+
+test('装好以后、启用以前老版本才下好的音乐，也在删掉旧缓存之前抄过来；内容不对的不抄', async () => {
+  const late = await updateWithStuckArt('');
+  await late.next.install();
+  assert.deepEqual(await late.browser.contents(v2), files);
+  await late.old.put(url(song), new Response('音乐'));
+  await late.next.activate();
+  assert.deepEqual(await late.browser.caches.keys(), [v2]);
+  assert.deepEqual(await late.browser.contents(v2), withMusic);
+
+  const wrong = await updateWithStuckArt('放坏了的音乐');
+  await wrong.next.install();
+  await wrong.next.activate();
+  assert.deepEqual(await wrong.browser.contents(v2), files);
+});
+
+/** 装着老版本（带两首曲子），新版的缓存里有几样写不进去（手机存满了）。网站上取不到曲子，新版里有的就只能是抄来的 */
+const secondSong = 'assets/later/z-last-Ab12Cd34.mp3';
+async function storageFull(refuses: (key: string) => boolean) {
+  const browser = new Browser();
+  const updated = { ...withMusic, [secondSong]: '第二首' };
+  browser.publish(files);
+  const old = await browser.caches.open(v1);
+  for (const [path, body] of Object.entries(updated)) await old.put(url(path), new Response(body));
+  const store = await browser.caches.open(v2);
+  const put = store.put.bind(store);
+  store.put = async (key, response) => {
+    if (refuses(String(key))) throw new DOMException('存不下了', 'QuotaExceededError');
+    return put(key, response);
+  };
+  return { browser, next: browser.worker(v2, updated) };
+}
+
+test('手机存不下，后台的素材一样都写不进去：照样装得上、启用得了，核心一个不缺', async () => {
+  const { browser, next } = await storageFull(key => key.includes('/assets/later/'));
+  await next.install();
+  assert.deepEqual(await browser.contents(v2), files);
+  await next.activate();
+  assert.deepEqual(await browser.caches.keys(), [v2]);
+});
+
+test('旧音乐里有一首写不进去：别的照样抄过来', async () => {
+  const { browser, next } = await storageFull(key => key === url(song));
+  await next.install();
+  assert.deepEqual(await browser.contents(v2), { ...files, [secondSong]: '第二首' });
+});
+
+test('装的时候写得进、启用时写不进：照样启用，接管页面', async () => {
+  let full = false;
+  const { browser, next } = await storageFull(key => full && key.includes('/assets/later/'));
+  await next.install();
+  browser.caches.stores.get(v2)!.entries.delete(url(song));
+  full = true;
+  await next.activate();
+  assert.equal(browser.claims, 1);
+  assert.deepEqual(await browser.caches.keys(), [v2]);
+});
+
+test('抄旧音乐的那一会儿里本版缓存被清掉：重新装齐才算装好，不把空缓存当成装好', async () => {
+  const { browser, next } = await updateWithStuckArt();
+  const match = browser.caches.match.bind(browser.caches);
+  let wiped = false;
+  browser.caches.match = async (key, options) => {
+    const hit = await match(key, options);
+    // 正在抄曲子（核心已经装齐、清点过了）：另一版这时候启用，把这一版的缓存整个删掉
+    if (!wiped && String(key) === url(song)) {
+      wiped = true;
+      await browser.caches.delete(v2);
+    }
+    return hit;
+  };
+  await beforeDeadline(next.install(), '安装没有结束');
+  assert.ok(wiped, '应该抄过曲子');
+  const got = await browser.contents(v2);
+  for (const [path, body] of Object.entries(files)) assert.equal(got[path], body, `少了 ${path}`);
+});
+
+test('停在标题上问 STATUS：缺音乐就接着补，补的时候再问也只下一份；刚失败过的守着间隔', async () => {
+  let browser = new Browser();
+  browser.publish(withMusic);
+  const first = browser.worker(v1, withMusic);
+  await first.install();
+  await first.activate();
+  await read(first, navigation(''));
+  browser.caches.stores.get(v1)!.entries.delete(url(song));
+
+  // worker 被系统关掉、再叫起来时，标题只会问 STATUS，没有别的请求；这时候断着网
+  browser = restart(browser);
+  browser.serve = offline;
+  const worker = browser.worker(v1, withMusic);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: false });
+  await worker.message({ type: 'STATUS' }, [new MessageChannel().port2]);
+  assert.deepEqual(browser.network.map(call => call.url), [url(song), url(song)], '试一次（平常取、重新取）');
+
+  browser.publish(withMusic);
+  browser.clearLog();
+  await worker.message({ type: 'STATUS' }, [new MessageChannel().port2]);
+  assert.deepEqual(browser.network, [], '还没到 30 秒，不联网');
+  browser.now += 30_000;
+  const ask = () => worker.message({ type: 'STATUS' }, [new MessageChannel().port2]);
+  await Promise.all([ask(), ask(), ask()]);
+  assert.deepEqual(browser.network, [{ url: url(song), cache: 'default' }]);
+  assert.deepEqual(await status(worker), { type: 'STATUS', core: true, later: true });
 });
 
 test('音乐请求优先用本版，再跨版本查找，其他版本的音乐不计入本版 STATUS', async () => {

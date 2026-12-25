@@ -1,22 +1,23 @@
-// 第二章「河边茶亭」试玩版的前四天：从地图开始，用手指（真的点屏幕坐标）各打一遍，15 Plus 和 SE 两种屏。
-// 后四天在 ch2late.spec.ts，地图、小铺、图鉴和旧存档在 ch2map.spec.ts，共用的在 ch2Play.ts。
-// 平常的 npm run e2e 不跑这几份；单独跑：npm run e2e:trial（会先打包到 dist-trial-debug/）。
+// 第二章「河边茶亭」的前四天：从标题走到第二章的地图，用手指（真的点屏幕坐标）各打一遍，15 Plus 和 SE 两种屏。
+// 要打第 N 天，存档里就写着前面几天都打过了（ch2Play.ts 的 upTo）；第 1 天那局只打过第一章。
+// 后四天在 ch2late.spec.ts，地图、小铺、图鉴在 ch2map.spec.ts，共用的在 ch2Play.ts。
+// 单独跑：普通打包（npm run build）以后 node tools/pw.mjs test --project=ch2 e2e/ch2early.spec.ts
 //
 // 几局合起来用到了：两种装船的点法、两种淋蜜的点法、出餐台满了直接从陶壶端、点牌上没有的、不接船、
-// 装一样就不管让船走、整天开着轻松模式、带四样升级、暂停再继续、半路回地图、小对话、结算单上接着玩下一天。
-// 每一局开头一段是正常速度，后面点「×1」变 ×4。TRIAL_NORMAL=1 时整天都用正常速度（一局三四分钟）。
+// 装一样就不管让船走、整天开着轻松模式、带四样升级、暂停再继续、半路回地图、关掉再打开、小对话、结算单上接着玩下一天。
+// 每一局开头一段是正常速度，后面点「×1」变 ×4。CH2_NORMAL=1 时整天都用正常速度（一局三四分钟）。
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { CH2_HINTS } from '../src/data/ch2/hints';
 import { PAVILION_DAY1, PAVILION_DAY2, PAVILION_DAY3, PAVILION_DAY4, PAVILION_LABELS } from '../src/data/ch2/pavilionDays';
-import { PAVILION_SHOP_WORDS } from '../src/data/ch2/shop';
+import { CARRIED } from '../src/data/ch2/shop';
 import type { Ch2Shot } from './ch2Bot';
 import {
-  COMMON_SHOTS, NORMAL, OLD_TRIAL_SAVE, PLUS, SE, TRIAL_SAVE, backToMap, closeCard, dirFor, enterDay, openTrial, pauseThen, playToEnd,
-  playStory, readSave, settleMap, shotMap, starsOn, tapPin, textsOf, trialSave, waitNote, watchAll, type Play,
+  COMMON_SHOTS, NORMAL, PLUS, SE, backToMap, ch2Save, continueGame, dirFor, enterDay, openCh2, pauseThen, playToEnd, readSave, reopenCh2, settleMap,
+  shotMap, starsOn, tapPin, textsOf, upTo, waitMap, watchAll, type Play,
 } from './ch2Play';
-import { expectNoProblems, findButton, tapButton, waitForScene } from './helpers';
-import { tapTopButton, waitTopButton } from './screensUtil';
+import { expectNoProblems, findButton, openGame, tapButton, waitForScene } from './helpers';
+import { layoutProblems, settle, tapTopButton } from './screensUtil';
 
 // 一份里的几条同时跑（--workers=2）：各开各的浏览器，存档不串
 test.describe.configure({ mode: 'parallel' });
@@ -55,7 +56,7 @@ test.describe(PLUS.name, () => {
     const problems = watchAll(page);
     const S = PLUS;
     const dir = dirFor(S, 'day1');
-    await openTrial(page, S, { save: trialSave() });
+    await openCh2(page, S, ch2Save());
     const run = await playToEnd(page, {
       S, plan: PAVILION_DAY1, dir,
       options: {
@@ -80,7 +81,7 @@ test.describe(PLUS.name, () => {
     const problems = watchAll(page);
     const S = PLUS;
     const dir = dirFor(S, 'day4');
-    await openTrial(page, S, { save: trialSave() });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY4.day) }));
     const p: Play = {
       S, plan: PAVILION_DAY4, dir,
       options: {
@@ -96,58 +97,9 @@ test.describe(PLUS.name, () => {
     expect(run.looks.some((k) => k.startsWith('student_sweater_')), `学生妹妹第二章穿毛衣：${run.looks.join('、')}`).toBe(true);
     expect(run.looks.filter((k) => /^student_(?!sweater_)/.test(k)), '不该又换回第一章的衣服').toEqual([]);
     expect(run.toasts, '第一碟糖藕放到出餐台，说一句它不怕凉').toContain(CH2_HINTS.lotusKeep);
-    expect(await textsOf(page, 'Day'), '后四天做好了，能接着玩').toContain('下一天：第 5 天「雾里认船灯」');
+    expect(await textsOf(page, 'Day'), '结算单上写着下一天').toContain('下一天：第 5 天「雾里认船灯」');
     expect(await findButton(page, 'Day', /^下一天 ▶$/)).not.toBeNull();
     await backToMap(page, p, run);
-    expectNoProblems(problems);
-  });
-
-  test('前两版试玩的旧存档：设置和升级搬过来，成绩和看过的提示不带；旧网页又存了一次，刷新以后新的成绩还在', async ({ page }) => {
-    const problems = watchAll(page);
-    const S = PLUS;
-    const dir = dirFor(S, 'old-save');
-    // 第 1 版的样子：练手的内部编号也是 7，直接带过来的话新的第 2 天会写着 689 文
-    const old = {
-      version: 3,
-      wallet: 1757,
-      days: { '7': { bestStars: 3, bestTotal: 689, plays: 2 }, '13': { bestStars: 2, bestTotal: 1068, plays: 1 } },
-      settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 },
-      seen: ['tut-7', 'tut-13', 'ch2-boatFirst', 'ch2-boatTwo', 'ch2-pot', 'hint-coolIntro', 'hint-twoItems'],
-      owned: ['kettle', 'fire', 'layers', 'dish'],
-      off: [],
-    };
-    // 开头的剧情没看过：先放一遍，再到地图
-    await openTrial(page, S, { save: old, key: OLD_TRIAL_SAVE, to: 'Story' });
-    await playStory(page, 'c2-open', dir);
-    await waitNote(page);
-    await tapTopButton(page, 'Map', /^好的$/);
-    await waitTopButton(page, 'Map', /^好的$/, false);
-    const texts = await shotMap(page, S, join(dir, '00-map.png'));
-    for (let no = 1; no <= 8; no++) expect(await starsOn(page, no), `第 ${no} 天还没有星`).toBe(0);
-    expect(texts, '升级还带着').toContain(PAVILION_SHOP_WORDS.trialWith);
-    const save = await readSave(page);
-    expect(save.days, '旧成绩清掉').toEqual({});
-    expect(save.settings, '设置留着').toEqual(old.settings);
-    expect(save.owned, '升级留着').toEqual(old.owned);
-    expect(save.seen.filter((id) => old.seen.includes(id)), '看过的提示清掉').toEqual([]);
-    // 打过一天，这时候没关的旧网页又往旧名字里存了一次：再打开，不能又从旧的那份搬一遍
-    await page.evaluate(({ key, oldKey }) => {
-      const s = JSON.parse(localStorage.getItem(key)!);
-      s.days['6'] = { bestStars: 1, bestTotal: 300, plays: 1 };
-      s.seen.push('map2-painted-6', 'map2-first');
-      localStorage.setItem(key, JSON.stringify(s));
-      const o = JSON.parse(localStorage.getItem(oldKey)!);
-      localStorage.setItem(oldKey, JSON.stringify({ ...o, wallet: 1, owned: [] }));
-    }, { key: TRIAL_SAVE, oldKey: OLD_TRIAL_SAVE });
-    await page.reload();
-    await waitForScene(page, 'Map');
-    await shotMap(page, S, join(dir, '01-map-reload.png'));
-    expect(await starsOn(page, 1), '新的成绩还在').toBe(1);
-    await tapPin(page, '1');
-    await settleMap(page);
-    expect(await textsOf(page, 'Map')).toContain('最好的一次赚了 300 文');
-    await closeCard(page);
-    expect((await readSave(page)).owned, '升级没被旧网页改掉').toEqual(old.owned);
     expectNoProblems(problems);
   });
 });
@@ -160,7 +112,7 @@ test.describe(SE.name, () => {
     const problems = watchAll(page);
     const S = SE;
     const dir = dirFor(S, 'day2');
-    await openTrial(page, S, { save: trialSave() });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY2.day) }));
     await settleMap(page);
     await tapButton(page, 'Map', /^设置$/);
     await settleMap(page);
@@ -180,21 +132,19 @@ test.describe(SE.name, () => {
     expectNoProblems(problems);
   });
 
-  test('第 3 天，带上四样升级：中途暂停回地图，再进来从头打完；大叔挑着担子来、放下、再挑走；头一趟只装一样', async ({ page }) => {
+  test('第 3 天，带上四样升级：中途暂停回地图，再进来从头打完；大叔挑着担子来、放下、再挑走；头一趟只装一样；关掉再打开，成绩和升级都在', async ({ page }) => {
     const problems = watchAll(page);
     const S = SE;
     const dir = dirFor(S, 'day3');
-    await openTrial(page, S, { save: trialSave() });
-    await tapButton(page, 'Map', PAVILION_SHOP_WORDS.trialWithout);
-    await expect.poll(() => textsOf(page, 'Map'), { message: '升级应该带上了' }).toContain(PAVILION_SHOP_WORDS.trialWith);
-    await shotMap(page, S, join(dir, '00-map-upgrades.png'));
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY3.day), owned: [...CARRIED] }));
+    await shotMap(page, S, join(dir, '00-map.png'));
     // 先进去一下，从暂停面板回来
     await enterDay(page, { S, plan: PAVILION_DAY3, dir });
     await page.waitForTimeout(1500);
     await tapButton(page, 'Day', /^暂停$/);
     await page.waitForTimeout(500);
     await tapButton(page, 'Day', /^回到地图$/);
-    await waitForScene(page, 'Map');
+    await waitMap(page, 2);
     const p: Play = {
       // 小对话刚才看过了，第二次进来直接是目标单
       S, plan: PAVILION_DAY3, dir, noStory: true,
@@ -213,19 +163,38 @@ test.describe(SE.name, () => {
     expect(run.toasts, '头一位大叔要两份一样的').toContain(CH2_HINTS.twoSame);
     expect(run.toasts, '头一趟船靠岸时没装满，要说牌上的线').toContain(CH2_HINTS.boatDock);
     await backToMap(page, p, run);
+    // 关掉再打开：钱、两章的成绩、带来的四样都和刚才一样
+    const stars = await starsOn(page, 3);
+    const before = await readSave(page);
+    await reopenCh2(page);
+    await shotMap(page, S, join(dir, '92-map-reopen.png'));
+    expect(await starsOn(page, 3), '重开以后印章上的星星').toBe(stars);
+    const { wallet, days, owned, settings } = await readSave(page);
+    expect({ wallet, days, owned, settings }, '重开以后的存档').toEqual({ wallet: before.wallet, days: before.days, owned: [...CARRIED], settings: before.settings });
+    await tapPin(page, '3');
+    await settleMap(page);
+    expect(await textsOf(page, 'Map')).toContain(`最好的一次赚了 ${run.last.st.money.total} 文`);
     expectNoProblems(problems);
   });
 });
 
-test('竖着拿时盖着「请把手机横过来」，横过来以后地图正常、能进第 1 天', async ({ page }) => {
+test('竖着拿时盖着「请把手机横过来」，横过来以后标题正常，继续营业到第二章的地图、能进第 1 天', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 932 });
   const problems = watchAll(page);
+  const dir = dirFor(PLUS, 'rotate');
   // 安全区域从头到尾只有一套，所以用横过来以后的：竖着时只有一层提示，不受影响
-  await openTrial(page, PLUS, { save: trialSave() });
+  await openGame(page, { debug: true, standalone: true, insets: PLUS.insets, save: ch2Save() });
+  await waitForScene(page, 'Title');
   await expect(page.getByText('请把手机横过来').first()).toBeVisible();
+  await page.screenshot({ path: join(dir, '00-portrait.png') });
   await page.setViewportSize(PLUS.viewport);
   await expect(page.getByText('请把手机横过来').first()).toBeHidden();
-  await settleMap(page);
+  const title = await settle(page, 'Title');
+  await page.screenshot({ path: join(dir, '01-title.png') });
+  expect(layoutProblems(title, PLUS.insets), '横过来以后标题的排版').toEqual([]);
+  await continueGame(page);
+  await waitMap(page, 2);
+  await shotMap(page, PLUS, join(dir, '02-map.png'));
   await tapPin(page, '1');
   await settleMap(page);
   await tapTopButton(page, 'Map', /^开门营业 ▶$/);

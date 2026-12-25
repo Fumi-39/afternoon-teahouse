@@ -2,13 +2,15 @@
 // 还有：有新版本时「有新版本，点一下更新」、离线准备好了没有、设置（轻松模式、音量）。
 import Phaser from 'phaser';
 import frontUrl from '../assets/loading/front.webp';
-import { isDebug } from '../env';
+import { homeChapter } from '../data/chapters';
+import { TRIAL_ROUND } from '../data/ch2/trialDays';
+import { isDebug, isTrial } from '../env';
 import { bootArt, markBooted } from '../ui/boot';
 import { safeAreaInGame, unitsForPt } from '../ui/layout';
 import { pwa } from '../systems/pwa/register';
 import { enterSafeStop, leaveSafeStop } from '../systems/pwa/swap';
 import { queueImages } from '../game/images';
-import { services } from '../game/services';
+import { canSkipChapter1, services, skipChapter1 } from '../game/services';
 import { playedAny } from '../game/progress';
 import { COLOR, button, text, type Button } from '../ui/widgets';
 import { openSettings, type SettingsPanel } from './settingsPanel';
@@ -114,11 +116,18 @@ export class TitleScene extends Phaser.Scene {
     const bw = bh * 3.3;
     const by = h - safe.bottom - bh / 2 - 6;
     // 还没玩过：「开张营业」直接进第 1 天（第一次打开不先看地图）；
-    // 玩过以后「继续营业」去老街的地图，在地图上选哪一天、逛小铺、看图鉴（v0.4.3 起，代替以前的「选一天」）
-    const fresh = !playedAny(services.save.days);
+    // 玩过以后「继续营业」去地图，在地图上选哪一天、逛小铺、看图鉴（v0.4.3 起，代替以前的「选一天」）。
+    // 去过第二章的直接去第二章的地图（先过那道门：图可能还没下完，scenes/ChapterGate.ts）
+    const { days, seen } = services.save;
+    const fresh = !playedAny(days);
+    const start = () => {
+      if (fresh) this.go('Day', { day: 1 });
+      else if (homeChapter(days, seen) === 2) this.go('Gate');
+      else this.go('Map', { chapter: 1 });
+    };
     button(this, cx, by, {
       kind: 'wood', label: fresh ? '开张营业' : '继续营业', w: bw, h: bh, pt: 22,
-      onTap: () => (fresh ? this.go('Day', { day: 1 }) : this.go('Map', { chapter: 1 })),
+      onTap: start,
     });
 
     // 右下：设置（轻松模式、音量、静音提醒）
@@ -139,7 +148,20 @@ export class TitleScene extends Phaser.Scene {
     this.offlineNote = text(this, safe.left, info.y - info.height - (lines.length ? 4 : 0), '', 16, {
       color: COLOR.ink, align: 'left', stroke: COLOR.cream, strokePx: 6,
     }).setOrigin(0, 1);
-    text(this, w - safe.right, safe.top, `v${APP_VERSION}`, 16, { color: COLOR.ink, stroke: COLOR.cream, strokePx: 5 }).setOrigin(1, 0);
+    const version = text(this, w - safe.right, safe.top, isTrial ? `试玩第 ${TRIAL_ROUND} 版` : `v${APP_VERSION}`, 16, {
+      color: COLOR.ink, stroke: COLOR.cream, strokePx: 5,
+    }).setOrigin(1, 0);
+    if (canSkipChapter1()) {
+      const kw = sh * 2.9;
+      button(this, w - safe.right - kw / 2, safe.top + version.height + 14 + sh / 2, {
+        kind: 'paper', label: '跳过第一章', w: kw, h: sh, pt: 18,
+        onTap: () => {
+          if (this.leaving) return;
+          skipChapter1();
+          this.rebuild();
+        },
+      });
+    }
     void this.refreshOffline();
 
     if (updateReady) this.showUpdate();
@@ -155,8 +177,9 @@ export class TitleScene extends Phaser.Scene {
     const status = await pwa.offlineStatus();
     if (!this.offlineNote?.active) return;
     if (status === 'ready') this.offlineNote.setText('✓ 已经可以没网玩了');
-    // 后台在下的还有结尾的四张插图（没下完时结尾先用门脸图代替；Astra 审查 D7 第 14 条）
-    else if (status === 'partial') this.offlineNote.setText('音乐和插图还在下载，没网也能玩');
+    // 后台在下的还有结尾的四张插图（没下完时结尾先用门脸图代替；Astra 审查 D7 第 14 条）和第二章的图。
+    // 分两行：一行写完的话，小屏幕上会碰到中间的「继续营业」
+    else if (status === 'partial') this.offlineNote.setText('音乐和第二章还在下载\n没网先玩第一章');
     else this.offlineNote.setText('');
     if (status !== 'ready') {
       this.offlineTimer?.remove();
@@ -204,8 +227,8 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: this.updateBtn, angle: { from: -1.5, to: 1.5 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
-  /** 去营业（第一次打开）或者去地图 */
-  private go(scene: 'Day' | 'Map', data?: object): void {
+  /** 去营业（第一次打开）、去地图，或者去第二章的那道门 */
+  private go(scene: 'Day' | 'Map' | 'Gate', data?: object): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(350, 0x3b, 0x26, 0x18);

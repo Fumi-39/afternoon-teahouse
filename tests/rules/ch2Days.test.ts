@@ -15,7 +15,7 @@ import type { DayPlan } from '../../src/game/rules/types.ts';
 import type { DayRecord } from '../../src/systems/save/types.ts';
 import { ch2Perfect, playCh2Day, replayPlan, shake, type BoatPick, type Ch2RobotOptions } from './ch2robot.ts';
 
-/** 试玩页上「小铺的四样升级：带上」 */
+/** 第一章小铺的四样升级都买了 */
 const FOUR = ['dish', 'kettle', 'fire', 'layers'];
 const SEEDS = [0, 1, 2, 3, 4, 5, 6, 7];
 const PICKS: BoatPick[] = ['look', 'first', 'last'];
@@ -334,28 +334,29 @@ test('名字、天气：每一天都有，写的是章内的第几天，不漏�
   }
 });
 
-test('打开哪一天：试玩版 6～13 是第 1～8 天，热闹打不开，乱写的给第 1 天；正式版照旧', () => {
-  for (const plan of ALL_DAYS) assert.deepEqual(dayInfo(plan.day, true), { plan, label: `第 ${chapterDay(plan.day)} 天`, title: PAVILION_LABELS[plan.day].title });
-  for (const odd of [undefined, 0, 1, 5, 14, BUSY.day, 99, -1, 6.5, NaN]) assert.equal(dayInfo(odd, true).plan, PAVILION_DAY1, String(odd));
-  for (const plan of Object.values(DAYS)) assert.deepEqual(dayInfo(plan.day, false), { plan, label: `第 ${plan.day} 天`, title: DAY_TITLES[plan.day] });
-  for (const odd of [undefined, 0, 6, 7, 13]) assert.equal(dayInfo(odd, false).plan, DAYS[1], String(odd));
+test('打开哪一天：两章的天都查得到；热闹、练手打不开，乱写的给第 1 天', () => {
+  for (const plan of Object.values(DAYS)) assert.deepEqual(dayInfo(plan.day), { plan, label: `第 ${plan.day} 天`, title: DAY_TITLES[plan.day] });
+  for (const plan of ALL_DAYS) assert.deepEqual(dayInfo(plan.day), { plan, label: `第 ${chapterDay(plan.day)} 天`, title: PAVILION_LABELS[plan.day].title });
+  for (const odd of [undefined, 0, 14, BUSY.day, 99, -1, 6.5, NaN]) assert.equal(dayInfo(odd).plan, DAYS[1], String(odd));
 });
 
-test('打完接着玩哪一天：试玩版拿到过星才有下一天，第 8 天打完没有；正式版的算法没变', () => {
+test('打完接着玩哪一天：拿到过星才有下一天；每一章的最后一天打完没有（去下一章要先看结尾）；第一章的算法没变', () => {
   const rec = (bestStars: DayRecord['bestStars']): DayRecord => ({ bestStars, bestTotal: 100, plays: 1 });
+  /** 第二章打过了 day 以前的每一天 */
+  const upTo = (day: number) => Object.fromEntries(ALL_DAYS.filter((p) => p.day < day).map((p) => [p.day, rec(1)]));
   for (const day of [6, 7, 8, 9, 10, 11, 12]) {
-    assert.equal(nextDay(day, true, {}), null);
-    assert.equal(nextDay(day, true, { [day]: rec(0) }), null, '没拿到星');
-    assert.equal(nextDay(day, true, { [day]: rec(1) }), day + 1);
-    // 都能点：直接从第 3 天玩起，前面没打过也接得下去
-    assert.equal(nextDay(day, true, { [day]: rec(3), 1: rec(0) }), day + 1);
+    assert.equal(nextDay(day, upTo(day)), null);
+    assert.equal(nextDay(day, { ...upTo(day), [day]: rec(0) }), null, '没拿到星');
+    assert.equal(nextDay(day, { ...upTo(day), [day]: rec(1) }), day + 1);
+    // 后面的也打过了，回头再玩这一天
+    assert.equal(nextDay(day, { ...upTo(14), [day]: rec(3) }), day + 1);
   }
-  assert.equal(nextDay(13, true, { 13: rec(3) }), null);
+  assert.equal(nextDay(13, { ...upTo(13), 13: rec(3) }), null);
 
   // DayScene 原来写在结算单里的那一行
   const before = (day: number, days: Record<string, DayRecord>) => (latestOpenDay(days, LAST_DAY) > day && DAYS[day + 1] ? day + 1 : null);
   const saves: Record<string, DayRecord>[] = [{}, { 1: rec(0) }, { 1: rec(1) }, { 1: rec(3), 2: rec(2) }, { 1: rec(1), 2: rec(1), 3: rec(1), 4: rec(1), 5: rec(3) }, { 3: rec(3) }];
-  for (const days of saves) for (let day = 1; day <= LAST_DAY; day++) assert.equal(nextDay(day, false, days), before(day, days));
-  assert.equal(nextDay(1, false, { 1: rec(1) }), 2);
-  assert.equal(nextDay(LAST_DAY, false, saves[4]), null);
+  for (const days of saves) for (let day = 1; day <= LAST_DAY; day++) assert.equal(nextDay(day, days), before(day, days));
+  assert.equal(nextDay(1, { 1: rec(1) }), 2);
+  assert.equal(nextDay(LAST_DAY, saves[4]), null, '第 5 天打完不直接跳进第二章');
 });

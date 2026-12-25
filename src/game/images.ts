@@ -1,6 +1,5 @@
 // 游戏里的图：src/assets/day/ 下的全部 webp（tools/day1_art.py 处理好放进来的），文件名就是贴图的名字
 import Phaser from 'phaser';
-import { ch2Open } from '../env';
 
 export { teaTexture, itemTexture, steamerTexture, isHoneyed } from './textureNames';
 
@@ -18,16 +17,14 @@ export function queueImages(scene: Phaser.Scene): void {
 }
 
 // 第二章「河边茶亭」的图：src/assets/later/ch2/ 下的 webp（只这一层），文件名就是贴图名，多大、怎么切见 tools/ch2_art.py。
-// 第二章还没开（env.ts 的 ch2Open）的时候是空的，不会去载入。
-// 注意：Vite 只要看到下面这个 glob 就会把图放进 dist（不管用没用到），所以正式版打包时 vite.config.ts 的 dropUnusedCh2
-// 会把没用到的拿掉，不然离线缓存会把还用不到的图也下到妈妈手机上
+// 放在 later 里：不算进第一次的下载，由离线缓存在后台下；去第二章以前在那道门（scenes/ChapterGate.ts）等齐
 const ch2Files = import.meta.glob('../assets/later/ch2/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-export const CH2_IMAGES: Record<string, string> = ch2Open
-  ? Object.fromEntries(Object.entries(ch2Files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]))
-  : {};
+export const CH2_IMAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(ch2Files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.webp'.length), url]),
+);
 
-/** 第二章的图也排上队（和 queueImages 一起在 preload 里调用；已经载入过的不重复下） */
+/** 第二章的图排上队（已经载入过的不重复下） */
 export function queueCh2Images(scene: Phaser.Scene): void {
   for (const [key, url] of Object.entries(CH2_IMAGES)) {
     if (!scene.textures.exists(key)) scene.load.image(key, url);
@@ -38,11 +35,8 @@ export function queueCh2Images(scene: Phaser.Scene): void {
 // 放在 later 里：第一次打开不用下，后台慢慢下（第一次能玩的下载量不超过 8MB）；第 5 天营业时先下载好，看结尾时就不用等
 const storyFiles = import.meta.glob('../assets/later/story/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
-// 第二章的插图单独放 later/ch2/story/（文件名都以 c2_ 开头）：放进上面那个文件夹的话，第二章还没开，正式版也会把它们打进去。
-// 试玩版里它们也在后台下，不算进第一次的下载（vite.config.ts 的 isCh2FirstAsset）
-const ch2StoryFiles = ch2Open
-  ? (import.meta.glob('../assets/later/ch2/story/c2_*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)
-  : {};
+// 第二章的插图在 later/ch2/story/（文件名都以 c2_ 开头），一样在后台下
+const ch2StoryFiles = import.meta.glob('../assets/later/ch2/story/c2_*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 /** 插图的贴图名是 story_<文件名>（第二章的就是 story_c2_…） */
 export const STORY_IMAGES: Record<string, string> = Object.fromEntries(

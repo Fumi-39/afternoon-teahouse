@@ -314,6 +314,50 @@ test('等着的新版本收不到消息（postMessage 出错）时，applyUpdate
   assert.deepEqual(messages, [{ type: 'SKIP_WAITING' }]);
 });
 
+test('checkUpdate：现在就去问，新版装好才算有；没有新版、断网、装不成、没登记都是没有', async t => {
+  const { pwa, reg } = await openPage(t);
+  assert.equal(await pwa.checkUpdate(), false, '还没登记离线缓存');
+  await pwa.register();
+  await turn();
+  let asked = 0;
+  reg.update = async () => { asked++; };
+  assert.equal(await pwa.checkUpdate(), false, '网站上还是这一版');
+  assert.equal(asked, 1);
+  reg.update = async () => { throw new TypeError('断网'); };
+  assert.equal(await pwa.checkUpdate(), false, '断网');
+
+  // 问到了新版：要等它装完
+  const found = (last: ServiceWorkerState) => {
+    const worker = new Worker();
+    worker.state = 'installing';
+    reg.update = async () => { reg.installing = worker; };
+    return () => {
+      worker.state = last;
+      reg.installing = null;
+      reg.waiting = last === 'installed' ? worker : null;
+      worker.dispatchEvent(new Event('statechange'));
+    };
+  };
+  const broken = found('redundant');
+  const failed = pwa.checkUpdate();
+  await turn();
+  broken();
+  assert.equal(await failed, false, '没装成');
+
+  const finish = found('installed');
+  let answer: boolean | undefined;
+  const ready = pwa.checkUpdate().then(value => { answer = value; });
+  await turn();
+  assert.equal(answer, undefined, '还没装完，不能说有');
+  finish();
+  await ready;
+  assert.equal(answer, true);
+  assert.equal(pwa.applyUpdate(), true);
+
+  reg.update = async () => { throw new Error('已经有等着的了，不用再问'); };
+  assert.equal(await pwa.checkUpdate(), true);
+});
+
 test('没有画面订阅时，自己要求的 worker 接管就直接刷新一次', async t => {
   const { pwa, reg, changeController, reloads } = await openPage(t);
   const waiting = new Worker();

@@ -26,6 +26,13 @@ export interface PwaController {
   applyUpdate(): boolean;
 
   /**
+   * （v0.6.0 加）现在就去问网站有没有新版本，有的话等它装好。
+   * 装好了、可以 applyUpdate 是 true；没有新版本、没有离线缓存、断网、装不成都是 false。不抛错。
+   * 网很慢时要等很久，等多久由画面自己定。
+   */
+  checkUpdate(): Promise<boolean>;
+
+  /**
    * （④ 加，卡 C2b）离线准备到哪一步了，给标题画面显示「已经可以没网玩了」用。不抛错。
    * - 'ready'：管着这个页面的离线缓存里，清单上的文件**全部**都在（包括后台慢慢下的 assets/later/）；
    * - 'partial'：能离线打开、能玩，但 assets/later/ 里还有文件没存好（比如音乐）；

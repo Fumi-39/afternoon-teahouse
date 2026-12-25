@@ -35,12 +35,19 @@ export const STORY_FIRST = '去看看 ▶';
 /** 第一次打开这张地图时的用法说明。编号和第一章的 map-intro 分开，玩过第一章的人也看得到 */
 export const MAP2_INTRO = { seen: 'map2-intro', say: '茶亭里有张没画完的画：点一下印章，再点「开门营业」，就去那一天' };
 
+/** 两张地图顶上正中的牌子，点了去另一章 */
+export const GO_TO_PAVILION = '去河边茶亭 ▶';
+export const BACK_TO_OLD_STREET = '◀ 回老街';
+
+/** 第二章开了、还没去过：回到老街的地图时说一次（写在这里，因为说的是这一章） */
+export const PAVILION_NEWS = { seen: 'map-pavilion', say: '庙会过了，外婆要带你去看老茶亭！点上面的「去河边茶亭」，就过桥去' };
+
 /** 是谁画的，第 6 天才说破 */
 const KNOWN_AFTER = 11;
 
 /**
  * 这次回到地图要说哪一句；没有是 null。一次只说一句，按先后：用法说明 → 画上添了颜色 → 是谁画的 → 画完了。
- * 说「画完了」要八天都过了：试玩版八天都开着，先玩第 8 天时画还没画完
+ * 说「画完了」要八天都过了
  */
 export function mapNote(days: Record<string, DayRecord>, seen: readonly string[]): { seen: string; say: string } | null {
   const all = Object.keys(MAP2_DAYS).map(Number);

@@ -4,7 +4,6 @@ import bizA from '../assets/later/music/biz_a.mp3';
 import bizC from '../assets/later/music/biz_c.mp3';
 import title from '../assets/later/music/title.mp3';
 import rest from '../assets/later/music/rest.mp3';
-import { ch2Open } from '../env';
 import type { MusicId, SfxId, SoundManifest } from '../systems/audio/types';
 import { CH2_MUSIC, ch2Tracks } from './ch2Music';
 
@@ -36,16 +35,13 @@ function sfxEntries(): SoundManifest['sfx'] {
   return out;
 }
 
-// 第二章的曲子：src/assets/later/ch2/music/<名字>.mp3。和第二章的图一样，第二章没开的时候这里是空的，
-// 文件也不会打进正式的游戏（vite.config.ts 的 dropUnusedCh2）
-const ch2Files = ch2Open
-  ? (import.meta.glob('../assets/later/ch2/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)
-  : {};
+// 第二章的曲子：src/assets/later/ch2/music/<名字>.mp3
+const ch2Files = import.meta.glob('../assets/later/ch2/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ch2Urls = Object.fromEntries(
   Object.entries(ch2Files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length), url]),
 );
-const riverside = ch2Open ? ch2Tracks(CH2_MUSIC.riverside, ch2Urls) : null;
-const lanterns = ch2Open ? ch2Tracks(CH2_MUSIC.lanterns, ch2Urls) : null;
+const riverside = ch2Tracks(CH2_MUSIC.riverside, ch2Urls);
+const lanterns = ch2Tracks(CH2_MUSIC.lanterns, ch2Urls);
 
 // 营业曲：A 放完接 C，C 放完接 A……（2026-12-11 Fumi 定的「A、C 轮流放」）
 const BUSINESS: SoundManifest['music'][MusicId] = [

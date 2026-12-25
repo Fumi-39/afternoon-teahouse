@@ -104,7 +104,7 @@ const FAKES: Record<string, string> = {
   'scenes/day/CounterView.ts': 'export const STEAMER_STACK_PX = 30;',
   'game/sound.ts': 'export const SOUND_MANIFEST = { music: {}, sfx: {} };',
   'systems/audio/audioSystem.ts': 'export const createAudioSystem = () => { throw new Error("这里用不到"); };',
-  'env.ts': 'export const isTrial = false, ch2Open = true;',
+  'env.ts': 'export const isTrial = false;',
 };
 const TAG = '?panels';
 registerHooks({
@@ -182,7 +182,7 @@ test('老店还是两页：升级五样、装修三样，没有茶亭的字，�
 });
 
 test('茶亭三页：升级、装修、老四样，每一页最下面都说留在老店的那四件', () => {
-  const panel = shop('upgrade', true, { days: cleared(6) });
+  const panel = shop('upgrade', true, { days: { ...CH1_DAYS, ...cleared(6) } });
   const pages = {
     升级: ['charcoal', 'bench', 'cover', 'helper'],
     装修: ['curtain', 'urn', 'windlamps'],
@@ -192,13 +192,9 @@ test('茶亭三页：升级、装修、老四样，每一页最下面都说留�
     tap(label);
     assert.deepEqual(goods(), ids, label);
     assert.equal(shown().filter((s) => s === OLD_SHOP_NOTE).length, 1, label);
-    // 这份存档没打过第一章，老四样没带来：那一页说去哪里带
-    assert.ok(has({ 升级: WORDS.upgradeTab, 装修: WORDS.decorTab, 老四样: WORDS.oldHow }[label]!), label);
+    assert.ok(has({ 升级: WORDS.upgradeTab, 装修: WORDS.decorTab, 老四样: WORDS.upgradeTab }[label]!), label);
   }
   assert.equal(panel.tab(), 'carried');
-  // 带来了：就不说去哪里带了
-  shop('carried', true, { days: cleared(6), owned: [...CARRIED] });
-  assert.ok(has(WORDS.upgradeTab) && !has(WORDS.oldHow));
 });
 
 test('还没上架的写章内第几天，画面上不出现内部编号', () => {
@@ -212,11 +208,7 @@ test('还没上架的写章内第几天，画面上不出现内部编号', () =>
   assert.deepEqual(shown().filter((s) => s.startsWith('过了第')), SHOP.filter((it) => it.kind === 'upgrade').map((it) => `过了第 ${it.afterDay} 天上架`));
 });
 
-test('老四样没带来（只有试玩版会这样）：只写一句，不写价钱、不写第几天、没有按钮；第一章打过了就照样能买', () => {
-  shop('carried', true, { days: cleared(6), wallet: 9999 });
-  assert.equal(shown().filter((s) => s === WORDS.oldLocked).length, 4);
-  assert.ok(!shown().some((s) => /^\d+ 文$|上架/.test(s)));
-  assert.deepEqual(labels(), ['关上', '升级', '装修', '老四样']);
+test('老四样：在老店没买的，在茶亭照样能买（到了第二章一定都上架了）；买过的写着用上了', () => {
   shop('carried', true, { days: { ...CH1_DAYS, ...cleared(6) }, wallet: 9999, owned: ['dish'] });
   assert.equal(labels().filter((s) => s === '买下').length, 3);
   assert.ok(has('✓ 已经用上了'));

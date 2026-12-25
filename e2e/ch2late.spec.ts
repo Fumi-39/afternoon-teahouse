@@ -1,19 +1,21 @@
-// 第二章「河边茶亭」试玩版的后四天，写法和前四天的 ch2trial.spec.ts 一样（共用的在 ch2Play.ts）：
+// 第二章「河边茶亭」的后四天，写法、跑法和前四天的 ch2early.spec.ts 一样（共用的在 ch2Play.ts）：
 // 第 5 天等牌写出来、不等、点空牌；第 6 天续茶；第 7 天四趟船、中途换轻松模式、再玩一次；第 8 天从日落到点灯、船伯坐自己的船来、看结尾；
-// 阿舟看火来回一趟、半路折回。会自己动的每一样都暂停一次，看停没停。
+// 阿舟看火来回一趟、半路折回，开门前他说话时炉边没有第二个他。会自己动的每一样都暂停一次，看停没停。
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { CH2_HINTS } from '../src/data/ch2/hints';
 import { fogCall } from '../src/data/ch2/lines';
-import { PAVILION_DAY2, PAVILION_DAY5, PAVILION_DAY6, PAVILION_DAY7, PAVILION_DAY8 } from '../src/data/ch2/pavilionDays';
+import { PAVILION_DAY2, PAVILION_DAY5, PAVILION_DAY6, PAVILION_DAY7, PAVILION_DAY8, PAVILION_LABELS } from '../src/data/ch2/pavilionDays';
 import { CARRIED, PAVILION_SHOP } from '../src/data/ch2/shop';
+import { CH2_STORY } from '../src/data/ch2/story';
 import { duskAt, duskSpan } from '../src/scenes/day/duskPlan';
 import { readCh2, type Ch2Shot, type Ch2Snap } from './ch2Bot';
 import {
-  CH2_DAYS, COMMON_SHOTS, NORMAL, PLUS, SE, backToMap, dirFor, enterDay, openTrial, pauseThen, pinsOn, playStory, playToEnd, scored, setRelaxed,
-  shotMap, textsOf, trialSave, watchAll, type Play, type Screen,
+  COMMON_SHOTS, NORMAL, PLUS, SE, backToMap, ch2Save, dirFor, enterDay, openCh2, pauseThen, pinsOn, playStory, playToEnd, setRelaxed, settleMap, shotMap,
+  tapPin, textsOf, upTo, watchAll, type Play, type Screen,
 } from './ch2Play';
-import { expectNoProblems, tapButton, waitForScene } from './helpers';
+import { expectNoProblems, tapButton, tapGame, waitForScene } from './helpers';
+import { tapTopButton } from './screensUtil';
 
 // 一份里的几条同时跑（--workers=2）：各开各的浏览器，存档不串
 test.describe.configure({ mode: 'parallel' });
@@ -53,6 +55,13 @@ const DUSK_SHOTS: Ch2Shot[] = [
   { name: '75-boatman-leaving', when: (s) => s.st.customers.some((c) => c.kind === 'boatman' && c.phase === 'leaving' && c.phaseLeftMs < c.phaseTotalMs * 0.5) },
 ];
 
+/** 炉边（埠头、路上）的阿舟看得见吗：0 看不见，1 完全看得见，中间是正在淡出来；没有请他是 -1 */
+const azhouSeen = (page: Page): Promise<number> => page.evaluate(() => {
+  const g = (window as unknown as { __game: { scene: { getScene(k: string): unknown } } }).__game;
+  const { azhou } = g.scene.getScene('Day') as { azhou: { body: { visible: boolean; alpha: number } } | null };
+  return azhou ? (azhou.body.visible ? azhou.body.alpha : 0) : -1;
+});
+
 const pauseAt = (dir: string, name: string, check?: (s: Ch2Snap) => void) => async (page: Page): Promise<void> => {
   const s = await pauseThen(page, dir, name);
   check?.(s);
@@ -62,7 +71,7 @@ const pauseAt = (dir: string, name: string, check?: (s: Ch2Snap) => void) => asy
 async function lastDay(page: Page, S: Screen, name: string, owned: string[]): Promise<void> {
   const problems = watchAll(page);
   const dir = dirFor(S, name);
-  await openTrial(page, S, { save: trialSave({ days: scored(CH2_DAYS.slice(0, -1)), owned }) });
+  await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY8.day), owned }));
   const p: Play = {
     S, plan: PAVILION_DAY8, dir,
     options: {
@@ -96,7 +105,7 @@ test.describe(PLUS.name, () => {
     const problems = watchAll(page);
     const S = PLUS;
     const dir = dirFor(S, 'day5');
-    await openTrial(page, S, { save: trialSave({ days: scored([6, 7, 8, 9]) }) });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY5.day) }));
     const run = await playToEnd(page, {
       S, plan: PAVILION_DAY5, dir,
       options: {
@@ -126,7 +135,7 @@ test.describe(PLUS.name, () => {
     const problems = watchAll(page);
     const S = PLUS;
     const dir = dirFor(S, 'day7');
-    await openTrial(page, S, { save: trialSave({ days: scored([6, 7, 8, 9, 10, 11]), owned: [...CARRIED] }) });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY7.day), owned: [...CARRIED] }));
     const run = await playToEnd(page, {
       S, plan: PAVILION_DAY7, dir,
       options: {
@@ -155,11 +164,35 @@ test.describe(PLUS.name, () => {
     await lastDay(page, PLUS, 'day8', []);
   });
 
+  test('买了「阿舟看火」：开门前他在说话时，炉边没有第二个他；说完他就在炉边', async ({ page }) => {
+    const problems = watchAll(page);
+    const dir = dirFor(PLUS, 'azhou-talks');
+    const { day } = PAVILION_DAY2;
+    expect(CH2_STORY[day].some((l) => l.who === '阿舟'), '这一天开门前要有阿舟说话，不然等于没测').toBe(true);
+    await openCh2(page, PLUS, ch2Save({ days: upTo(day), owned: ['helper'] }));
+    await settleMap(page);
+    await tapPin(page, PAVILION_LABELS[day].short.replace(/\D/g, ''));
+    await settleMap(page);
+    await tapTopButton(page, 'Map', /^开门营业 ▶$/);
+    await waitForScene(page, 'Day');
+    await expect.poll(async () => (await readCh2(page))?.modal).toBe('story');
+    expect(await azhouSeen(page), '他正说着话，炉边不该还站着一个').toBe(0);
+    await page.screenshot({ path: join(dir, '01-talking.png') });
+    for (const line of CH2_STORY[day]) {
+      await expect.poll(async () => (await textsOf(page, 'Day')).some((t) => t.replace(/\n/g, '') === line.text)).toBe(true);
+      await tapGame(page, 400, 200);
+    }
+    await expect.poll(async () => (await readCh2(page))?.modal).toBe('open');
+    await expect.poll(() => azhouSeen(page), { message: '说完话，他应该在炉边' }).toBe(1);
+    await page.screenshot({ path: join(dir, '02-back.png') });
+    expectNoProblems(problems);
+  });
+
   test('买了「阿舟看火」的第 2 天：他在炉边续火，接了船走去埠头，船走了再走回来；路上暂停停得住', async ({ page }) => {
     const problems = watchAll(page);
     const S = PLUS;
     const dir = dirFor(S, 'helper');
-    await openTrial(page, S, { save: trialSave({ owned: ['helper'] }) });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY2.day), owned: ['helper'] }));
     const p: Play = {
       S, plan: PAVILION_DAY2, dir,
       options: {
@@ -190,7 +223,7 @@ test.describe(SE.name, () => {
     const problems = watchAll(page);
     const S = SE;
     const dir = dirFor(S, 'day6');
-    await openTrial(page, S, { save: trialSave({ days: scored([6, 7, 8, 9, 10]) }) });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY6.day) }));
     const p: Play = {
       S, plan: PAVILION_DAY6, dir,
       options: {
@@ -217,7 +250,7 @@ for (const S of [PLUS, SE]) {
     await page.setViewportSize(S.viewport);
     const problems = watchAll(page);
     const dir = dirFor(S, 'turn-back');
-    await openTrial(page, S, { save: trialSave({ owned: ['helper'], seen: [...trialSave().seen, `story-${PAVILION_DAY2.day}`] }) });
+    await openCh2(page, S, ch2Save({ days: upTo(PAVILION_DAY2.day), owned: ['helper'], seen: [...ch2Save().seen, `story-${PAVILION_DAY2.day}`] }));
     await enterDay(page, { S, plan: PAVILION_DAY2, dir, noStory: true });
     // 真的打要两秒半里把三样都装上，机器人凑不准：这里只演阿舟那一份，把「接了船」「船走了」两件事直接告诉他，规则不动
     const tell = (e: object) => page.evaluate((ev) => {

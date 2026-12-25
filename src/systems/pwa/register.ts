@@ -143,7 +143,7 @@ function watchController() {
 }
 
 /**
- * 第二章的试玩版没有离线缓存，这里整个换成空的：不登记，也不去打扰正式游戏的那一个。
+ * 试玩版没有离线缓存，这里整个换成空的：不登记，也不去打扰正式游戏的那一个。
  * 试玩版的网址在正式游戏的下面，手机上装过正式游戏的话，管着试玩页的就是正式游戏的离线缓存：
  * 向它问状态、叫它换版，动的都是妈妈的游戏。
  * 不从 src/env.ts 拿 isTrial：这个文件的单元测试只备了离线缓存要用的东西，env.ts 在那里跑不起来（也因此写成 env?.）
@@ -153,6 +153,7 @@ const disabled: PwaController = {
   async register() {},
   onUpdateAvailable() {},
   applyUpdate: () => false,
+  checkUpdate: async () => false,
   offlineStatus: async () => 'none',
   onControllerChange() {},
 };
@@ -183,6 +184,29 @@ export const pwa: PwaController = trial ? disabled : {
       requestedWorker = undefined;
       return false;
     }
+  },
+
+  async checkUpdate() {
+    const reg = registration;
+    if (!reg) return false;
+    try {
+      if (!reg.waiting && !reg.installing) await updateRegistration(reg);
+    } catch {
+      // 断网、网站没有回音：看看有没有早就装好的。
+    }
+    const worker = reg.installing;
+    if (worker) {
+      await new Promise<void>(resolve => {
+        function look() {
+          if (worker!.state === 'installing' || worker!.state === 'parsed') return;
+          worker!.removeEventListener('statechange', look);
+          resolve();
+        }
+        worker.addEventListener('statechange', look);
+        look();
+      });
+    }
+    return !!reg.waiting;
   },
 
   async offlineStatus() {

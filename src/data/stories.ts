@@ -2,6 +2,7 @@
 // 规矩和 ending.ts 一样：一句一页，每句不超过 24 个字（标点也算）；旁白没有名牌，字在中间。
 // 插图的贴图名是 story_<文件名>，第二章的在 src/assets/later/ch2/story/
 import type { MusicId } from '../systems/audio/types.ts';
+import { GO_TO_PAVILION } from './ch2/map.ts';
 import type { ChapterId } from './chapters.ts';
 import { ENDING_1, type EndingLine } from './ending.ts';
 
@@ -28,7 +29,13 @@ export interface StoryScript {
   music: MusicId;
   pages: StoryPage[];
   /** 放完弹出来的「完」的纸签；null：不出纸签，直接淡出回地图 */
-  card: { chapter: string; title: string; note: string } | null;
+  card: {
+    chapter: string;
+    title: string;
+    note: string;
+    /** 「回到地图」旁边再放一个去下一章的按钮，写这几个字；还没有下一章就不写 */
+    next?: string;
+  } | null;
 }
 
 /**
@@ -137,7 +144,7 @@ export const STORIES: Record<StoryId, StoryScript> = {
     afterDay: ENDING_1.afterDay,
     music: 'title',
     pages: ENDING_1.pages,
-    card: { chapter: ENDING_1.chapter, title: ENDING_1.title, note: ENDING_1.note },
+    card: { chapter: ENDING_1.chapter, title: ENDING_1.title, note: ENDING_1.note, next: GO_TO_PAVILION },
   },
   'c2-open': { id: 'c2-open', chapter: 2, afterDay: null, music: 'title', pages: OPENING, card: null },
   'c2-note': { id: 'c2-note', chapter: 2, afterDay: 10, music: 'title', pages: NOTE, card: null },

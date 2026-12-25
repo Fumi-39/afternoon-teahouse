@@ -234,6 +234,13 @@ export class AzhouView {
     this.talk(ranMs);
   }
 
+  /** 开门前他自己来说话：他就站在对话框旁边，炉子边上的先不画。说完了再淡出来 */
+  setAway(away: boolean): void {
+    if (!this.body) return;
+    this.body.setVisible(!away);
+    if (!away) this.body.scene.tweens.add({ targets: this.body, alpha: { from: 0, to: 1 }, duration: 250 });
+  }
+
   /** 天气给他染的颜色；null 不染。near：在炉边，和客人一样；dock：在埠头，和船一样（不写就都用 near） */
   setShade(near: number | null, dock = near): void {
     this.shade = { near, dock };

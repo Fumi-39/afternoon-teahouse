@@ -5,6 +5,7 @@
 // 换成网页上的位置和真机的安全区域比，再截图存到 e2e-shots/screens/（同名 .json 里是量到的东西和问题）。
 // 这一组测排版，不测流程：进营业画面用 __game 直接跳过去（调试版 ?debug=1），营业时调成 ×4 快进等客人坐满。
 import { test, expect, type Page } from '@playwright/test';
+import { GO_TO_PAVILION, PAVILION_NEWS } from '../src/data/ch2/map';
 import { expectNoProblems, openGame, tapButton, tapGame, waitForScene, watchProblems } from './helpers';
 import {
   SCREENS,
@@ -65,6 +66,12 @@ async function checkView(
 function knownSeSealOverlap(problem: string): boolean {
   const m = /^能点的「(5|结尾)」 和 能点的「(5|结尾)」 叠在一起（([\d.]+)×([\d.]+) 设计单位）$/.exec(problem);
   return !!m && m[1] !== m[2] && Number(m[3]) <= 12 && Number(m[4]) <= 60;
+}
+
+/** 「全打完」的存档，老街上「外婆要带你去看老茶亭」那一句也说过了（不然进地图 0.9 秒后会弹出来，盖住要量的东西） */
+function toldSave(): Record<string, unknown> {
+  const save = fullSave();
+  return { ...save, seen: [...(save.seen as string[]), PAVILION_NEWS.seen] };
 }
 
 function texts(m: Measure): Item[] {
@@ -328,17 +335,24 @@ for (const S of SCREENS) {
       expectNoProblems(problems);
     });
 
-    test('地图（五天都有三颗星、老茶亭上「结尾」的印章）：印章和下面一排按钮都在安全区域里、能点的范围不互相叠着', async ({ page }) => {
+    test('地图（五天都有三颗星、老茶亭上「结尾」的印章、顶上「去河边茶亭」的牌子）：头一次来说的那一句、印章、牌子和下面一排按钮都在安全区域里、能点的范围不互相叠着', async ({ page }) => {
       const problems = watchProblems(page);
       await openGame(page, { debug: true, standalone: S.standalone, insets: S.insets, save: fullSave() });
       await waitForScene(page, 'Title');
       await jump(page, 'Title', 'Map', {});
+      // 五天都过了，第二章开了：头一次回到老街说一句怎么去
+      await waitTopButton(page, 'Map', '好的');
+      const news = await checkView(page, S, 'Map', 'map-news', ['好的']);
+      expect(texts(news).map((it) => it.label.replace(/⏎/g, '')), '说的是怎么去河边茶亭').toContain(PAVILION_NEWS.say);
+      await tapTopButton(page, 'Map', '好的');
+      await waitCover(page, 'Map', false);
       // SE 上第 5 天和「结尾」两枚印章的那一小条是已知的游戏问题（见 knownSeSealOverlap），由下面单独那条 test.fail 盯着；
       // 这里别的照样都查（以前整条标成 test.fail，SE 地图上别的问题也会一起被放过）
-      const map = await checkView(page, S, 'Map', 'map', ['回到门口', '设置', '图鉴', '小铺'], S.id === 'se' ? knownSeSealOverlap : undefined);
+      const map = await checkView(page, S, 'Map', 'map', ['回到门口', '设置', '图鉴', '小铺', GO_TO_PAVILION], S.id === 'se' ? knownSeSealOverlap : undefined);
       const seals = map.items.filter((it) => it.kind === 'target');
       expect(seals.map((it) => it.label).sort(), '地图上应该有 5 天的印章和「结尾」一共 6 枚').toEqual(['1', '2', '3', '4', '5', '结尾']);
       expect(texts(map).filter((it) => it.label === '★★★').length, '五枚印章上面都是三颗星').toBe(5);
+      expect(texts(map).filter((it) => it.label === '新').length, '牌子（还没去过）、图鉴、小铺上各有一个「新」').toBe(3);
       expectNoProblems(problems);
     });
 
@@ -347,7 +361,7 @@ for (const S of SCREENS) {
         // 见 knownSeSealOverlap：现在是叠着的，所以标 test.fail（这条失败才算对）。
         // 游戏修好以后这条会「意外通过」变红：把 test.fail、knownSeSealOverlap 和地图测试里用它的地方一起去掉
         test.fail(true, 'SE 上第 5 天和「结尾」两枚印章能点的范围叠了约 7×51 设计单位');
-        await openGame(page, { debug: true, standalone: S.standalone, insets: S.insets, save: fullSave() });
+        await openGame(page, { debug: true, standalone: S.standalone, insets: S.insets, save: toldSave() });
         await waitForScene(page, 'Title');
         await jump(page, 'Title', 'Map', {});
         const m = await settle(page, 'Map');
@@ -363,7 +377,7 @@ for (const S of SCREENS) {
     test('地图上的小铺（升级、装修两页）和图鉴（六页一页一页翻过去），都不碰刘海和横条、不重叠', async ({ page }) => {
       test.setTimeout(180_000);
       const problems = watchProblems(page);
-      await openGame(page, { debug: true, standalone: S.standalone, insets: S.insets, save: fullSave() });
+      await openGame(page, { debug: true, standalone: S.standalone, insets: S.insets, save: toldSave() });
       await waitForScene(page, 'Title');
       await jump(page, 'Title', 'Map', {});
       await settle(page, 'Map');
@@ -488,8 +502,9 @@ for (const S of SCREENS) {
       await waitTopButton(page, 'Story', '接着看');
       await checkView(page, S, 'Story', 'story-skip', ['接着看', '跳过']);
       await tapTopButton(page, 'Story', /^跳过$/);
+      // 纸签上两个按钮：左边「回到地图」，右边直接去第二章
       await waitTopButton(page, 'Story', '回到地图');
-      await checkView(page, S, 'Story', 'story-end', ['回到地图']);
+      await checkView(page, S, 'Story', 'story-end', ['回到地图', GO_TO_PAVILION]);
       expectNoProblems(problems);
     });
   });

@@ -2,6 +2,7 @@
 // 插图在不在、说话的人有没有头像由画面那边的测试查
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { GO_TO_PAVILION } from '../../src/data/ch2/map.ts';
 import { PAVILION_DAYS } from '../../src/data/ch2/pavilionDays.ts';
 import { DAYS } from '../../src/data/days.ts';
 import { ENDING_1, endingSeenId } from '../../src/data/ending.ts';
@@ -15,7 +16,7 @@ test('第一章的结尾没有抄第二份：插图和字是同一张表，存�
   assert.equal(s.id, endingSeenId(ENDING_1));
   assert.equal(s.afterDay, ENDING_1.afterDay);
   assert.equal(s.music, 'title');
-  assert.deepEqual(s.card, { chapter: '第一章', title: '老街小茶馆', note: ENDING_1.note });
+  assert.deepEqual(s.card, { chapter: '第一章', title: '老街小茶馆', note: ENDING_1.note, next: GO_TO_PAVILION });
 });
 
 test('每一段的名字和表里的键一样；第几天以后看，那一天真的有', () => {

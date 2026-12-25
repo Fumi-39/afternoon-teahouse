@@ -1,26 +1,22 @@
-// 第二章试玩版的浏览器测试共用的（ch2trial、ch2late、ch2map 三份用）：两种屏、存档、点地图上的印章、
+// 第二章的浏览器测试共用的（ch2early、ch2late、ch2map、ch2join、ch2whole 用）：两种屏、存档、从标题走到第二章、点地图上的印章、
 // 从地图进一天、暂停看停没停、打到结算单、放一段插图剧情。
-// 截图都放在 TRIAL_SHOTS（不写就是 e2e-shots/ch2trial/）下面，一局一个文件夹
+// 截图都放在 CH2_SHOTS（不写就是 e2e-shots/ch2/）下面，一局一个文件夹
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { BACK_TO_OLD_STREET, GO_TO_PAVILION, PAVILION_NEWS } from '../src/data/ch2/map';
 import { PAVILION_DAY1, PAVILION_LABELS } from '../src/data/ch2/pavilionDays';
 import { CH2_STORY } from '../src/data/ch2/story';
 import { STORIES, type StoryId } from '../src/data/stories';
 import type { DayPlan } from '../src/game/rules/types';
 import { freezeShot, playCh2, readCh2, type Ch2DayRun, type Ch2Shot, type Ch2Snap, type PlayCh2Options } from './ch2Bot';
 import { mapPins, sceneTexts } from './dayBot';
-import { IPHONE_15_PLUS_HOME_VIEWPORT, IPHONE_15_PLUS_INSETS, findButton, openGame, tapButton, tapGame, waitForScene, watchProblems, type Insets } from './helpers';
+import { BACKUP_KEY, IPHONE_15_PLUS_HOME_VIEWPORT, IPHONE_15_PLUS_INSETS, SAVE_KEY, findButton, openGame, tapButton, tapGame, waitForScene, watchProblems, type Insets } from './helpers';
 import { layoutProblems, measure, settle, tapTopButton, waitCover, waitTopButton, type Item, type Measure } from './screensUtil';
 
-const SHOTS = process.env.TRIAL_SHOTS || join(import.meta.dirname, '..', 'e2e-shots', 'ch2trial');
-/** TRIAL_NORMAL=1：整天都用正常速度（一局三四分钟） */
-export const NORMAL = process.env.TRIAL_NORMAL === '1';
-export const TRIAL_SAVE = 'teahouse-trial-ch2-r4-save';
-/** 第 3 版试玩用的名字 */
-export const TRIAL3_SAVE = 'teahouse-trial-ch2-r3-save';
-/** 前两版试玩用的名字 */
-export const OLD_TRIAL_SAVE = 'teahouse-trial-ch2-save';
+const SHOTS = process.env.CH2_SHOTS || join(import.meta.dirname, '..', 'e2e-shots', 'ch2');
+/** CH2_NORMAL=1：整天都用正常速度（一局三四分钟） */
+export const NORMAL = process.env.CH2_NORMAL === '1';
 
 export interface Screen {
   id: string;
@@ -53,7 +49,7 @@ export function watchAll(page: Page): string[] {
 
 // ---------------- 存档 ----------------
 
-export interface TrialSave {
+export interface Ch2Save {
   version: number;
   wallet: number;
   days: Record<string, { plays: number; bestTotal: number; bestStars: number }>;
@@ -64,28 +60,79 @@ export interface TrialSave {
 }
 
 export const CH2_DAYS = [6, 7, 8, 9, 10, 11, 12, 13];
-/** 地图上会自己弹出来的都看过了：开头剧情、用法说明、添了颜色那几句、小铺的说明；八块颜色都晕开过了 */
-export const QUIET = ['c2-open', 'map2-intro', 'map2-first', 'map2-known', 'map2-done', 'shop2-intro', ...CH2_DAYS.map((d) => `map2-painted-${d}`)];
-export const scored = (days: readonly number[], bestStars = 2, bestTotal = 700): TrialSave['days'] =>
+/** 第一章五天都打过了（第二章才开） */
+export const CH1_DONE: Ch2Save['days'] = Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, { bestStars: 3, bestTotal: 400 + d, plays: 1 }]));
+/** 两张地图上会自己弹出来的都看过了：开头剧情、用法说明、外婆要带你去看老茶亭、添了颜色那几句、小铺的说明；八块颜色都晕开过了 */
+export const QUIET = ['map-intro', 'ending-5', PAVILION_NEWS.seen, 'c2-open', 'map2-intro', 'map2-first', 'map2-known', 'map2-done', 'shop2-intro', ...CH2_DAYS.map((d) => `map2-painted-${d}`)];
+export const scored = (days: readonly number[], bestStars = 2, bestTotal = 700): Ch2Save['days'] =>
   Object.fromEntries(days.map((d) => [d, { bestStars, bestTotal, plays: 1 }]));
 
-export const trialSave = (o: Partial<TrialSave> = {}): TrialSave => ({
-  version: 3, wallet: 0, days: {}, settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 }, seen: QUIET, owned: [], off: [], ...o,
+/** 第二章 day（内部编号）以前的每一天都打过了：这一天正好开着 */
+export const upTo = (day: number, bestStars = 2, bestTotal = 700): Ch2Save['days'] => scored(CH2_DAYS.filter((d) => d < day), bestStars, bestTotal);
+
+/** 去过第二章的存档。days 只写第二章的，第一章的五天自己添上 */
+export const ch2Save = (o: Partial<Ch2Save> = {}): Ch2Save => ({
+  version: 3, wallet: 0, settings: { relaxed: false, musicVolume: 0.6, sfxVolume: 0.8 }, seen: QUIET, owned: [], off: [], ...o, days: { ...CH1_DONE, ...o.days },
 });
 
-export const readSave = (page: Page): Promise<TrialSave> => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!) as TrialSave, TRIAL_SAVE);
+export const readSave = (page: Page): Promise<Ch2Save> => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!) as Ch2Save, SAVE_KEY);
 
-/** 打开试玩版，等到了 to（放开头剧情，或者第二章的地图）。save：先放好的存档，只在头一次打开时放，刷新不会盖回去；不写就是第一次来 */
-export async function openTrial(page: Page, S: Screen, o: { save?: unknown; key?: string; to?: 'Map' | 'Story' } = {}): Promise<void> {
-  if (o.save !== undefined) {
-    await page.addInitScript(({ key, save }) => {
-      if (sessionStorage.getItem('__ch2Seeded')) return;
-      sessionStorage.setItem('__ch2Seeded', '1');
-      localStorage.setItem(key, save);
-    }, { key: o.key ?? TRIAL_SAVE, save: JSON.stringify(o.save) });
+/** 等到了第几章的地图 */
+export async function waitMap(page: Page, chapter: 1 | 2): Promise<void> {
+  await waitForScene(page, 'Map');
+  await expect.poll(() => page.evaluate(() => {
+    const g = (window as unknown as { __game: { scene: { isActive(k: string): boolean; getScene(k: string): { ch: { id: number } } } } }).__game;
+    return g.scene.isActive('Map') ? g.scene.getScene('Map').ch.id : 0;
+  }), { message: `应该是第 ${chapter} 章的地图` }).toBe(chapter);
+}
+
+/** 标题上点「继续营业」 */
+export async function continueGame(page: Page): Promise<void> {
+  await waitForScene(page, 'Title');
+  await waitTopButton(page, 'Title', /^继续营业$/);
+  await tapTopButton(page, 'Title', /^继续营业$/);
+}
+
+/** 老街的地图上点「去河边茶亭 ▶」（没说过那一句的，先点「好的」）；过了门到开头剧情，看过的直接到第二章的地图 */
+export async function goToPavilion(page: Page): Promise<void> {
+  const save = await readSave(page);
+  if (!save.seen.includes(PAVILION_NEWS.seen) && !save.seen.includes('c2-open')) {
+    await waitNote(page);
+    await tapTopButton(page, 'Map', /^好的$/);
+    await waitTopButton(page, 'Map', /^好的$/, false);
   }
-  await openGame(page, { debug: true, standalone: true, insets: S.insets });
-  await waitForScene(page, o.to ?? 'Map');
+  await settleMap(page);
+  await tapTopButton(page, 'Map', GO_TO_PAVILION);
+  if (save.seen.includes('c2-open')) await waitMap(page, 2);
+  else await waitForScene(page, 'Story');
+}
+
+/** 第二章的地图上点「◀ 回老街」 */
+export async function goToOldStreet(page: Page): Promise<void> {
+  await settleMap(page);
+  await tapTopButton(page, 'Map', BACK_TO_OLD_STREET);
+  await waitMap(page, 1);
+}
+
+/**
+ * 打开游戏，从标题走到第二章：去过的（seen 里有 c2-open）「继续营业」直接到第二章的地图；没去过的走老街地图上的牌子，停在开头剧情。
+ * save 只在头一次打开时放，刷新不会盖回去
+ */
+export async function openCh2(page: Page, S: Screen, save: Ch2Save): Promise<void> {
+  await openGame(page, { debug: true, standalone: true, insets: S.insets, save });
+  await continueGame(page);
+  if (save.seen.includes('c2-open')) await waitMap(page, 2);
+  else {
+    await waitMap(page, 1);
+    await goToPavilion(page);
+  }
+}
+
+/** 关掉再打开（刷新），去过第二章的回到第二章的地图 */
+export async function reopenCh2(page: Page): Promise<void> {
+  await page.reload();
+  await continueGame(page);
+  await waitMap(page, 2);
 }
 
 // ---------------- 画面上的字 ----------------
@@ -313,10 +360,10 @@ export async function playToEnd(page: Page, p: Play): Promise<Ch2DayRun> {
   return run;
 }
 
-/** 「回到地图」，看成绩写上了；正式版的存档一个字都没碰 */
+/** 「回到地图」，看成绩写上了；第一章的成绩没被碰 */
 export async function backToMap(page: Page, p: Play, run: Ch2DayRun): Promise<void> {
   await tapButton(page, 'Day', /^回到地图$/);
-  await waitForScene(page, 'Map');
+  await waitMap(page, 2);
   await shotMap(page, p.S, join(p.dir, '91-map-after.png'));
   const { short, title } = PAVILION_LABELS[p.plan.day];
   const { total } = run.last.st.money;
@@ -328,8 +375,10 @@ export async function backToMap(page: Page, p: Play, run: Ch2DayRun): Promise<vo
   expect(card).toEqual(expect.arrayContaining([`${short}「${title}」`, `最好的一次赚了 ${total} 文`]));
   await closeCard(page);
   const keys = await page.evaluate(() => Object.keys(localStorage));
-  expect(keys.filter((k) => !k.startsWith('teahouse-trial-ch2-')), '不该写到正式版的存档里').toEqual([]);
-  expect((await readSave(page)).days[String(p.plan.day)]).toMatchObject({ plays: 1, bestTotal: total });
+  expect(keys.filter((k) => k !== SAVE_KEY && k !== BACKUP_KEY), '存档只有主的和备份两份').toEqual([]);
+  const { days } = await readSave(page);
+  expect(days[String(p.plan.day)]).toMatchObject({ plays: 1, bestTotal: total });
+  for (const [d, r] of Object.entries(CH1_DONE)) expect(days[d], `第一章第 ${d} 天的成绩`).toEqual(r);
 }
 
 /** 两种屏、哪一天都截的样子（每样只截一次；碰不到就不截） */
@@ -348,8 +397,11 @@ export const COMMON_SHOTS: Ch2Shot[] = [
 
 // ---------------- 整幅插图的剧情 ----------------
 
-/** 从头点到尾：每一句都出来过、每一页用的是自己的插图；每一页头一句截一张。有「完」的纸签的停在纸签上，没有的等回到地图 */
-export async function playStory(page: Page, id: StoryId, dir: string): Promise<void> {
+/**
+ * 从头点到尾：每一句都出来过、每一页用的是自己的插图；每一页头一句截一张。没有纸签的说完直接回到地图；
+ * 有「完」的纸签的点「回到地图」，next：点另一个按钮（第一章结尾的「去河边茶亭 ▶」），停在下一段剧情
+ */
+export async function playStory(page: Page, id: StoryId, dir: string, next = false): Promise<void> {
   const script = STORIES[id];
   await waitForScene(page, 'Story');
   const read = () => page.evaluate(() => {
@@ -384,13 +436,21 @@ export async function playStory(page: Page, id: StoryId, dir: string): Promise<v
   }, { timeout: 120_000, intervals: [120], message: `「${id}」一直没放完` }).toBe(true);
   expect(seen.length, '每一句都看到').toBe(script.pages.reduce((n, p) => n + p.lines.length, 0));
   if (!script.card) {
-    await waitForScene(page, 'Map');
+    await waitMap(page, script.chapter);
     return;
   }
   // 印章盖下来、花瓣飘完；纸签弹出来 0.75 秒内点「回到地图」不算（防连点）
   await page.waitForTimeout(1800);
   await page.screenshot({ path: join(dir, `story-${id}-card.png`) });
   expect(await textsOf(page, 'Story')).toEqual(expect.arrayContaining(['完', script.card.chapter, script.card.title, script.card.note]));
+  if (next) {
+    await tapTopButton(page, 'Story', script.card.next!);
+    await page.waitForFunction((was) => {
+      const g = (window as unknown as { __game: { scene: { isActive(k: string): boolean; getScene(k: string): { ending: { id: string } } } } }).__game;
+      return g.scene.isActive('Story') && g.scene.getScene('Story').ending.id !== was;
+    }, id);
+    return;
+  }
   await tapTopButton(page, 'Story', /^回到地图$/);
-  await waitForScene(page, 'Map');
+  await waitMap(page, script.chapter);
 }

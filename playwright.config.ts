@@ -31,13 +31,16 @@ export default defineConfig({
   },
   projects: [
     // 第一轮：普通打包（调试开关能用）
-    { name: 'game', testIgnore: /(release|ch2\w+)\.spec\.ts$/ },
+    { name: 'game', testIgnore: /(release|trial|ch2\w+)\.spec\.ts$/ },
+    // 第二章（ch2early 前四天、ch2late 后四天、ch2map 地图和小铺、ch2join 从第一章接过去）：也是普通打包。一局一局地打，跑得久，单独一组；
+    // 几份可以同时跑：各设各的 E2E_PORT、E2E_OUT，后面写上是哪一份（node tools/pw.mjs test --project=ch2 e2e/ch2map.spec.ts）。
+    // 不录 trace：一局几百次读画面，录起来又慢又大；每一下点了什么在截图文件夹的 log.txt 里
+    { name: 'ch2', testMatch: /ch2\w+\.spec\.ts$/, use: { trace: 'off' } },
     // 第二轮：正式版打包（和线上一样）
     { name: 'release', testMatch: /release\.spec\.ts$/ },
-    // 第二章的试玩版（ch2trial 前四天、ch2late 后四天、ch2map 地图和小铺）：平常不跑，单独用 npm run e2e:trial（先打包到 dist-trial-debug/）。
-    // 三份可以同时跑：各设各的 E2E_PORT、E2E_OUT，后面写上是哪一份（node tools/pw.mjs test --project=trial e2e/ch2map.spec.ts）。
-    // 不录 trace：一局几百次读画面，录起来又慢又大；每一下点了什么在截图文件夹的 log.txt 里
-    { name: 'trial', testMatch: /ch2\w+\.spec\.ts$/, use: { baseURL: `http://localhost:${PORT}/afternoon-teahouse/samples/ch2/`, trace: 'off' } },
+    // 给 Fumi 先试的试玩版：和正式版是同一个游戏，这里只查不一样的那几处（存档分开、没有离线缓存、「跳过第一章」）。
+    // 平常不跑，单独用 npm run e2e:trial（先打包到 dist-trial-debug/）
+    { name: 'trial', testMatch: /trial\.spec\.ts$/, use: { baseURL: `http://localhost:${PORT}/afternoon-teahouse/samples/ch2/` } },
   ],
   webServer: {
     command: `node tools/serve-dist.mjs ${PORT} "--dir=${DIST}"`,

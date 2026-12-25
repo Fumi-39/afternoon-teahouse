@@ -1,7 +1,7 @@
 // 引导页：
 // - 微信里：提示「用 Safari 打开」（点右上角「···」）
 // - 其他 App 或非 Safari 浏览器里（iPhone / iPad）：也提示「用 Safari 打开」，但换一套通用的说法
-// - Safari 里、还没放到桌面：提示「放到手机桌面」（iPad 的分享按钮位置不一样）；第二章的试玩版不弹这个
+// - Safari 里、还没放到桌面：提示「放到手机桌面」（iPad 的分享按钮位置不一样）；试玩版不弹这个
 // 「请把手机横过来」只用 CSS 控制（index.html），这里只负责引导页打开时把它让开
 
 import { isDebug, isIOS, isIOSSafari, isIPad, isStandalone, isTrial, isWeChat, params } from '../env';

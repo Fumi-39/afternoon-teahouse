@@ -27,6 +27,19 @@ export function computeGameWidth(rect: { width: number; height: number } = hostR
   return Math.round(DESIGN_H * clamped);
 }
 
+type Box = { left: number; top: number; width: number; height: number };
+
+/** 画布是不是正好铺在容器里：等比缩到放得下，左右、上下都居中（差不到 1.5 像素算对） */
+export function canvasFits(host: Box, canvas: Box, gameW: number): boolean {
+  if (gameW !== computeGameWidth(host)) return false;
+  const k = Math.min(host.width / gameW, host.height / DESIGN_H);
+  const w = gameW * k;
+  const h = DESIGN_H * k;
+  const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
+  return near(canvas.width, w) && near(canvas.height, h)
+    && near(canvas.left - host.left, (host.width - w) / 2) && near(canvas.top - host.top, (host.height - h) / 2);
+}
+
 /**
  * 字号（设计单位）：pt × 2，也就是从桌面图标打开时正好 pt 这么大；Safari 工具栏展开时跟着画面一起小一点。
  * canvas 参数留着不用（以前按实际显示高度放大字，见文件开头）。

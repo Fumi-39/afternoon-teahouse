@@ -1,4 +1,4 @@
-// 第二章的试玩版和正式的游戏在同一个网站（github.io 同一个域名）下面，localStorage、sessionStorage、离线缓存都是共用的。
+// 试玩版和正式的游戏在同一个网站（github.io 同一个域名）下面，localStorage、sessionStorage、离线缓存都是共用的。
 // 这里守着最要紧的一条：试玩版一个字节都不能读、不能写正式游戏存在手机里的东西（主存档、备份、坏存档、引导页的记录、离线缓存）。
 //
 // 做法：把真的 env.ts、services.ts、guides.ts、register.ts 按「试玩版」和「正式版」各装一遍，放进假的手机里，
@@ -9,11 +9,13 @@ import { registerHooks } from 'node:module';
 import { join, relative, sep } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { OLD_TRIAL_NAMES, RELEASE_NAMES, TRIAL3_NAMES, TRIAL_NAMES, storageNames } from '../../src/systems/save/names.ts';
+import { RELEASE_NAMES, TRIAL_NAMES, storageNames } from '../../src/systems/save/names.ts';
 import { BACKUP_KEY, CORRUPT_KEY, SAVE_KEY, SAVE_VERSION } from '../../src/systems/save/types.ts';
 
 const src = new URL('../../src/', import.meta.url);
 type Mode = 'release' | 'trial' | 'trial-debug';
+/** 前四版试玩用过的主存档的名字（Fumi 的手机、电脑里还有） */
+const OLD_TRIALS = ['teahouse-trial-ch2-save', 'teahouse-trial-ch2-r3-save', 'teahouse-trial-ch2-r4-save'];
 
 // ---------------- 名字 ----------------
 
@@ -23,10 +25,8 @@ test('两套名字没有一个一样，自己那一套里也不重复', () => {
   assert.deepEqual(Object.keys(TRIAL_NAMES).sort(), Object.keys(RELEASE_NAMES).sort());
   assert.equal(new Set([...release, ...trial]).size, release.length + trial.length);
   for (const name of trial) assert.match(name, /^teahouse-trial-ch2-/);
-  // 前三版试玩的名字也不能和现在的、正式的撞上
-  const old = [...Object.values(OLD_TRIAL_NAMES), ...Object.values(TRIAL3_NAMES)];
-  assert.equal(new Set([...release, ...trial, ...old]).size, release.length + trial.length + old.length);
-  for (const name of old) assert.match(name, /^teahouse-trial-ch2-/);
+  // 前四版试玩的存档只有第二章、天天都开着，接不上了：名字不能和现在的撞上
+  for (const name of [...release, ...trial]) assert.ok(!OLD_TRIALS.includes(name), name);
   assert.equal(storageNames(true), TRIAL_NAMES);
   assert.equal(storageNames(false), RELEASE_NAMES);
 });
@@ -178,8 +178,11 @@ async function playEverything(mode: Mode, p: ReturnType<typeof phone>) {
   s.setSettings({ relaxed: true, musicVolume: 0.2 });
   s.rememberSeen('ch2-pot');
   s.recordDay({ day: 7, total: 480, stars: 3 });
-  s.setTrialOwned(['kettle', 'fire', 'layers', 'dish']);
+  s.skipChapter1();
+  const skippable = s.canSkipChapter1() as boolean;
   s.addWallet(5000);
+  const { SHOP } = await open('data/shop.ts', mode);
+  s.shopBuy(SHOP.find((it: { id: string }) => it.id === 'kettle'));
   s.shopSetOn('kettle', false);
   const played = structuredClone(services.save);
   // 关掉重开：存进去的读得回来
@@ -204,7 +207,7 @@ async function playEverything(mode: Mode, p: ReturnType<typeof phone>) {
   pwa.onControllerChange(() => { notices++; });
   const applied = pwa.applyUpdate();
   navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
-  return { loaded, played, reopened, homeGuide, notices, applied, offline: mode === 'release' ? null : await pwa.offlineStatus() };
+  return { loaded, skippable, played, reopened, homeGuide, notices, applied, offline: mode === 'release' ? null : await pwa.offlineStatus() };
 }
 
 for (const mode of ['trial', 'trial-debug'] as const) {
@@ -212,9 +215,8 @@ for (const mode of ['trial', 'trial-debug'] as const) {
     const p = phone(t);
     const r = await playEverything(mode, p);
 
-    // 读过、写过、删过的名字，全是试玩版自己的（前三版试玩的那两份只在第一次进来时看一眼）
-    const looked = [TRIAL3_NAMES, OLD_TRIAL_NAMES].flatMap((n) => [n.save, n.backup]);
-    assert.deepEqual([...p.local.touched].sort(), [TRIAL_NAMES.save, TRIAL_NAMES.backup, TRIAL_NAMES.corrupt, ...looked].sort());
+    // 读过、写过、删过的名字，全是试玩版自己的（前四版试玩的也不碰）
+    assert.deepEqual([...p.local.touched].sort(), [TRIAL_NAMES.save, TRIAL_NAMES.backup, TRIAL_NAMES.corrupt].sort());
     assert.deepEqual([...p.session.touched], [TRIAL_NAMES.homeGuide]);
     // 妈妈的东西原样都在
     for (const [k, v] of Object.entries(MOM_LOCAL)) assert.equal(p.local.data.get(k), v, k);
@@ -223,8 +225,12 @@ for (const mode of ['trial', 'trial-debug'] as const) {
     // 从头开始，不是接着妈妈的存档；自己的存得住
     assert.equal(r.loaded.wallet, 0);
     assert.deepEqual(r.loaded.owned, []);
-    assert.deepEqual(r.played.owned, ['kettle', 'fire', 'layers', 'dish']);
-    assert.deepEqual(r.played.days, { 7: { bestStars: 3, bestTotal: 480, plays: 1 } });
+    assert.deepEqual(r.played.owned, ['kettle']);
+    // 「跳过第一章」：五天各记一颗星，给 2000 文；跳过以后就不再给跳了
+    const one = { bestStars: 1, bestTotal: 0, plays: 1 };
+    assert.deepEqual(r.played.days, { 1: one, 2: one, 3: one, 4: one, 5: one, 7: { bestStars: 3, bestTotal: 480, plays: 1 } });
+    assert.equal(r.played.wallet, 480 + 2000 + 5000 - 220);
+    assert.equal(r.skippable, false);
     assert.deepEqual(r.reopened, r.played);
 
     // 不登记，不向正式游戏的离线缓存问话，也不叫它换版
@@ -237,67 +243,24 @@ for (const mode of ['trial', 'trial-debug'] as const) {
   });
 }
 
-test('前两版试玩过的人：第一次进来把设置和升级搬过来，只搬一次；旧网页再存，盖不到新的成绩', async (t) => {
+test('「跳过第一章」：已经拿到过星的天，成绩、次数都不动；没拿到星的只补一颗；第 5 天过了就不给跳，再点也没有变化', async (t) => {
   const p = phone(t);
-  const old = {
-    version: SAVE_VERSION, wallet: 1941, days: { 7: { bestStars: 3, bestTotal: 689, plays: 2 } },
-    settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 }, seen: ['tut-7', 'ch2-pot'], owned: ['dish', 'kettle'], off: [],
-  };
-  p.local.data.set(OLD_TRIAL_NAMES.save, JSON.stringify(old));
+  const days = { 1: { bestStars: 3, bestTotal: 130, plays: 2 }, 2: { bestStars: 0, bestTotal: 90, plays: 4 } };
+  p.local.data.set(TRIAL_NAMES.save, JSON.stringify({ version: SAVE_VERSION, wallet: 30, days, seen: ['tut-1'], owned: [], off: [] }));
   const { services, ...s } = await open('game/services.ts', 'trial');
   s.initServices();
-  assert.deepEqual(services.save, { ...old, days: {}, seen: [] });
-  s.recordDay({ day: 7, total: 480, stars: 2 });
-  const played = structuredClone(services.save);
-  // 旧网页还开着，又玩了一天、存了一次
-  const again = JSON.stringify({ ...old, wallet: 9, owned: [], days: { 7: { bestStars: 3, bestTotal: 700, plays: 3 } } });
-  p.local.data.set(OLD_TRIAL_NAMES.save, again);
+  assert.equal(s.canSkipChapter1(), true);
+  s.skipChapter1();
+  const one = { bestStars: 1, bestTotal: 0, plays: 1 };
+  const after = { 1: days[1], 2: { bestStars: 1, bestTotal: 90, plays: 4 }, 3: one, 4: one, 5: one };
+  assert.deepEqual(services.save.days, after);
+  assert.equal(services.save.wallet, 2030);
+  assert.deepEqual(services.save.seen, ['tut-1']);
+  assert.equal(s.canSkipChapter1(), false);
+  s.skipChapter1();
+  assert.equal(services.save.wallet, 2030, '不能一直点着拿钱');
   s.initServices();
-  assert.deepEqual(services.save, played);
-  assert.equal(p.local.data.get(OLD_TRIAL_NAMES.save), again, '旧的那份只读，不改');
-});
-
-test('第 3 版试玩过的人（四天三星）：成绩、钱都搬过来，只搬一次；旧网页再存，盖不到新买的；老四样「带上 / 不带」来回点，茶亭里买的、关掉的都不动', async (t) => {
-  const p = phone(t);
-  const days = Object.fromEntries([6, 7, 8, 9].map((d) => [d, { bestStars: 3, bestTotal: 800 + d, plays: 2 }]));
-  const old = {
-    version: SAVE_VERSION, wallet: 5320, days: { ...days, 13: { bestStars: 3, bestTotal: 1252, plays: 1 } },
-    settings: { relaxed: false, musicVolume: 0.4, sfxVolume: 0.7 }, seen: ['story-6', 'tut-6', 'ch2-pot', 'tut-13'], owned: ['kettle', 'fire', 'layers', 'dish'], off: [],
-  };
-  p.local.data.set(TRIAL3_NAMES.save, JSON.stringify(old));
-  // 更早的那份也在：有第 3 版的，就不看它
-  p.local.data.set(OLD_TRIAL_NAMES.save, JSON.stringify({ ...old, wallet: 9, days: {} }));
-  const { services, ...s } = await open('game/services.ts', 'trial');
-  s.initServices();
-  // 只少了旧「热闹」（以前的 13）的成绩和教学记录，还有重写过的第 1 天小对话
-  const kept = { ...old, days, seen: ['tut-6', 'ch2-pot'] };
-  assert.deepEqual(services.save, kept);
-  // 真的存进手机了：没存的话，下次又从第 3 版搬一遍，看着也一样
-  assert.deepEqual(JSON.parse(p.local.data.get(TRIAL_NAMES.save)!), kept);
-  s.initServices();
-  assert.deepEqual(services.save, kept);
-
-  // 在茶亭的小铺里买两样，把「阿舟看火」关掉
-  const { PAVILION_SHOP } = await open('data/ch2/shop.ts', 'trial');
-  for (const id of ['charcoal', 'helper']) assert.equal(s.shopBuy(PAVILION_SHOP.find((it: { id: string }) => it.id === id)), true, id);
-  s.shopSetOn('helper', false);
-  const wallet = services.save.wallet;
-  s.setTrialOwned([]);
-  assert.deepEqual([services.save.owned, services.save.off], [['charcoal', 'helper'], ['helper']]);
-  s.setTrialOwned(['kettle', 'fire', 'layers', 'dish']);
-  s.setTrialOwned([]);
-  s.setTrialOwned(['kettle', 'fire', 'layers', 'dish']);
-  assert.deepEqual([...services.save.owned].sort(), ['charcoal', 'dish', 'fire', 'helper', 'kettle', 'layers']);
-  assert.deepEqual(services.save.off, ['helper']);
-  assert.equal(services.save.wallet, wallet);
-  s.rememberSeen('story-6');
-  const played = structuredClone(services.save);
-  // 旧网页还开着，点了一下「不带」：它把自己那份整个存一次
-  const again = JSON.stringify({ ...old, wallet: 1, owned: [], off: [] });
-  p.local.data.set(TRIAL3_NAMES.save, again);
-  s.initServices();
-  assert.deepEqual(services.save, played);
-  assert.equal(p.local.data.get(TRIAL3_NAMES.save), again, '旧的那份只读，不改');
+  assert.deepEqual(services.save.days, after, '存进手机了');
 });
 
 test('对照：正式的游戏照旧用原来的名字、照旧登记离线缓存，试玩版的名字一个都不碰', async (t) => {
@@ -307,7 +270,11 @@ test('对照：正式的游戏照旧用原来的名字、照旧登记离线缓�
   assert.deepEqual([...p.local.touched].sort(), [RELEASE_NAMES.save, RELEASE_NAMES.backup, RELEASE_NAMES.corrupt].sort());
   assert.deepEqual([...p.session.touched], [RELEASE_NAMES.homeGuide]);
   assert.equal(r.loaded.wallet, 812);
-  assert.deepEqual(r.played.owned, ['kettle'], 'setTrialOwned 在正式的游戏里什么都不做');
+  assert.deepEqual(r.played.owned, ['kettle']);
+  // 「跳过第一章」在正式的游戏里什么都不做
+  assert.equal(r.skippable, false);
+  assert.deepEqual(r.played.days, { 1: { bestStars: 3, bestTotal: 130, plays: 2 }, 7: { bestStars: 3, bestTotal: 480, plays: 1 } });
+  assert.equal(r.played.wallet, 812 + 480 + 5000);
   assert.equal(r.homeGuide, true);
   assert.equal(p.worker[0], 'register /afternoon-teahouse/sw.js');
   assert.ok(p.worker.includes('等着的 ← SKIP_WAITING'));
@@ -319,14 +286,14 @@ test('对照：试玩过、第一次打开正式的游戏：从头开始，不�
   const old = JSON.stringify({
     version: SAVE_VERSION, wallet: 1941, days: {}, settings: { relaxed: true, musicVolume: 0.3, sfxVolume: 0.5 }, seen: [], owned: ['kettle'], off: [],
   });
-  p.local.data.set(OLD_TRIAL_NAMES.save, old);
+  for (const name of OLD_TRIALS) p.local.data.set(name, old);
   p.local.touched.clear();
   const { services, ...s } = await open('game/services.ts', 'release');
   s.initServices();
   assert.equal(services.save.wallet, 0);
   assert.deepEqual(services.save.owned, []);
   assert.deepEqual([...p.local.touched].filter((k) => k.startsWith('teahouse-trial-')), []);
-  assert.equal(p.local.data.get(OLD_TRIAL_NAMES.save), old);
+  for (const name of OLD_TRIALS) assert.equal(p.local.data.get(name), old);
 });
 
 // ---------------- 打包 ----------------
@@ -351,8 +318,8 @@ test('试玩版的首页：不连正式游戏的 manifest（不然「添加到�
     readFileSync(new URL('../../index.html', import.meta.url), 'utf8'),
   );
   assert.ok(!page.includes('rel="manifest"'));
-  assert.ok(page.includes('<title>第二章试玩</title>'));
-  assert.ok(page.includes('name="apple-mobile-web-app-title" content="第二章试玩"'));
+  assert.ok(page.includes('<title>午后茶馆（试玩）</title>'));
+  assert.ok(page.includes('name="apple-mobile-web-app-title" content="茶馆试玩"'));
   assert.equal(page.match(/href="\/afternoon-teahouse\/icons\/icon-\d+\.png"/g)?.length, 2);
   assert.ok(page.includes('/*__FIRST_PLAY__*/null'));
 });

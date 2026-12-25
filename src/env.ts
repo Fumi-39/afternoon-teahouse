@@ -40,13 +40,8 @@ export const debugAllowed = import.meta.env.MODE !== 'release' && import.meta.en
 export const isDebug = debugAllowed && params.get('debug') === '1';
 
 /**
- * 第二章的试玩版（docs/ch2_design.md 第 13 节）：单独打包、放在单独的网址，存档和正式的游戏分开，不登记离线缓存。
+ * 试玩版：给 Fumi 先试的下一版，单独打包、放在单独的网址（samples/ch2/）。和正式的游戏只差三样：
+ * 存档用自己的名字（src/systems/save/names.ts）、不登记离线缓存（systems/pwa/register.ts）、标题上写着试玩第几版。
  * mode 是 trial（给 Fumi 的，没有调试开关）或 trial-debug（自动测试用）
  */
 export const isTrial = import.meta.env.MODE.startsWith('trial');
-
-/**
- * 第二章「河边茶亭」开没开：图、音乐、预下载都看它。现在只有试玩版开着；整章做完、放进正式的游戏时，这里改成 true。
- * 「是不是试玩版」（存档的名字、顶上的试玩开关）还是看 isTrial
- */
-export const ch2Open = isTrial;

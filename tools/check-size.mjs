@@ -17,7 +17,7 @@ const LATER_PREFIX = 'assets/later/';
 // 所以单独统计，不算进游戏的总量（小克 2026-12-07 加）
 const SAMPLES_PREFIX = 'samples/';
 const SAMPLES_WARN = 30 * MB;
-// 第二章的试玩版也放在 samples/ 下面，由 tools/build-trial.mjs 另外打包（没有 sw.js），单独报：
+// 试玩版也放在 samples/ 下面，由 tools/build-trial.mjs 另外打包（没有 sw.js），单独报：
 //   node tools/check-size.mjs --trial                                   看 dist/samples/ch2/
 //   node tools/check-size.mjs --trial --dir dist-trial-debug/samples/ch2  看别的文件夹（从项目根算起）
 const TRIAL_PREFIX = 'samples/ch2/';
@@ -265,7 +265,7 @@ async function checkSize() {
 
   console.log(`游戏总计（不含样张页）：${totalBytes} B / ${TOTAL_LIMIT / MB} MB`);
   console.log(`样张页 samples/：${samplesBytes} B（不计入上面的总数）`);
-  if (trialBytes) console.log(`第二章试玩版 ${TRIAL_PREFIX}：${trialBytes} B（也不计入；细看用 --trial）`);
+  if (trialBytes) console.log(`试玩版 ${TRIAL_PREFIX}：${trialBytes} B（也不计入；细看用 --trial）`);
   // 样张页没有硬上限，但太大多半是误放了文件，提醒一声（不算失败）
   if (samplesBytes > SAMPLES_WARN) {
     console.warn(`提醒：样张页超过 ${SAMPLES_WARN / MB} MB 了，看看是不是放进了不该放的大文件`);

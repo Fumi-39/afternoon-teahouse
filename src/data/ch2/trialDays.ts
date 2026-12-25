@@ -1,4 +1,4 @@
-// 第二章「挑船」试玩版的两天（docs/rules.md 12.8）。只在试玩版里用（isTrial），不进第一章的 DAYS。
+// 「挑船」头两版试玩的两天（docs/rules.md 12.8）。画面上打不开，只给规则测试对照难度用。
 // 数值是机器人用真规则试算的（tools/botplay-ch2.ts，tests/rules/ch2Days.test.ts 守着）；Fumi 2026-12-23 试过第 1 版，说难度不用改。
 // 目标的口径和第一章一样（docs/rules.md 8.6）：三星约「不买东西的满分」少 50 文（热闹那天少 82 文）；两星是一般手速照常玩够得着；
 // 一星是很慢（3 秒一下）也有
@@ -111,7 +111,7 @@ export const BUSY: DayPlan = {
 };
 
 /** 试玩版的第几版，写在画面右上角（和正式游戏的版本号分开，看得出打开的是新的还是旧的）。每更新一次试玩版就加 1 */
-export const TRIAL_ROUND = 4;
+export const TRIAL_ROUND = 5;
 
 export const TRIAL_DAYS: Record<number, DayPlan> = { [PRACTICE.day]: PRACTICE, [BUSY.day]: BUSY };
 

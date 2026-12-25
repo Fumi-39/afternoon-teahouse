@@ -2,7 +2,7 @@
 import type { DayRecord } from '../systems/save/types.ts';
 
 /**
- * 开着的最后一天（地图上哪几枚印章是开的、哪一枚闪金光；结算单的「下一天」也看它）。
+ * 开着的最后一天，第一章原来的算法。现在只给测试对照用：地图上哪几枚印章开着、结算单的「下一天」，看的都是下面的 newestDay。
  * days：存档里每一天的记录；lastDay：现在一共做好了几天。
  */
 export function latestOpenDay(days: Record<string, DayRecord>, lastDay: number): number {

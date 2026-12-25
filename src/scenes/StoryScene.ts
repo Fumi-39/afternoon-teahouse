@@ -1,5 +1,5 @@
 // 整幅插图的剧情（src/data/stories.ts）：插图铺满屏幕（慢慢地推近一点），下面一张纸写对话，一句一页，点一下翻页；
-// 换插图时新图淡入。一章的结尾最后弹出「第一章　老街小茶馆　完」的纸签，点「回到地图」回到这一章的地图；
+// 换插图时新图淡入。一章的结尾最后弹出「第一章　老街小茶馆　完」的纸签，点「回到地图」回到这一章的地图，有下一章的也可以直接过去；
 // 开头、中间的剧情没有纸签，说完就淡出回地图。右上角「跳过」：先问一句，免得误点（有纸签的，跳过也会看到纸签）。
 // 转屏、工具栏伸缩时整页重排，停在同一句上（和标题画面一样的做法）。
 import Phaser from 'phaser';
@@ -313,7 +313,7 @@ export class StoryScene extends Phaser.Scene {
     this.atEnd = true;
     this.endOpenedAt = this.time.now;
     this.tweens.add({ targets: this.box!, alpha: 0, duration: 250, onComplete: () => this.box?.setVisible(false) });
-    // 「跳过」也一起收起来（纸签上只有「回到地图」一个按钮）
+    // 「跳过」也一起收起来（纸签上有自己的按钮）
     const skip = this.skip;
     if (skip) this.tweens.add({ targets: skip, alpha: 0, duration: 250, onComplete: () => skip.setVisible(false) });
     // 纸签总是配最后一张插图（外婆指着河边的老茶亭，纸签上写第二章「河边茶亭」）：
@@ -362,14 +362,16 @@ export class StoryScene extends Phaser.Scene {
     const note = text(this, 0, y, words.note, 16, { color: COLOR.dim }).setOrigin(0.5, 0);
     // 纸签刚弹出来时点到的不算（连点翻页时多出来的那一下正好落在按钮上，印章还没盖下来就回去了）。
     // 按弹出来的时刻算（finish 里记的），刚弹出就转屏重排也照样等
-    const home = button(this, 0, ph / 2 - inset - bh / 2 - 4, {
-      kind: 'wood', label: '回到地图', w: bh * 3.3, h: bh, pt: 20,
-      onTap: () => {
-        if (this.time.now - this.endOpenedAt < HOME_GUARD_MS) return;
-        this.goHome();
-      },
-    });
+    const by = ph / 2 - inset - bh / 2 - 4;
+    const bw = Math.min(bh * 3.3, (pw - 2 * inset - 24) / 2);
+    const x = words.next ? bw / 2 + 12 : 0;
+    const guarded = (go: () => void) => () => {
+      if (this.time.now - this.endOpenedAt >= HOME_GUARD_MS) go();
+    };
+    // 有下一章的：木牌是去下一章，「回到地图」换成纸签放左边
+    const home = button(this, -x, by, { kind: words.next ? 'paper' : 'wood', label: '回到地图', w: bw, h: bh, pt: 20, onTap: guarded(() => this.goHome()) });
     card.add([chapter, title, sealBox, note, home]);
+    if (words.next) card.add(button(this, x, by, { kind: 'wood', label: words.next, w: bw, h: bh, pt: 20, onTap: guarded(() => this.go('Gate')) }));
     if (!animate) return;
     popIn(this, card);
     // 印章「啪」地盖上去
@@ -417,9 +419,13 @@ export class StoryScene extends Phaser.Scene {
   }
 
   private goHome(): void {
+    this.go('Map', { chapter: this.ending.chapter });
+  }
+
+  private go(scene: 'Map' | 'Gate', data?: object): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(400, 0x3b, 0x26, 0x18);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map', { chapter: this.ending.chapter }));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(scene, data));
   }
 }

@@ -130,6 +130,24 @@ async function fillRound(group, concurrency = 4, allowReload = true) {
   if (failure) throw failure;
 }
 
+/**
+ * 旧版缓存里已经有的音乐、插图，先抄进本版，不联网。和新文件混在一起排队的话，新版一启用旧缓存就删了，
+ * 还没轮到的那几个得重新下（v0.6.0：第二章的一百多张新图排在标题曲前面）。抄不成也不要紧，后台会照样去下。
+ */
+async function copyLater() {
+  const cache = await caches.open(CACHE_NAME);
+  const stored = new Set((await cache.keys()).map((request) => request.url));
+  for (const [url, hash] of laterFiles) {
+    if (stored.has(url)) continue;
+    try {
+      const copy = await verifiedCopy(await matchAcrossVersions(url), hash);
+      if (copy) await cache.put(url, copy);
+    } catch {
+      // 这一个读不出来或写不进去，接着抄下一个。
+    }
+  }
+}
+
 async function cacheStatus() {
   const stored = await (await caches.open(CACHE_NAME)).keys();
   const urls = new Set(stored.map((request) => request.url));
@@ -151,9 +169,16 @@ async function fillCore() {
   throw new Error('本版缓存在装填途中被清掉了：' + CACHE_NAME);
 }
 
+async function fillInstall() {
+  await fillCore();
+  await copyLater().catch(() => {});
+  // 抄的这一会儿里，本版的缓存也可能被另一版启用时清掉：再清点一次，不全就重装。
+  if (!(await cacheStatus()).core) await fillCore();
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(fillCore().then(() => {
-    // 核心装齐就允许启用。音乐最多占两路，留两路给必要的核心修复。
+  event.waitUntil(fillInstall().then(() => {
+    // 核心装齐、旧的抄完就允许启用。音乐最多占两路，留两路给必要的核心修复。
     // 即使慢速音乐一直有数据，本次安装也不用等它；启用后沿用同一批任务。
     if (laterFiles.size && !installingLater) {
       installingLater = fillRound(laterFiles, 2, false).catch(() => {})
@@ -176,6 +201,8 @@ self.addEventListener('activate', (event) => {
       if (Date.now() >= nextHealAt) await scheduleRetry();
       return;
     }
+    // 装好以后、启用以前，旧版可能又下好了几首：删掉旧缓存之前再抄一遍（已经有的跳过，很快）。
+    if (obsolete.length) await copyLater().catch(() => {});
     await Promise.all(obsolete.map((name) => caches.delete(name)));
     await self.clients.claim();
     // 等音乐会延迟启用以及首个受控请求。先开始补装，后续游戏请求可以为它保活。
@@ -186,8 +213,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
   if (event.data?.type === 'STATUS' && event.ports?.[0]) {
-    event.waitUntil(cacheStatus().catch(() => ({ core: false, later: false }))
-      .then((status) => event.ports[0].postMessage({ type: 'STATUS', ...status })));
+    event.waitUntil(cacheStatus().catch(() => ({ core: false, later: false })).then((status) => {
+      event.ports[0].postMessage({ type: 'STATUS', ...status });
+      // 停在标题画面上时没有别的请求。后台的下载要是被系统打断了，就借这一问接着下（照样守着重试的间隔）。
+      if (!status.core || !status.later) return heal(true);
+    }));
   }
 });
 

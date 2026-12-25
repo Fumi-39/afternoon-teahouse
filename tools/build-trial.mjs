@@ -1,4 +1,5 @@
-// 打包第二章「挑船」的试玩版（放在正式网站的 samples/ch2/ 下面，网址里的路径两种都一样：/afternoon-teahouse/samples/ch2/）。
+// 打包给 Fumi 先试的试玩版：和正式版一模一样的整个游戏，只是存档分开、没有离线缓存、标题上写着试玩第几版
+// （放在正式网站的 samples/ch2/ 下面，网址里的路径两种都一样：/afternoon-teahouse/samples/ch2/）。
 //
 // 用法：node tools/build-trial.mjs                     给 Fumi 玩的（没有调试开关），打到 dist/samples/ch2/
 //       node tools/build-trial.mjs --mode trial-debug  自动测试用（?debug=1 能用），打到 dist-trial-debug/samples/ch2/

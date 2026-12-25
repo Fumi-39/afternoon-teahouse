@@ -11,7 +11,7 @@ import { AZHOU_FROM, CH2_FIRST_DAY, PAVILION_WEATHER } from '../../data/ch2/pavi
 import { CH2_STORY } from '../../data/ch2/story';
 import { HINTS, STORY, TUTORIAL } from '../../data/lines';
 import { storyAfter } from '../../data/stories';
-import { isDebug, isTrial } from '../../env';
+import { isDebug } from '../../env';
 import { dayInfo, isPavilion, nextDay } from '../../game/dayPlans';
 import { isHoneyed as isHoneyedItem, itemTexture, warmStoryImages } from '../../game/images';
 import { dayCleared } from '../../game/progress';
@@ -157,7 +157,7 @@ export class DayScene extends Phaser.Scene {
   create(data: { day?: number }): void {
     // Phaser 会重复用同一个场景对象：每次进来都要把上一次的东西清掉
     // 小铺买的东西（docs/rules.md 第 10 节）：开门前算进今天的设定（泡茶快、蒸得快、两层蒸笼、耐心多、小费多）
-    const info = dayInfo(data.day, isTrial);
+    const info = dayInfo(data.day);
     const base = planWithShop(info.plan, services.save);
     this.dayLabel = info.label;
     this.dayTitle = info.title;
@@ -304,8 +304,12 @@ export class DayScene extends Phaser.Scene {
       // 第二章第 1 天：小满在柜子里翻出小铜铃，外婆说「挂檐下吧」：话说完才挂上去，先藏着
       const hang = day === CH2_FIRST_DAY ? this.bell : null;
       hang?.setVisible(false);
+      // 他看火的时候就站在帘子里面，不能同时有两个阿舟（不看火的站在埠头，开门前帘子挡着）
+      const guest = this.plan.tend && story.some((l) => l.who === '阿舟') ? this.azhou : null;
+      guest?.setAway(true);
       const done = () => {
         rememberSeen(`story-${day}`);
+        guest?.setAway(false);
         if (hang) this.hangBell(hang, () => this.showOpen());
         else this.showOpen();
       };
@@ -2003,10 +2007,10 @@ export class DayScene extends Phaser.Scene {
     const r = this.recordOnce();
     services.audio.playMusic('rest');
     // 下一天开了（这一天最好的成绩有一颗星以上，docs/rules.md 第 7 节；上面刚记过这一次）、后面还有：可以接着玩下一天。
-    // 按最好的成绩算：以前过了的一天再玩一次、这次没拿到星，也照样能去下一天（dayPlans.ts 的 nextDay，试玩版也一样）
+    // 按最好的成绩算：以前过了的一天再玩一次、这次没拿到星，也照样能去下一天（dayPlans.ts 的 nextDay）
     const { day } = this.plan;
-    const next = nextDay(day, isTrial, services.save.days);
-    const nextInfo = next === null ? null : dayInfo(next, isTrial);
+    const next = nextDay(day, services.save.days);
+    const nextInfo = next === null ? null : dayInfo(next);
     // 打完这一天有剧情、拿到过星星：「下一天」换成去看剧情。一章的结尾（放完有「完」的纸签）看过了也能再看；
     // 中间的一段（第二章第 5 天）只领着看一次，看过了就换回「下一天」，不用每次重玩都先看它，想再看去地图上点印章
     const script = dayCleared(services.save.days, day) ? storyAfter(day) : null;
