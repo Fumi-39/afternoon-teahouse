@@ -388,11 +388,11 @@ export type DayEvent =
   | { type: 'customerQueue'; id: number; kind: CustomerKind; walkMs: number }
   | { type: 'customerQueued'; id: number }
   | { type: 'customerSeat'; id: number; seat: number; walkMs: number }
-  /** auto：阿舟放的，不是玩家点的（docs/rules.md 12.11；potStart 也一样）。玩家点的没有这一项 */
+  /** auto：阿舟放的，不是玩家点的（docs/rules.md 12.11；steamAddLayer、potStart 也一样）。玩家点的没有这一项 */
   | { type: 'steamStart'; steamer: number; item: SnackId; auto?: true }
   | { type: 'steamBusy'; steamer: number }
   /** 双层蒸笼蒸着的时候又点了一下：多放一笼（count 是现在蒸着几笼），和下面那一笼一起蒸好 */
-  | { type: 'steamAddLayer'; steamer: number; item: SnackId; count: number }
+  | { type: 'steamAddLayer'; steamer: number; item: SnackId; count: number; auto?: true }
   | { type: 'steamReady'; steamer: number; item: SnackId; count: number }
   | { type: 'steamToCounter'; steamer: number; to: number; item: SnackId }
   | { type: 'steamCounterFull'; steamer: number }

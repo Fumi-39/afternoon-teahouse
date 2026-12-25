@@ -73,7 +73,7 @@ const RELAXED_FLOOR = PU;
 const QUEUE_WALK = 0.4;
 /** 变凉时钟：普通模式 1 毫秒走几格（轻松模式走一半；出餐台盖了棉罩子再慢一半，最慢走 1 格） */
 const COOL_UNIT = 4;
-/** 阿舟续了一样以后，至少隔多久才续另一样（一双手，先蒸笼、再陶壶；docs/rules.md 12.11） */
+/** 阿舟续了一样以后，至少隔多久才续另一样（一双手，先蒸笼、再陶壶；docs/rules.md 12.11）。双层蒸笼蒸着一笼，也是过这么久他叠上第二笼 */
 export const TEND_GAP_MS = 1000;
 /** 阿舟刚续上的这一小会儿，玩家也点了同一只炉子：当成是一起点的，不算「还在蒸」，也不多放一笼 */
 export const TEND_SAME_MS = 500;
@@ -135,7 +135,7 @@ interface Steam extends SteamSlot {
   tend: Tended;
 }
 
-/** 阿舟看着的一只炉子（蒸笼或陶壶）：空着、他又在旁边，过了多久；这一批是他什么时刻放的（不是他放的是 null） */
+/** 阿舟看着的一只炉子（蒸笼或陶壶）：空着（或者蒸着，还能叠一笼）、他又在旁边，过了多久；他上一次往里放是什么时刻（这一批没动过手是 null） */
 interface Tended {
   idleMs: number;
   startedAt: number | null;
@@ -396,7 +396,7 @@ export class DaySim {
         if (!m.made.coldSent) consider(Math.ceil((m.made.madeAt + this.coolLimit - this.clockAt(m.at)) / rate));
       }
     }
-    for (const s of this.tendable()) consider(this.tendWait(s.tend));
+    for (const s of this.tendable()) consider(this.tendWait(s));
     if (this.azhouBackLeft > 0) consider(this.azhouBackLeft);
     consider(this.guestBoatWait());
 
@@ -1074,37 +1074,57 @@ export class DaySim {
     return this.azhouBackLeft > 0 || this.guestBoat !== null || (this.boat !== null && this.boat.accepted !== null);
   }
 
-  /** 他现在会去续的炉子：空着、他在旁边、还会有人要。先蒸笼，再陶壶 */
+  /** 他现在会去续的炉子：空着、他在旁边、还会有人要。先蒸笼，再陶壶，最后才是给蒸着的蒸笼叠第二笼（双层蒸笼） */
   private tendable(): (Steam | Pot)[] {
     if (this.tendDelay === null || this.held || this.azhouAway) return [];
     const list: (Steam | Pot)[] = [...this.steamers, ...(this.pot ? [this.pot] : [])];
-    return list.filter((s) => s.phase === 'idle' && this.stillWanted(s.item));
+    return [...list.filter((s) => s.phase === 'idle' && this.stillWanted(s.item) > 0), ...this.steamers.filter((s) => this.canStack(s))];
   }
 
-  private tendWait(t: Tended): number {
+  /** 蒸着，还叠得下一笼，而且做好的、正在蒸的加起来还不够以后要的 */
+  private canStack(s: Steam): boolean {
+    if (s.phase !== 'steaming' || s.count >= this.layers) return false;
+    const onCounter = this.serveSlots.filter((x, i) => x === s.item && !this.serveMade[i].coldSent).length;
+    const steamed = this.steamers.reduce((n, x) => n + (x.item === s.item ? x.count : 0), 0);
+    return this.stillWanted(s.item) > onCounter + steamed;
+  }
+
+  private tendWait(s: Steam | Pot): number {
     const gap = this.lastTendAt === null ? 0 : this.lastTendAt + TEND_GAP_MS - this.now;
-    return Math.max((this.tendDelay ?? Infinity) - t.idleMs, gap);
+    const delay = s.phase === 'idle' ? (this.tendDelay ?? Infinity) : TEND_GAP_MS;
+    return Math.max(delay - s.tend.idleMs, gap);
   }
 
-  /** 这一样以后还会有人要：还有人没点单（没进门、没坐下、等着续点），还有船要来，或者桌上、船牌上还缺着 */
-  private stillWanted(item: ItemId): boolean {
-    if (this.nextPlanned < this.plan.customers.length) return true;
+  /**
+   * 这一样以后还要几份。还有人没点单（没进门、没坐下、等着续点），或者还有船要来：说不准，当作要很多（Infinity）；
+   * 不然就是桌上、船牌上还缺的几份
+   */
+  private stillWanted(item: ItemId): number {
+    if (this.nextPlanned < this.plan.customers.length) return Infinity;
     // 等得生气要走的，不会再续点了
-    if (this.custs.some((c) => !this.settledGuests.has(c.id) || (c.then !== null && c.phase !== 'angry' && c.phase !== 'leaving'))) return true;
-    if (this.trips[this.nextTrip] && !this.tableGuestsGone) return true;
-    const need = (order: ItemId[], done: number) => order.filter((x) => x === item).length > done;
-    if (this.custs.some((c) => c.phase === 'waiting' && need(c.order, c.served.filter((x) => x === item).length))) return true;
+    if (this.custs.some((c) => !this.settledGuests.has(c.id) || (c.then !== null && c.phase !== 'angry' && c.phase !== 'leaving'))) return Infinity;
+    if (this.trips[this.nextTrip] && !this.tableGuestsGone) return Infinity;
+    const count = (order: ItemId[]) => order.filter((x) => x === item).length;
+    const tables = this.custs.reduce((n, c) => n + (c.phase === 'waiting' ? Math.max(0, count(c.order) - count(c.served)) : 0), 0);
     const boat = this.boat;
-    return boat !== null && !boat.full && boat.cards.some((c) => c.hidden || need(c.items, 0));
+    if (boat === null || boat.full) return tables;
+    // 两块牌只接得了一块：算要得多的那块；雾里还没写出来的，也说不准
+    return tables + Math.max(0, ...boat.cards.map((c) => (c.hidden ? Infinity : count(c.items))));
   }
 
   private processTend(events: DayEvent[]): boolean {
     // 他一去埠头，炉子空了多久就重新数：回来以后再过 delayMs 才续
     if (this.tendDelay !== null && this.azhouAway) for (const s of [...this.steamers, ...(this.pot ? [this.pot] : [])]) s.tend.idleMs = 0;
     for (const s of this.tendable()) {
-      if (this.tendWait(s.tend) > 0) continue;
+      if (this.tendWait(s) > 0) continue;
       this.lastTendAt = this.now;
       s.tend = { idleMs: 0, startedAt: this.now };
+      if ('count' in s && s.phase === 'steaming') {
+        // 叠上第二笼：和玩家点的一样，不重新计时，和下面那一笼一起蒸好
+        s.count += 1;
+        events.push({ type: 'steamAddLayer', steamer: this.steamers.indexOf(s), item: s.item, count: s.count, auto: true });
+        return true;
+      }
       s.elapsedMs = 0;
       if ('count' in s) {
         s.phase = 'steaming';
@@ -1196,6 +1216,8 @@ export class DaySim {
       s.phase = 'steaming';
       s.elapsedMs = 0;
       s.count = 1;
+      // 阿舟隔一会儿来叠第二笼，从这一刻数起
+      s.tend.idleMs = 0;
       events.push({ type: 'steamStart', steamer: index, item: s.item });
       ok = true;
     } else if (s.phase === 'steaming' && this.sameTap(s.tend)) {

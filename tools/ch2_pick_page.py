@@ -41,14 +41,14 @@ AZHOU = 0.85  # riverPlace.ts 的 AZHOU_K
 class Item:
     """一样东西。why：为什么挑现在这张；other：没挑的那张怎么样。tex、k：手机上大约这么大的小图（贴图名，缩放）。
     groups：候选分几种画法摆，一种一行（标题、说明、号）；每张底下另外放一小块真的营业画面。
-    outline：照另一张改的，轮廓用那个号的（和放进游戏时一样）。drop：画过、不放上来的号。art_inbox 里有、这里两边都没写的号，出页面时会停下来问"""
+    outline：照另一张改的，轮廓用那个号的（和放进游戏时一样）。by：谁挑的，Fumi 换过的写「Fumi 挑的」。drop：画过、不放上来的号。art_inbox 里有、这里两边都没写的号，出页面时会停下来问"""
 
     def __init__(self, no: str, name: str, why: str, other: str = "", *, where: str = "", shape: str = "",
                  tex: str = "", k: float = 1.0, cut: tuple[float, float] | None = None, outline: str = "", note: str = "",
-                 groups: tuple[tuple[str, str, tuple[int, ...]], ...] = (), drop: tuple[int, ...] = ()):
+                 groups: tuple[tuple[str, str, tuple[int, ...]], ...] = (), drop: tuple[int, ...] = (), by: str = "小克挑"):
         self.no, self.name, self.why, self.other, self.where, self.shape = no, name, why, other, where, shape
         self.tex, self.k, self.cut, self.outline, self.note = tex, k, cut, outline, note
-        self.groups, self.drop = groups, drop
+        self.groups, self.drop, self.by = groups, drop, by
 
     @property
     def pick(self) -> int:
@@ -63,22 +63,31 @@ class Item:
         return sorted(found)
 
 
-# 后四天新画的（2026-12-24）：放在页面最上面
+# 最新的一批：放在页面最上面，等 Fumi 挑
 NEW: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
-    ("painter", "画画姑娘", "新客人，第 6 天来。先挑人，再看动作：现在的动作都是照 1 号画的，想换 2 号或 3 号，小克照那个重画一整套。", ("ch2_painter",), [
+    ("redo", "重新画的三样", "Fumi 说想重画的。原来那张也留着，放在一起好比。", ("ch2_painter", "ch2_bridge", "ch2_lights"), [
+        Item("e3-25", "画画姑娘坐着画画", "脸照着她站着的样子重画：圆脸，大眼睛，三种表情也和站着的时候一样。坐着的姿势、画板、凳子没有动。",
+             "2 号是原来那张。5 号等着的时候低头看画。6 号、7 号整个重画，脸比 4 号长一点。", shape="wide", drop=(1, 3),
+             where="从左到右：等着、等久了、开心。", tex="painter_sit_wait"),
+        Item("e3-60", "过桥看茶亭", "外婆和小满一样高了。桥弯过河，稳稳落在茶亭门前的街上。每张桌上倒扣一只圆凳，两边各放一只。两个人都看着茶亭。",
+             "3 号是原来那张。11 号、12 号是站在桥面上看，两个人从头到脚都看得见。", shape="wide", where="开头第 1 张。",
+             drop=(1, 2, 4, 5, 6, 7, 8, 9, 10, 13), note="别的几张，人都抬着头，像在看天，没有放上来。13 号就是 14 号，只是漏画了竹帘和壶嘴。"),
+        Item("e3-66", "满河的船灯", "照原来那张改的：只把三个人的头放平，看着河上的船。别的都没有动。",
+             "2 号是原来那张。3 号也是只改头。5 号、7 号整个重画，小满趴在栏杆上，船伯伸手指着船。", shape="wide", where="结尾第 4 张，最后一张。",
+             drop=(1, 6), note="6 号的船伯和外婆还是抬着头，没有放上来。"),
+    ]),
+]
+# 后四天别的（Fumi 2026-12-25 都定了）
+LATE: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
+    ("painter", "画画姑娘", "新客人，第 6 天来。人用 1 号，动作都是照 1 号画的。坐着画画的那几张在最上面。", (), [
         Item("e3-20", "画画姑娘的样子", "豆沙紫的大衣和河边的青绿、木头的暖色都分得开，盘起来的头发上插着一支铅笔，一眼就认得出是画画的。",
-             "没挑的 2 号短发、灯芯绒外套，很精神，深青色在傍晚会暗一点；3 号开衫长裙，和学生妹妹、奶奶的红色近一点。", tex="painter_wait",
-             note="2 号、3 号要是喜欢，点一下就行，不用管下面的动作。"),
-        Item("e3-25", "画画姑娘坐着画画", "画板斜靠着，背面有木纹、两只夹子和一圈纸边，看得出是画板。", "左边那个头低得多一点；右边那个手里的笔尖朝上，没有把笔放下来的样子。", shape="wide", drop=(1,),
-             where="从左到右：低头画、等久了、开心。", tex="painter_sit_wait", note="从 2 号开始：1 号的底没画成透明的，不能用。"),
+             "没挑的 2 号短发、灯芯绒外套，很精神，深青色在傍晚会暗一点；3 号开衫长裙，和学生妹妹、奶奶的红色近一点。", tex="painter_wait"),
         Item("e3-21", "画画姑娘走路", "慢慢散步的步子，一只手扶着背带。", "几乎一样，嘴巴张开一点，步子大一点。", tex="painter_walk"),
         Item("e3-23", "画画姑娘等久了", "叉腰那只手，手指分得清楚。", "皱眉的那道纹长一点，叉腰的手指挤在一起。", where="站着排队等久了。", tex="painter_impatient"),
         Item("e3-24", "画画姑娘失望地走了", "两只手分开握着背带，步子轻。", "两只手挨得紧，步子大一点。", where="普通模式里等太久才会看到。", tex="painter_angry"),
         Item("e3-22", "画画姑娘站着开心", "两只手叠在胸口，手指画得干净。", "几乎一样，指尖和背带叠在一起的地方有点乱。", where="先备着，现在游戏里还看不到：她开心的时候都是坐着的。", tex="painter_happy"),
     ]),
-    ("story", "剧情的插图", "开头 2 张、第 5 天晚上 1 张、结尾 4 张。", (), [
-        Item("e3-60", "过桥看茶亭", "桥面平平的，两个人踩得稳，栏杆一路顺着桥。", "桥的那一头横着一道暗边，像门槛；左边的栏杆往下弯得很陡。", shape="wide", where="开头第 1 张。",
-             drop=(1, 2), note="从 3 号开始：1 号、2 号的桥面有台阶，走不通，重画过。"),
+    ("story", "剧情的插图", "开头 2 张、第 5 天晚上 1 张、结尾 4 张。开头第 1 张和结尾最后一张重画了，在最上面。", (), [
         Item("e3-61", "茶柜里的小铜铃", "两张倒过来的凳子，四条腿和中间那一圈木头都画得清楚。", "外婆手里那张凳子，中间那一圈看着像一根横棍。", shape="wide", where="开头第 2 张。",
              drop=(1, 2), note="从 3 号开始：1 号的石栏杆立在水里、凳子只有三条腿，2 号桌子画多了，都重画过。"),
         Item("e3-62", "还是不够辣", "桌子底下，三个人的裤脚、裙边和鞋都踩在地上。", "几乎一样，小满裤脚的褶边多一点。", shape="wide", where="第 5 天晚上，提篮底下的纸条。纸上的字不画出来，对话里会念。",
@@ -87,7 +96,6 @@ NEW: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
         Item("e3-64", "你就是那个小船娃", "壶嘴的方向和上一张一样，小铃铛放在船伯手心里。", "几乎一样。", shape="wide", where="结尾第 2 张。",
              drop=(1, 2), note="从 3 号开始：1 号、2 号的壶嘴和上一张反了，铃铛也没落在手心，重画过。"),
         Item("e3-65", "两只铃挂在一起", "铃铛的钩子钉在横梁上，挂得牢。", "钩子挂在卷起来的竹帘上，挂不住。", shape="wide", where="结尾第 3 张。"),
-        Item("e3-66", "满河的船灯", "船多一点、近一点，每条船上戴斗笠的人都看得清。", "船排得松一点。", shape="wide", where="结尾第 4 张，最后一张。"),
     ]),
     ("map", "第二章的地图", "画画姑娘的写生：一开始是铅笔线稿，过一天，那一块就上颜色。", ("ch2_map",), [
         Item("e3-8", "地图", "荷塘里的莲蓬都画全了。", "有一根莲梗断了头，上面没有莲蓬。", shape="wide", drop=(1, 2, 3, 4, 5, 6),
@@ -99,11 +107,11 @@ NEW: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
         Item("e3-33", "船伯站着开心", "摸胡子那只手，四根手指都看得清楚。", "手指只看得到三根。", where="先备着，现在游戏里还看不到：他开心的时候都是坐着的。", tex="boatman_happy"),
     ]),
     ("coat", "学生妹妹的大衣", "天冷的几天穿：第 5、7、8 天。衣服和黑色裤袜是 Fumi 定的，这里挑的是动作。", ("ch2_coat",), [
-        Item("e3-26", "大衣妹妹跑着来", "两条辫子往后飘，跑得开心。", "几乎一样，前面那只脚翘得高一点。", tex="student_coat_walk"),
+        Item("e3-26", "大衣妹妹跑着来", "前面那只脚翘得高一点，跑得更欢。", "几乎一样，前面那只脚低一点。", tex="student_coat_walk", by="Fumi 挑的"),
         Item("e3-30", "大衣妹妹坐着", "大衣上三颗牛角扣，和站着的时候一样。", "三个人的大衣都多画了一颗扣子。", shape="wide", where="从左到右：等着、不耐烦、开心。", tex="student_coat_sit_wait"),
         Item("e3-28", "大衣妹妹不耐烦", "鼓着腮帮子，摸着肚子，额头干净。", "两条眉毛中间多了几道细细的皱纹。", where="站着排队等久了。", tex="student_coat_impatient"),
         Item("e3-29", "大衣妹妹委屈地走了", "眼角含着泪，和毛衣那套一样委屈。", "几乎一样。", where="普通模式里等太久才会看到。", tex="student_coat_angry"),
-        Item("e3-27", "大衣妹妹站着开心", "两只拳头举在胸口。", "几乎一样。", where="先备着，现在游戏里还看不到：她开心的时候都是坐着的。", tex="student_coat_happy"),
+        Item("e3-27", "大衣妹妹站着开心", "两只拳头举在胸口。", "几乎一样。", by="Fumi 挑的", where="先备着，现在游戏里还看不到：她开心的时候都是坐着的。", tex="student_coat_happy"),
     ]),
     ("tend", "阿舟看火", "小铺里买了「阿舟看火」以后，他站在炉子旁边。人是 Fumi 定的 3 号。", ("ch2_tend",), [
         Item("e3-35a", "阿舟扇火", "扇子离腿远一点，看得出是在扇。", "扇子贴着裤腿。", where="炉子空了，他过来续上的那一下。", tex="azhou_fire", drop=(3, 4)),
@@ -127,7 +135,7 @@ NEW: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
 ]
 # 前四天的（Fumi 都定了）
 OLD: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
-    ("redo", "重新画的", "Fumi 说阿舟拎着提篮那张姿势有点奇怪，所以重画了：人站直，篮子直直地往下坠。三种站法，每种两张。Fumi 选了 4 号。", (), [
+    ("basket", "阿舟拎着提篮", "Fumi 说阿舟拎着提篮那张姿势有点奇怪，所以重画了：人站直，篮子直直地往下坠。三种站法，每种两张。Fumi 选了 4 号。", (), [
         Item("e2-53", "阿舟拎着提篮", "和他空着手站着的样子几乎一样。接了船，只是手里多了一只篮子，人不会跳一下。",
              where="接下船以后，站在埠头边等着装满。大图里他朝右；游戏里船在左边，所以翻过来朝左。", tex="azhou_far_basket", k=AZHOU,
              note="从 4 号开始，是因为 1～3 号是原来斜着身子、张开手的那种，不用了。",
@@ -195,10 +203,12 @@ OLD: list[tuple[str, str, str, tuple[str, ...], list[Item]]] = [
     ]),
 ]
 
-SECTIONS = [*NEW, *OLD]
+SECTIONS = [*NEW, *LATE, *OLD]
 
 # 后四天的营业画面，只放现在的样子：名字 → 图底下的说明
 SOLO: dict[str, str] = {
+    "ch2_bridge": "开头第 1 张",
+    "ch2_lights": "结尾最后一张",
     "ch2_painter": "第 7 天，画画姑娘边吃边画",
     "ch2_map": "八天都过了，整张画都上了颜色",
     "ch2_boatman": "第 8 天晚上，船伯喝第一碗，他的船停在埠头",
@@ -215,9 +225,9 @@ SAID = {
     "e2-40": 1, "e2-41": 3, "e2-42": 1, "e2-43": 1, "e2-44": 1, "e2-45": 1, "e2-46": 1, "e2-47": 2,
     "e2-48": 2, "e2-49": 1, "e2-50": 1, "e2-51": 2, "e2-52": 2, "e2-53": 4, "e2-54": 3, "e2-55": 2, "e2-56": 1,
     "e3-1": 3, "e3-2": 3, "e3-3": 2, "e3-4": 2, "e3-5": 1, "e3-6": 1, "e3-7": 1, "e3-8": 8, "e3-9": 1,
-    "e3-20": 1, "e3-21": 1, "e3-22": 1, "e3-23": 1, "e3-24": 1, "e3-25": 2,
-    "e3-26": 1, "e3-27": 1, "e3-28": 2, "e3-29": 2, "e3-30": 1, "e3-31": 1, "e3-32": 2, "e3-33": 2, "e3-35a": 2, "e3-35b": 3, "e3-36": 1,
-    "e3-60": 3, "e3-61": 4, "e3-62": 3, "e3-63": 2, "e3-64": 3, "e3-65": 2, "e3-66": 2,
+    "e3-20": 1, "e3-21": 1, "e3-22": 1, "e3-23": 1, "e3-24": 1, "e3-25": 4,
+    "e3-26": 2, "e3-27": 2, "e3-28": 2, "e3-29": 2, "e3-30": 1, "e3-31": 1, "e3-32": 2, "e3-33": 2, "e3-35a": 2, "e3-35b": 3, "e3-36": 1,
+    "e3-60": 14, "e3-61": 4, "e3-62": 3, "e3-63": 2, "e3-64": 3, "e3-65": 2, "e3-66": 4,
 }
 
 # 已经定了的：只给看，不放按钮。（名字、说明、[(号, 原图文件名)]、用的号、排法、谁定的）
@@ -373,7 +383,7 @@ def item_html(it: Item) -> str:
     others = [v for v, _ in src if v != it.pick]
     # 只有一张没挑时，前面补上「没挑的 X 号」；有好几张时说明里自己写了号
     other = (f"没挑的 {others[0]} 号：{it.other}" if len(others) == 1 else it.other) if it.other else ""
-    lines = [f"<strong>小克挑 {it.pick} 号</strong>：{it.why}{other}"]
+    lines = [f"<strong>{it.by} {it.pick} 号</strong>：{it.why}{other}"]
     if it.note:
         lines.append(f'<span class="note">{it.note}</span>')
     where = f'<p class="where">{it.where}</p>' if it.where else ""
@@ -533,6 +543,7 @@ SCRIPT = """
     }
   });
   document.getElementById('clear').addEventListener('click', () => { for (const k of Object.keys(want)) delete want[k]; keep(); show(); });
+  keep(); // 过期的记录现在就清掉：不然以后换回原来的号，上一轮点的「想重画」又会冒出来
   show();
 })();
 """
@@ -542,11 +553,11 @@ def page() -> str:
     stale = [f"{no}（说明照 {SAID.get(no)} 号写的，现在用 {n} 号）" for no, n in art.PICKS.items() if SAID.get(no) != n]
     if stale:
         raise SystemExit(f"换过号了，这几样的说明要重写，再改 SAID；游戏里的图也要用 tools/ch2_art.py 重做：{'、'.join(stale)}")
-    count, before = (sum(len(s[4]) for s in part) for part in (NEW, OLD))
-    nav = "\n".join(f'<a href="#{i}">{t}</a>' for i, t, *_ in NEW) + '\n<a href="#before">前四天的</a>\n<a href="#done">已经定了的</a>'
-    body, old = ("\n".join(
+    count, late_count, before = (sum(len(s[4]) for s in part) for part in (NEW, LATE, OLD))
+    nav = "\n".join(f'<a href="#{it.no}">{it.name}</a>' for s in NEW for it in s[4]) + '\n<a href="#late">后四天别的</a>\n<a href="#before">前四天的</a>\n<a href="#done">最早定的</a>\n<a href="../music/">Suno 提示词</a>'
+    body, late, old = ("\n".join(
         f'<h2 id="{i}">{t}</h2>\n<p class="sub">{intro}</p>\n{shots_html(shots)}\n' + "\n".join(item_html(it) for it in items)
-        for i, t, intro, shots, items in part) for part in (NEW, OLD))
+        for i, t, intro, shots, items in part) for part in (NEW, LATE, OLD))
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -562,16 +573,16 @@ def page() -> str:
 <main>
 
 <h1>第二章的图 · 对照页</h1>
-<p class="sub">后四天新画的东西，一共 {count} 样 · 2026-12-24 · 小克整理</p>
+<p class="sub">重新画的，一共 {count} 样 · 2026-12-25 · 小克整理</p>
 
 <div class="card pick">
-  <p><strong>红框是小克先挑的</strong>，试玩第 4 版里用的就是这些。最后用哪张，Fumi 说了算。</p>
+  <p><strong>红框是小克先挑的</strong>，试玩版里用的就是这些。最后用哪张，Fumi 说了算。</p>
 </div>
 
 <div class="card">
   <ul>
     <li>图片点一下可以单独打开、放大看。</li>
-    <li>想换哪样，就点那张下面的按钮。屏幕底下会写好一句话，<strong>复制下来发给小克</strong>就行。直接打字说「空船换 2 号」也可以。</li>
+    <li>想换哪样，就点那张下面的按钮。屏幕底下会写好一句话，<strong>复制下来发给小克</strong>就行。直接打字说也可以。</li>
     <li>没点的就是不换。都不喜欢的，点「想重画」，再告诉小克哪里不对。</li>
     <li>有几样不是从 1 号开始的：前面几张有明显画错的地方，重画过，就不放上来了。</li>
   </ul>
@@ -584,6 +595,13 @@ def page() -> str:
 
 {body}
 
+<h2 id="late">后四天别的</h2>
+<details>
+<summary>打开看看：后四天的另外 {late_count} 样，Fumi 都定了</summary>
+<p class="sub">留着当记录。想改也可以再点。</p>
+{late}
+</details>
+
 <h2 id="before">前四天的</h2>
 <details>
 <summary>打开看看：前四天的 {before} 样，Fumi 都定了</summary>
@@ -591,7 +609,7 @@ def page() -> str:
 {old}
 </details>
 
-<h2 id="done">已经定了的</h2>
+<h2 id="done">最早定的</h2>
 <details>
 <summary>打开看看：三位新人物、学生妹妹的衣服、蓝旗船、河</summary>
 <p class="sub">这些 Fumi 看过了，放在这里当记录。想改也可以直接说。</p>

@@ -120,6 +120,8 @@ Chinese lounge instrumental, pipa and guzheng duet, soft hand percussion, relaxe
 
 ## 5. 第二章「河边茶亭」的三首（2026-12-24）
 
+> 给 Fumi 复制用的网页：<https://fumi-39.github.io/afternoon-teahouse/samples/ch2/music/>（`trial-pages/music/index.html`）。改了这里的提示词，那一页也要改，测试会核对。
+
 生成的办法和第 3 节一样：Custom → 打开 Instrumental → 贴 Style → Exclude 用第 4 节那一段 → 模型选 **v6** → Create。
 每首点 **2 次**（出 4 首），挑最喜欢的 1 首下载 WAV，放进 `audio_inbox/`。拿不准就下两首，小克剪好以后并排给你听。
 

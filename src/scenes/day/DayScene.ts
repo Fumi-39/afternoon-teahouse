@@ -1063,8 +1063,9 @@ export class DayScene extends Phaser.Scene {
           this.stoveStarted(e.auto === true);
           // 买了双层蒸笼以后第一次蒸：说一句「蒸着的时候再点一下，多放一笼」，小手从下往上指着这只蒸笼
           // （轮到说的时候已经蒸好了、或者已经放了两笼，就这次不说，下次蒸的时候再说）
+          // 阿舟在炉子边的时候他会叠第二笼，不用教；他去了埠头再说
           const layers = this.plan.steamLayers ?? 1;
-          if (layers >= 2) {
+          if (layers >= 2 && this.sim.state.azhou !== 'stove') {
             const i = e.steamer;
             this.hint(
               'hint-steamLayers',
@@ -1081,7 +1082,8 @@ export class DayScene extends Phaser.Scene {
         }
         case 'steamAddLayer':
           this.counter.steamAddLayer(e.steamer);
-          audio.playSfx('steam', { volume: 0.8 });
+          // 阿舟叠的和他续火一样，轻一点
+          audio.playSfx('steam', { volume: e.auto ? 0.4 : 0.8 });
           break;
         case 'steamBusy':
           this.counter.steamBusy(e.steamer);

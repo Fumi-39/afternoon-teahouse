@@ -34,6 +34,8 @@ if (extra.length) throw new Error(`试玩版里不该有这些文件：${extra.j
 
 // 给 Fumi 挑图的对照页（tools/ch2_pick_page.py 生成）：单独的一页，游戏不碰它，所以不进下面的首次下载清单
 await cp(join(root, 'trial-pages', 'pick'), join(out, 'pick'), { recursive: true });
+// 给 Fumi 复制 Suno 提示词的一页，也是单独的
+await cp(join(root, 'trial-pages', 'music'), join(out, 'music'), { recursive: true });
 
 const indexPath = join(out, 'index.html');
 const html = await readFile(indexPath, 'utf8');

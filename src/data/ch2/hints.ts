@@ -95,7 +95,7 @@ export const PAVILION_WORDS: typeof HINTS = { ...HINTS, ...CH2_WORDS };
  * 发生了这件事，就是玩家自己已经会了哪几条：不用再教，记成看过（docs/rules.md 12.9）。
  * 要看别的才知道算不算会了的（点两样的上齐了、倒掉的是不是凉了的……）在 hintQueue.ts 的 learnedFrom；
  * 后四天新加的几条都是这一种，什么算会了写在上面每一条的旁边。
- * 阿舟放的（steamStart、potStart 带 auto）不是玩家做的，不能算：查这张表以前要先挡掉
+ * 阿舟放的（steamStart、steamAddLayer、potStart 带 auto）不是玩家做的，不能算：查这张表以前要先挡掉
  */
 export const LEARNED_BY: Partial<Record<DayEvent['type'], string[]>> = {
   steamStart: ['hint-steam-dingsheng'],

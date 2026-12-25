@@ -193,6 +193,7 @@ export class AzhouView {
         }
         break;
       case 'steamStart':
+      case 'steamAddLayer':
         if (e.auto) this.stoke(this.L.steamerX[e.steamer]);
         break;
       case 'potStart':

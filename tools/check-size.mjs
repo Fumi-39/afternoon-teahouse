@@ -24,6 +24,8 @@ const TRIAL_PREFIX = 'samples/ch2/';
 // 试玩版旁边那一页给 Fumi 挑图的对照页：不是游戏，单独报
 const PICK_PREFIX = 'pick/';
 const PICK_WARN = 20 * MB;
+// 复制 Suno 提示词的一页：只有一个文件，也不是游戏
+const MUSIC_PAGE = 'music/index.html';
 const { values } = parseArgs({
   options: { root: { type: 'string' }, trial: { type: 'boolean' }, dir: { type: 'string' } },
 });
@@ -176,7 +178,7 @@ async function checkFirstPlayManifest(files, precache) {
 async function checkTrial() {
   const all = listFiles();
   const pick = all.filter(({ name }) => name.startsWith(PICK_PREFIX));
-  const files = all.filter(({ name }) => !name.startsWith(PICK_PREFIX));
+  const files = all.filter(({ name }) => !name.startsWith(PICK_PREFIX) && name !== MUSIC_PAGE);
   // 对照页里只该有这一页和它的图：别的东西放进去会跟着上线到公开的网站
   const odd = pick.filter(({ name }) => name !== `${PICK_PREFIX}index.html` && !/^pick\/img\/[a-z0-9_-]+\.webp$/.test(name)).map(({ name }) => name);
   if (odd.length) throw new Error(`对照页里只该有 index.html 和 img/ 里的 .webp，多了：${odd.join('、')}`);

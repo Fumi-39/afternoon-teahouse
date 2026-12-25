@@ -203,7 +203,7 @@ test('看火：炉子空着 2 秒，先续蒸笼，隔 1 秒再续陶壶；事�
 });
 
 test('看火：玩家先点了就是玩家的，没有 auto；他刚续上半秒里玩家也点了，算一起点的', () => {
-  const sim = harbor([], { ...TEND, steamerLayers: 2, boats: undefined } as Partial<DayPlan>);
+  const sim = harbor([], { ...TEND, ...MORE, steamLayers: 2, boats: undefined });
   sim.tick(1000);
   assert.deepEqual(sim.tapPot().events, [{ type: 'potStart', item: 'gingerTea' }]);
   sim.tick(1000); // 他续上蒸笼
@@ -211,6 +211,131 @@ test('看火：玩家先点了就是玩家的，没有 auto；他刚续上半秒
   sim.tick(TEND_SAME_MS - 1);
   assert.deepEqual(sim.tapSteamer(0), { ok: true, events: [] });
   assert.equal(sim.state.steam[0].count, 1);
+});
+
+const layered = (events: DayEvent[]) => of(events, 'steamStart', 'potStart', 'steamAddLayer');
+
+test('看火、双层蒸笼：两只炉子都续上了，再隔 1 秒叠第二笼；不重新计时，两笼一起蒸好', () => {
+  const sim = harbor([], { ...TEND, ...MORE, steamLayers: 2, boats: undefined });
+  assert.deepEqual(layered(sim.tick(2000 + TEND_GAP_MS)).map((e) => e.type), ['steamStart', 'potStart']);
+  assert.deepEqual(layered(sim.tick(TEND_GAP_MS - 1)), []);
+  assert.deepEqual(layered(sim.tick(1)), [{ type: 'steamAddLayer', steamer: 0, item: 'dingsheng', count: 2, auto: true }]);
+  // 叠满了就不再叠；蒸好的时刻从第一笼算起
+  assert.deepEqual(layered(sim.tick(30000 - 2 * TEND_GAP_MS - 1)), []);
+  assert.deepEqual(of(sim.tick(1), 'steamReady'), [{ type: 'steamReady', steamer: 0, item: 'dingsheng', count: 2 }]);
+  // 没买双层蒸笼的，只有一笼
+  const single = harbor([], { ...TEND, ...MORE, boats: undefined });
+  assert.deepEqual(of(single.tick(20000), 'steamAddLayer'), []);
+});
+
+test('看火、双层蒸笼：玩家放的第一笼，隔 1 秒他也来叠（炉子空了多久不算在里面）；玩家自己叠了就没他的事', () => {
+  const open = () => {
+    const sim = harbor([], { ...TEND, ...MORE, steamLayers: 2, boats: undefined });
+    sim.tapPot();
+    sim.tick(1900);
+    assert.deepEqual(sim.tapSteamer(0).events, [{ type: 'steamStart', steamer: 0, item: 'dingsheng' }]);
+    return sim;
+  };
+  const sim = open();
+  assert.deepEqual(layered(sim.tick(TEND_GAP_MS - 1)), []);
+  assert.deepEqual(layered(sim.tick(1)).map((e) => e.type), ['steamAddLayer']);
+  // 他刚叠上，玩家也点了：算一起点的，不说「还在蒸」；过了半秒才说
+  assert.deepEqual(sim.tapSteamer(0), { ok: true, events: [] });
+  sim.tick(TEND_SAME_MS);
+  assert.deepEqual(sim.tapSteamer(0).events, [{ type: 'steamBusy', steamer: 0 }]);
+  const mine = open();
+  mine.tick(500);
+  assert.deepEqual(mine.tapSteamer(0).events, [{ type: 'steamAddLayer', steamer: 0, item: 'dingsheng', count: 2 }]);
+  assert.deepEqual(layered(mine.tick(20000)), []);
+});
+
+test('看火、双层蒸笼：他在埠头的时候不叠，回来以后隔 1 秒，还在蒸就叠上', () => {
+  const sim = harbor([{ afterGuest: 1, cards: [LOTUS3, GINGER3] }], { ...TEND, ...MORE, steamLayers: 2, tend: { delayMs: 500000 }, steamers: [{ item: 'dingsheng', cookMs: 200000 }] });
+  until(sim, ORDERED);
+  assert.equal(sim.load(BOARD, 0).ok, true);
+  sim.tapSteamer(0);
+  assert.deepEqual(layered(until(sim, LEFT + TEND_GAP_MS - 1)), []);
+  assert.equal(sim.state.azhou, 'stove');
+  assert.deepEqual(layered(sim.tick(1)).map((e) => e.type), ['steamAddLayer']);
+});
+
+test('看火、双层蒸笼：快打烊时只缺一份就只蒸一笼；出餐台上有一碟热的，也算进去', () => {
+  const last = (order: ItemId[]) => harbor([], { ...TEND, steamLayers: 2, steamers: [{ item: 'dingsheng', cookMs: 3000 }], boats: undefined, customers: [{ kind: 'worker', atMs: 0, order, tutorial: true }] });
+  const layers = (sim: DaySim) => of(sim.tick(20000), 'steamAddLayer').length;
+  const ordered = (sim: DaySim) => { while (sim.state.customers[0]?.phase !== 'waiting') { if (sim.state.steam[0].phase === 'ready') { sim.tapSteamer(0); sim.discard({ at: 'serve', index: sim.state.serve.lastIndexOf('dingsheng') }); } sim.tick(50); } };
+  const one = last(['dingsheng', 'lotus']);
+  ordered(one);
+  // 把现在蒸着、蒸好的都清掉，从空的蒸笼看起
+  const empty = (sim: DaySim) => { while (sim.state.steam[0].phase === 'steaming') sim.tick(50); while (sim.state.steam[0].phase === 'ready') sim.discard(steam); };
+  empty(one);
+  assert.equal(layers(one), 0);
+  assert.equal(one.state.steam[0].count, 1);
+  const two = last(['dingsheng', 'dingsheng']);
+  ordered(two);
+  empty(two);
+  assert.equal(layers(two), 1);
+  // 缺两份、台上已经有一碟：只补一笼
+  const half = last(['dingsheng', 'dingsheng']);
+  ordered(half);
+  while (half.state.steam[0].phase !== 'ready') half.tick(50);
+  assert.equal(half.tapSteamer(0).ok, true);
+  empty(half);
+  assert.equal(half.state.serve.filter((x) => x === 'dingsheng').length, 1);
+  assert.equal(layers(half), 0);
+  assert.equal(half.state.steam[0].count, 1);
+});
+
+test('看火、双层蒸笼：最后一位也点了单，他只蒸还缺的份数：船牌、雾、后面的船、已经上了的、凉了的都算得对', () => {
+  const last = (order: ItemId[], trips?: BoatTrip[], coolMs?: number) => harbor([], {
+    ...TEND, coolMs, steamLayers: 2, steamers: [{ item: 'dingsheng', cookMs: 5000 }], customers: [{ kind: 'worker', atMs: 0, order, tutorial: true }],
+    boats: trips && { rules: { ...RULES, approachMs: 60000 }, trips },
+  });
+  const cooked = (sim: DaySim) => { while (sim.state.steam[0].phase !== 'ready') sim.tick(20); };
+  const dump = (sim: DaySim) => { while (sim.state.steam[0].phase === 'ready') sim.discard(steam); };
+  /** 走到点了单，把他先前蒸的倒干净 */
+  const settle = (sim: DaySim) => {
+    while (sim.state.customers[0]?.phase !== 'waiting') sim.tick(20);
+    if (sim.state.steam[0].phase === 'steaming') cooked(sim);
+    dump(sim);
+    return sim;
+  };
+  /** 接下来这一批他蒸几笼 */
+  const layers = (sim: DaySim) => of(sim.tick(4900), 'steamStart', 'steamAddLayer').filter((e) => 'auto' in e && e.auto).length;
+  const river = (cards: ItemId[][], more: Partial<BoatTrip> = {}, then: BoatTrip[] = []) => settle(last(['green'], [{ afterGuest: 1, cards, ...more }, ...then]));
+
+  assert.equal(layers(river([['dingsheng'], ['dingsheng', 'gingerTea']])), 1, '两块牌各要一碟：只会接一条，蒸一笼');
+  assert.equal(layers(river([['gingerTea'], ['dingsheng', 'dingsheng']])), 2, '一块牌要两碟');
+  assert.equal(layers(river([['gingerTea'], ['lotus']])), 0, '两块牌都不要糕');
+  assert.equal(layers(river([['gingerTea'], ['lotus']], { fog: { card: 1, revealMs: 40000 } })), 2, '雾里那块还没写出来，说不定要');
+  assert.equal(layers(river([['gingerTea'], ['lotus']], {}, [{ afterGuest: 1, cards: [['gingerTea'], ['lotus']] }])), 2, '后面还有一趟船');
+
+  const served = settle(last(['dingsheng', 'dingsheng']));
+  served.tapSteamer(0);
+  cooked(served);
+  assert.equal(served.tapSteamer(0).ok, true);
+  dump(served);
+  assert.equal(served.serve(counter(0), 1).ok, true);
+  assert.equal(layers(served), 1, '要两份，已经上了一份');
+
+  // 台上那碟放凉了：客人不要凉的，还是缺两份
+  const cold = settle(last(['dingsheng', 'dingsheng'], undefined, 1000));
+  cold.tapSteamer(0);
+  cooked(cold);
+  assert.equal(cold.tapSteamer(0).ok, true);
+  dump(cold);
+  cold.tick(1100);
+  assert.equal(cold.state.heat.serve[0]?.cold, true);
+  assert.equal(layers(cold), 2, '要两份，台上那碟凉了');
+});
+
+test('看火、双层蒸笼：教学把时间停住的时候不叠，放开以后才叠', () => {
+  const sim = harbor([], { ...TEND, ...MORE, steamLayers: 2, boats: undefined });
+  sim.tapPot();
+  sim.tapSteamer(0);
+  sim.holdArrivals(true);
+  assert.deepEqual(layered(sim.tick(5000)), []);
+  sim.holdArrivals(false);
+  assert.deepEqual(layered(sim.tick(TEND_GAP_MS)).map((e) => e.type), ['steamAddLayer']);
 });
 
 test('看火：接了船到船走，他在埠头，不续；船走了重新数 2 秒', () => {
@@ -314,6 +439,9 @@ test('看火：state.azhou 只有买了的一天才有；会安排的人买了�
       const withHim = playCh2Day(effectivePlan(replayPlan(base), ['helper']), opt).result.total;
       assert.ok(withHim >= without, `第 ${base.day} 天 ${tapMs}：${without} → ${withHim}`);
     }
+    // 双层蒸笼也买了：他会自己叠第二笼。单看一局，机器人接哪条船会跟着变，有多有少；晃几次取平均，不会少赚
+    const [layers, both] = [['layers'], ['layers', 'helper']].map((ids) => mean([600, 700, 800, 900, 1000].flatMap((tapMs) => [0, 1, 2, 3, 4, 5].map((s) => playCh2Day(shake(effectivePlan(replayPlan(base), ids), s), { tapMs, style: 'sharp' }).result.total))));
+    assert.ok(both >= layers, `第 ${base.day} 天，双层蒸笼：平均 ${layers} → ${both}`);
   }
 });
 

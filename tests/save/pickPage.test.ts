@@ -11,6 +11,10 @@ const page = read('trial-pages/pick/index.html');
 const picks = new Map([...read('tools/ch2_art.py').matchAll(/^ {4}"(e[23]-\d+[ab]?)": (\d+),/gm)].map((m) => [m[1], m[2]]));
 const items = [...page.matchAll(/<section class="item" id="(e[23]-\d+[ab]?)" data-no="(e[23]-\d+[ab]?)" data-name="([^"]+)" data-now="(\d+)">([\s\S]*?)<\/section>/g)]
   .map(([, id, no, name, now, body]) => ({ id, no, name, now, body }));
+/** 最新的一批：放在最上面，等 Fumi 挑 */
+const NEW = ['e3-25', 'e3-60', 'e3-66'];
+/** Fumi 自己换过号的：说明里不能还写「小克挑」 */
+const FUMI = ['e3-26', 'e3-27'];
 
 test('红框是游戏里用的号，每样正好一个；说明里写的也是这个号', () => {
   assert.equal(items.length, page.split('<section class="item"').length - 1, '有的没认出来');
@@ -19,7 +23,7 @@ test('红框是游戏里用的号，每样正好一个；说明里写的也是�
     assert.equal(now, picks.get(no), `${name}：换了 PICKS 以后要重跑 tools/ch2_pick_page.py`);
     const framed = [...body.matchAll(/<figure class="cand now"><a href="img\/(e[23]-\d+[ab]?)_(\d+)\.webp">/g)];
     assert.deepEqual(framed.map((m) => [m[1], m[2]]), [[no, now]], name);
-    assert.ok(body.includes(`<strong>小克挑 ${now} 号</strong>`), name);
+    assert.ok(body.includes(`<strong>${FUMI.includes(no) ? 'Fumi 挑的' : '小克挑'} ${now} 号</strong>`), name);
     // 按钮的号和上面那张图是同一张
     for (const [figure] of body.matchAll(/<figure[\s\S]*?<\/figure>/g)) {
       const v = figure.match(/data-v="(\d+)"/)?.[1];
@@ -74,17 +78,35 @@ test('已经定了的三位新人物，红框也是游戏里用的号', () => {
   }
 });
 
-test('后四天新画的放在外面，前四天定了的收在折起来的那一段里，没有放错', () => {
-  const at0 = page.indexOf('<h2 id="before">');
-  const end = page.indexOf('</details>', at0);
-  assert.ok(at0 > 0 && page.indexOf('<details>') > at0 && end < page.indexOf('<h2 id="done">'));
+test('最新重画的放在外面，后四天别的、前四天的各自收在折起来的那一段里，没有放错', () => {
+  const [late, before, done] = ['late', 'before', 'done'].map((id) => page.indexOf(`<h2 id="${id}">`));
+  assert.ok(late > 0 && late < before && before < done);
+  // 每一段从标题到下一个标题，正好一个折起来的框，东西都在框里
+  for (const [from, to] of [[late, before], [before, done]]) {
+    const part = page.slice(from, to);
+    assert.equal(part.split('<details>').length, 2);
+    assert.ok(part.indexOf('<details>') < part.indexOf('<section') && part.lastIndexOf('</section>') < part.indexOf('</details>'));
+  }
+  const found: Record<string, string[]> = { 最上面: [], 后四天: [], 前四天: [] };
   for (const { no, name } of items) {
     const i = page.indexOf(`<section class="item" id="${no}"`);
-    assert.equal(i < at0 ? '后四天' : i < end ? '前四天' : '别处', no.startsWith('e3-') ? '后四天' : '前四天', name);
+    assert.ok(i < done, name);
+    found[i < late ? '最上面' : i < before ? '后四天' : '前四天'].push(no);
   }
+  assert.deepEqual(found['最上面'], NEW);
+  assert.ok(found['后四天'].every((no) => no.startsWith('e3-')) && found['前四天'].every((no) => no.startsWith('e2-')));
   // 说了有几样，就是几样
-  assert.ok(page.includes(`后四天新画的东西，一共 ${items.filter((i) => i.no.startsWith('e3-')).length} 样`));
-  assert.ok(page.includes(`前四天的 ${items.filter((i) => i.no.startsWith('e2-')).length} 样，Fumi 都定了`));
+  assert.ok(page.includes(`重新画的，一共 ${NEW.length} 样`));
+  assert.ok(page.includes(`后四天的另外 ${found['后四天'].length} 样，Fumi 都定了`));
+  assert.ok(page.includes(`前四天的 ${found['前四天'].length} 样，Fumi 都定了`));
+});
+
+test('目录里每一条都点得到；Suno 提示词那一页真的在', () => {
+  const nav = page.match(/<nav>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  const links = [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(links, [...NEW.map((no) => `#${no}`), '#late', '#before', '#done', '../music/']);
+  for (const id of links.filter((l) => l.startsWith('#'))) assert.equal(page.split(`id="${id.slice(1)}"`).length, 2, id);
+  assert.ok(existsSync(at('trial-pages/music/index.html')));
 });
 
 test('八天的图一样不漏：能挑的加上已经定了的三位新人物，正好是全部', () => {

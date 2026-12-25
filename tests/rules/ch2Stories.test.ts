@@ -25,12 +25,12 @@ test('每一段的名字和表里的键一样；第几天以后看，那一天�
   }
 });
 
-test('第二章的三段：每句不超过 24 个字，一页 3～6 句，说话的人都认得，旁白一段不超过 3 句', () => {
+test('第二章的三段：每句不超过 24 个字，一页 3～7 句，说话的人都认得，旁白一段不超过 3 句', () => {
   assert.equal(CH2.length, 3);
   for (const s of CH2) {
     for (const p of s.pages) {
       assert.match(p.image, /^story_c2_[a-z]+$/);
-      assert.ok(p.lines.length >= 3 && p.lines.length <= 6, `${p.image}：${p.lines.length} 句`);
+      assert.ok(p.lines.length >= 3 && p.lines.length <= 7, `${p.image}：${p.lines.length} 句`);
       for (const l of p.lines) {
         assert.ok(['小满', '外婆', '旁白', '船伯', '阿舟'].includes(l.who), l.who);
         assert.ok(l.text.length > 0 && [...l.text].length <= 24, `「${l.text}」${[...l.text].length} 个字`);

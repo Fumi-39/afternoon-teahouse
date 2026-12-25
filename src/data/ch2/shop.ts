@@ -14,8 +14,9 @@ import { DECOR_TIP, SHOP, type ShopItem } from '../shop.ts';
 export const PAVILION_SHOP: ShopItem[] = [
   // ---------- 升级 ----------
   { id: 'charcoal', kind: 'upgrade', name: '好炭', desc: '姜枣茶煮得快：\n9 秒变 6 秒', price: 400, afterDay: 6, icon: 'good_charcoal', chapters: [2] },
-  // 船多等 8 秒；靠岸以后头 5 秒装满，也照赶早的给 40 文。要是只做「多等 8 秒」，说明改成「船家坐下歇歇，\n船多等 8 秒」，价钱改 400
-  { id: 'bench', kind: 'upgrade', name: '埠头长凳', desc: '船多等 8 秒，\n刚靠岸也算早', price: 600, afterDay: 7, icon: 'dock_bench', chapters: [2] },
+  // 船多等 8 秒；靠岸以后头 5 秒装满，也照赶早的给 40 文（平常要靠岸前装满）。
+  // 原来第二行写「刚靠岸也算早」，Fumi 说看不懂（2026-12-25）：两样好处合起来就是赏钱更好拿
+  { id: 'bench', kind: 'upgrade', name: '埠头长凳', desc: '船多等 8 秒，\n赏钱更好拿', price: 600, afterDay: 7, icon: 'dock_bench', chapters: [2] },
   { id: 'cover', kind: 'upgrade', name: '棉罩子', desc: '出餐台上的\n凉得慢一倍', price: 500, afterDay: 8, icon: 'warm_cover', chapters: [2] },
   { id: 'helper', kind: 'upgrade', name: '阿舟看火', desc: '蒸笼陶壶空了，\n他来自动续上', price: 1800, afterDay: 9, icon: 'azhou_fire', chapters: [2] },
   // ---------- 装修（茶亭里摆出来的每一件，让每位付钱的客人多给 1 文小费；买船上茶点的船家不加） ----------
